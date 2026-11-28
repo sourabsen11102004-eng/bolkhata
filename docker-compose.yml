@@ -1,0 +1,8 @@
+services:
+  bolkhata:
+    build: .
+    container_name: bolkhata-app
+    ports:
+      - "3000:80"
+      - "8080:80"
+    restart: unless-stopped
