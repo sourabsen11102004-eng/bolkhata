@@ -329,3 +329,648 @@
 
     .btn-sm {
       padding: 5px 10px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      background: var(--primary-light);
+      color: var(--primary-dark);
+      border: none;
+    }
+
+    .queue-item {
+      padding: 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      background: #fafafa;
+    }
+
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 100;
+    }
+
+    .modal {
+      background: #fff;
+      max-width: 520px;
+      width: 100%;
+      border-radius: 14px;
+      padding: 22px;
+      box-shadow: 0 20px 35px rgba(0, 0, 0, 0.2);
+    }
+
+    .modal h3 { margin-bottom: 10px; }
+    .modal pre {
+      background: #f1f5f9;
+      padding: 12px;
+      border-radius: 8px;
+      white-space: pre-wrap;
+      font-size: 0.88rem;
+      margin: 12px 0;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <h1>🎙️ BolKhata</h1>
+    <p>Voice-First AI Retail Assistant for Bharat's Kirana Stores</p>
+  </div>
+  <div class="top-controls">
+    <select id="storeSelect" onchange="switchStore()">
+      <option value="Main Store (Barrackpore)">🏪 Main Store (Barrackpore)</option>
+      <option value="Station Road Branch">🏪 Station Road Branch</option>
+      <option value="All Stores Overview">📊 All Stores Monitor</option>
+    </select>
+    <select id="langSelect">
+      <option value="hi-IN">🗣️ Hindi / Hinglish</option>
+      <option value="bn-IN">🗣️ Bengali (বাংলা)</option>
+      <option value="en-IN">🗣️ Indian English</option>
+    </select>
+    <button id="ttsToggle" onclick="toggleTTS()" style="background:#fff;color:#0f766e;font-weight:700;">🔊 Audio: ON</button>
+  </div>
+</header>
+
+<div class="container">
+  <!-- Smart Near-Expiry & Morning Brief Banner -->
+  <div class="alert-banner">
+    <div>
+      <strong>⚡ Smart Expiry Alert:</strong> <em>Brown Bread (6 packs)</em> & <em>Amul Milk (8L)</em> expire in 2 days. Suggested combo: <strong>₹5 OFF Bread + Milk</strong>.
+    </div>
+    <div style="display:flex;gap:8px;">
+      <button class="btn-sm" onclick="openModal('brief')">📲 WhatsApp Morning Brief</button>
+      <button class="btn-sm" style="background:#0f766e;color:#fff;" onclick="openModal('pnl')">📄 1-Click P&L Report</button>
+    </div>
+  </div>
+
+  <!-- KPI Summary Cards -->
+  <div class="kpi-grid">
+    <div class="kpi-card">
+      <span>Today's Total Sales</span>
+      <h2 id="kpiSales">₹1,420</h2>
+    </div>
+    <div class="kpi-card">
+      <span>Cash / UPI Collected</span>
+      <h2 id="kpiCash">₹970</h2>
+    </div>
+    <div class="kpi-card credit">
+      <span>Pending Udhari (Credit)</span>
+      <h2 id="kpiUdhari">₹1,570</h2>
+    </div>
+    <div class="kpi-card profit">
+      <span>Est. Net Profit (Today)</span>
+      <h2 id="kpiProfit">₹315</h2>
+    </div>
+  </div>
+
+  <!-- Voice Command Center -->
+  <div class="voice-panel">
+    <div class="mode-tabs">
+      <button class="mode-btn active" id="tab-live" onclick="setMode('live')">🎙️ Live Push-to-Talk</button>
+      <button class="mode-btn" id="tab-offline" onclick="setMode('offline')">📴 Offline Batch Mode (<span id="offlineCount">1</span>)</button>
+      <button class="mode-btn" id="tab-review" onclick="setMode('review')">🕒 Rush-Hour Review Queue (<span id="reviewCount">2</span>)</button>
+    </div>
+
+    <!-- Live & Offline Input Bar -->
+    <div id="voiceInputSection">
+      <div class="voice-action-row">
+        <button class="mic-btn" id="micBtn" onclick="startListening()">🎤 Tap & Speak</button>
+        <input type="text" id="commandInput" class="command-input" placeholder='Say or type: "2 kg sugar and 1 litre mustard oil on udhari for Ramesh"' onkeydown="if(event.key==='Enter') handleManualSubmit()" />
+        <button class="send-btn" onclick="handleManualSubmit()">Process Entry</button>
+        <button class="undo-btn" onclick="undoLastEntry()">↩️ Undo Last</button>
+      </div>
+
+      <div class="sample-chips">
+        <small>Quick Demo Commands:</small>
+        <button class="chip" onclick="runSample('2 kg sugar and 1 litre mustard oil on udhari for Ramesh')">+ Udhari Sale (Ramesh)</button>
+        <button class="chip" onclick="runSample('500 g paneer and 2 dozen banana cash sale')">+ Cash Sale (Units)</button>
+        <button class="chip" onclick="runSample('Ramesh paid 500 rupees udhari')">+ Udhari Jama</button>
+        <button class="chip" onclick="runSample('Set sugar rate 48')">+ Auto-Price Update</button>
+      </div>
+    </div>
+
+    <!-- Offline Queue Panel -->
+    <div id="offlineSection" style="display:none;margin-top:12px;">
+      <p style="font-size:0.88rem;color:var(--muted);margin-bottom:10px;">
+        No internet? Speak entries continuously—silences are auto-trimmed and synced when back online.
+      </p>
+      <div id="offlineList"></div>
+      <button class="btn-sm" style="background:var(--primary);color:#fff;margin-top:8px;" onclick="syncOfflineBatch()">☁️ Sync All Offline Entries Now</button>
+    </div>
+
+    <!-- Evening Review Queue Panel -->
+    <div id="reviewSection" style="display:none;margin-top:12px;">
+      <p style="font-size:0.88rem;color:var(--muted);margin-bottom:10px;">
+        Noisy rush-hour clips flagged for evening verification without blocking live billing:
+      </p>
+      <div id="reviewList"></div>
+    </div>
+
+    <div class="status-box" id="assistantStatus">
+      <strong>🤖 BolKhata Ready:</strong> Tap <em>"Tap & Speak"</em> or click any demo command above to record sales, credit (<em>udhari</em>), or stock updates hands-free.
+    </div>
+  </div>
+
+  <!-- Main Ledger & Sidebars -->
+  <div class="main-grid">
+    <div>
+      <!-- Live Khata Ledger -->
+      <div class="card">
+        <div class="card-header">
+          <h3>📒 Live Digital Khata & Billing Ledger</h3>
+          <span style="font-size:0.82rem;color:var(--muted);" id="activeStoreLabel">Main Store (Barrackpore)</span>
+        </div>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Customer</th>
+                <th>Items (Normalized)</th>
+                <th>Type</th>
+                <th>Amount</th>
+              </tr>
+            </thead>
+            <tbody id="ledgerBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Smart Inventory & Auto-Pricing -->
+      <div class="card">
+        <div class="card-header">
+          <h3>📦 Smart Inventory & Mandi Rate Card</h3>
+          <span style="font-size:0.8rem;color:var(--muted);">Auto-deducted on voice sale</span>
+        </div>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Item</th>
+                <th>Selling Rate</th>
+                <th>In Stock</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="inventoryBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Column: Customer Udhari Book -->
+    <div>
+      <div class="card">
+        <div class="card-header">
+          <h3>👥 Customer Udhari (Credit) Book</h3>
+        </div>
+        <div id="udhariList"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h3>⚡ Hackathon Architecture Highlights</h3>
+        </div>
+        <ul style="padding-left:18px;font-size:0.88rem;color:var(--muted);line-height:1.7;">
+          <li><strong>Zero-Key Web Speech Engine:</strong> Native browser STT + TTS in Hindi, Bengali & English.</li>
+          <li><strong>Indian Unit Normalization:</strong> Converts <em>pav, gram, ml, dozen</em> into base units automatically.</li>
+          <li><strong>Rush-Hour Resilience:</strong> Low-confidence audio routes to Evening Review Queue.</li>
+          <li><strong>Docker & Cloud Ready:</strong> Alpine Nginx container + instant GitHub Pages deployment.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal for Morning Brief & P&L Report -->
+<div class="modal-backdrop" id="modalBackdrop" onclick="if(event.target===this) closeModal()">
+  <div class="modal">
+    <h3 id="modalTitle">Report</h3>
+    <pre id="modalContent"></pre>
+    <div style="display:flex;justify-content:flex-end;gap:10px;">
+      <button onclick="window.print()" class="btn-sm">🖨️ Print / Save PDF</button>
+      <button onclick="closeModal()" style="background:var(--text);color:#fff;border:none;">Close</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const state = {
+    store: "Main Store (Barrackpore)",
+    tts: true,
+    mode: "live",
+    inventory: [
+      { id: 1, name: "Sugar", aliases: ["sugar", "chini", "cheeni"], unit: "kg", price: 46, cost: 40, stock: 42 },
+      { id: 2, name: "Mustard Oil", aliases: ["mustard oil", "oil", "tel", "sarso tel"], unit: "L", price: 145, cost: 125, stock: 28 },
+      { id: 3, name: "Basmati Rice", aliases: ["rice", "basmati", "chawal"], unit: "kg", price: 85, cost: 70, stock: 60 },
+      { id: 4, name: "Paneer", aliases: ["paneer", "cottage cheese"], unit: "kg", price: 360, cost: 290, stock: 8 },
+      { id: 5, name: "Banana", aliases: ["banana", "kela"], unit: "dozen", price: 50, cost: 36, stock: 15 },
+      { id: 6, name: "Amul Milk", aliases: ["milk", "doodh", "amul milk"], unit: "L", price: 66, cost: 58, stock: 8 },
+      { id: 7, name: "Brown Bread", aliases: ["bread", "roti"], unit: "pack", price: 45, cost: 35, stock: 6 }
+    ],
+    transactions: [
+      { time: "10:15 AM", customer: "Walk-in Customer", items: "2 kg Basmati Rice, 1 L Mustard Oil", type: "Cash", amount: 315, profit: 50, store: "Main Store (Barrackpore)" },
+      { time: "11:05 AM", customer: "Sunita Devi", items: "3 kg Sugar, 2 L Amul Milk", type: "Udhari", amount: 270, profit: 34, store: "Main Store (Barrackpore)" },
+      { time: "12:20 PM", customer: "Walk-in Customer", items: "5 kg Basmati Rice, 2 L Mustard Oil, 2 pack Bread", type: "Cash", amount: 805, profit: 135, store: "Station Road Branch" }
+    ],
+    udhari: {
+      "Ramesh": 850,
+      "Sunita Devi": 420,
+      "Ankit Sharma": 300
+    },
+    offlineQueue: [
+      { id: 101, text: "2 kg sugar and 1 pack bread cash sale", info: "Recorded offline • 3.2s (silence trimmed)" }
+    ],
+    reviewQueue: [
+      { id: 201, raw: "do kilo chini... [background horn] ...ramesh", suggested: "2 kg Sugar on Udhari for Ramesh", amount: 92 },
+      { id: 202, raw: "ek litre tel cash...", suggested: "1 L Mustard Oil (Cash)", amount: 145 }
+    ]
+  };
+
+  function speak(text) {
+    if (!state.tts || !("speechSynthesis" in window)) return;
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(text);
+    utter.lang = document.getElementById("langSelect").value;
+    utter.rate = 1.05;
+    window.speechSynthesis.speak(utter);
+  }
+
+  function toggleTTS() {
+    state.tts = !state.tts;
+    document.getElementById("ttsToggle").textContent = state.tts ? "🔊 Audio: ON" : "🔇 Audio: OFF";
+  }
+
+  function switchStore() {
+    state.store = document.getElementById("storeSelect").value;
+    document.getElementById("activeStoreLabel").textContent = state.store;
+    renderAll();
+  }
+
+  function setMode(mode) {
+    state.mode = mode;
+    ["live", "offline", "review"].forEach(m => {
+      document.getElementById("tab-" + m).classList.toggle("active", m === mode);
+    });
+    document.getElementById("voiceInputSection").style.display = (mode === "live" || mode === "offline") ? "block" : "none";
+    document.getElementById("offlineSection").style.display = mode === "offline" ? "block" : "none";
+    document.getElementById("reviewSection").style.display = mode === "review" ? "block" : "none";
+  }
+
+  function startListening() {
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      updateStatus("⚠️ Browser speech mic not supported here—use the text input or Quick Demo Commands above!");
+      return;
+    }
+    const recognition = new SpeechRecognition();
+    recognition.lang = document.getElementById("langSelect").value;
+    recognition.interimResults = false;
+
+    const micBtn = document.getElementById("micBtn");
+    micBtn.classList.add("listening");
+    micBtn.textContent = "🛑 Listening...";
+
+    recognition.onresult = (event) => {
+      const transcript = event.results[0][0].transcript;
+      document.getElementById("commandInput").value = transcript;
+      processCommand(transcript);
+    };
+
+    recognition.onerror = () => {
+      updateStatus("⚠️ Mic permission blocked or no voice detected. You can type or tap a demo chip!");
+    };
+
+    recognition.onend = () => {
+      micBtn.classList.remove("listening");
+      micBtn.textContent = "🎤 Tap & Speak";
+    };
+
+    recognition.start();
+  }
+
+  function handleManualSubmit() {
+    const input = document.getElementById("commandInput");
+    const text = input.value.trim();
+    if (!text) return;
+    processCommand(text);
+    input.value = "";
+  }
+
+  function runSample(cmd) {
+    document.getElementById("commandInput").value = cmd;
+    processCommand(cmd);
+    document.getElementById("commandInput").value = "";
+  }
+
+  function processCommand(rawText) {
+    if (state.mode === "offline") {
+      state.offlineQueue.push({
+        id: Date.now(),
+        text: rawText,
+        info: "Saved offline • Auto-trimmed silence"
+      });
+      renderQueues();
+      updateStatus(`📴 Saved to Offline Batch: "${rawText}"`);
+      speak("Saved to offline batch.");
+      return;
+    }
+
+    const lower = rawText.toLowerCase();
+
+    // 1. Undo command
+    if (lower.includes("undo") || lower.includes("wapas") || lower.includes("cancel last")) {
+      undoLastEntry();
+      return;
+    }
+
+    // 2. Price update command: "set sugar rate 48"
+    const rateMatch = lower.match(/(?:set|update)\s+([a-z\s]+?)\s+(?:rate|price)\s+(?:to\s+)?(\d+)/);
+    if (rateMatch) {
+      const itemQuery = rateMatch[1].trim();
+      const newPrice = parseFloat(rateMatch[2]);
+      const found = state.inventory.find(i => i.aliases.some(a => itemQuery.includes(a)));
+      if (found) {
+        found.price = newPrice;
+        renderAll();
+        const msg = `Updated ${found.name} rate to ₹${newPrice}/${found.unit}.`;
+        updateStatus(`✅ ${msg}`);
+        speak(msg);
+        return;
+      }
+    }
+
+    // 3. Udhari payment received: "Ramesh paid 500"
+    const paidMatch = lower.match(/([a-z]+)\s+(?:paid|gave|jama|diya)\s+(?:rs\.?|rupees)?\s*(\d+)/);
+    if (paidMatch) {
+      const nameRaw = paidMatch[1].charAt(0).toUpperCase() + paidMatch[1].slice(1);
+      const amt = parseFloat(paidMatch[2]);
+      const existingKey = Object.keys(state.udhari).find(k => k.toLowerCase().startsWith(nameRaw.toLowerCase())) || nameRaw;
+      state.udhari[existingKey] = Math.max(0, (state.udhari[existingKey] || 0) - amt);
+
+      state.transactions.unshift({
+        time: getCurrentTime(),
+        customer: existingKey,
+        items: "Udhari Payment Received",
+        type: "Paid",
+        amount: amt,
+        profit: 0,
+        store: state.store === "All Stores Overview" ? "Main Store (Barrackpore)" : state.store
+      });
+      renderAll();
+      const msg = `Recorded ₹${amt} udhari payment from ${existingKey}. Remaining balance: ₹${state.udhari[existingKey]}.`;
+      updateStatus(`✅ ${msg}`);
+      speak(msg);
+      return;
+    }
+
+    // 4. Parse billing items & Indian units
+    let totalAmount = 0;
+    let totalProfit = 0;
+    let matchedSummary = [];
+
+    state.inventory.forEach(item => {
+      for (const alias of item.aliases) {
+        const regex = new RegExp(`(\\d+(?:\\.\\d+)?)\\s*(kg|kilo|g|gm|gram|pav|l|litre|liter|ml|dozen|pack|packet)?\\s*(?:of\\s+)?${alias}`, "i");
+        const m = lower.match(regex);
+        if (m) {
+          let qty = parseFloat(m[1]);
+          const unitRaw = (m[2] || item.unit).toLowerCase();
+
+          // Normalize Indian units
+          if (unitRaw === "g" || unitRaw === "gm" || unitRaw === "gram") qty = qty / 1000;
+          if (unitRaw === "pav") qty = qty * 0.25;
+          if (unitRaw === "ml") qty = qty / 1000;
+
+          const lineTotal = Math.round(qty * item.price);
+          const lineProfit = Math.round(qty * (item.price - item.cost));
+          totalAmount += lineTotal;
+          totalProfit += lineProfit;
+          item.stock = Math.max(0, +(item.stock - qty).toFixed(2));
+          matchedSummary.push(`${qty} ${item.unit} ${item.name}`);
+          break;
+        }
+      }
+    });
+
+    // Fallback if user spoke custom item with price e.g. "2 soap 80"
+    if (matchedSummary.length === 0) {
+      const fallbackAmt = lower.match(/(\d+)\s*(?:rs|rupees)?$/);
+      totalAmount = fallbackAmt ? parseInt(fallbackAmt[1], 10) : 120;
+      totalProfit = Math.round(totalAmount * 0.18);
+      matchedSummary.push(rawText);
+    }
+
+    const isUdhari = /(udhari|udhar|credit|baaki|khata)/i.test(lower);
+    let customer = isUdhari ? "Ramesh" : "Walk-in Customer";
+
+    const forMatch = rawText.match(/(?:for|to)\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)/i);
+    if (forMatch) {
+      customer = forMatch[1].charAt(0).toUpperCase() + forMatch[1].slice(1);
+    } else if (lower.includes("sunita")) {
+      customer = "Sunita Devi";
+    } else if (lower.includes("ankit")) {
+      customer = "Ankit Sharma";
+    } else if (lower.includes("ramesh")) {
+      customer = "Ramesh";
+    }
+
+    const txType = isUdhari ? "Udhari" : "Cash";
+    if (isUdhari) {
+      state.udhari[customer] = (state.udhari[customer] || 0) + totalAmount;
+    }
+
+    state.transactions.unshift({
+      time: getCurrentTime(),
+      customer,
+      items: matchedSummary.join(", "),
+      type: txType,
+      amount: totalAmount,
+      profit: totalProfit,
+      store: state.store === "All Stores Overview" ? "Main Store (Barrackpore)" : state.store
+    });
+
+    renderAll();
+    const confirmMsg = `${txType} entry added for ${customer}: ${matchedSummary.join(", ")}. Total ₹${totalAmount}.`;
+    updateStatus(`✅ ${confirmMsg}`);
+    speak(confirmMsg);
+  }
+
+  function undoLastEntry() {
+    if (state.transactions.length === 0) {
+      updateStatus("⚠️ Nothing to undo.");
+      return;
+    }
+    const removed = state.transactions.shift();
+    if (removed.type === "Udhari" && state.udhari[removed.customer] !== undefined) {
+      state.udhari[removed.customer] = Math.max(0, state.udhari[removed.customer] - removed.amount);
+    }
+    renderAll();
+    const msg = `Undid last entry: ${removed.items} (₹${removed.amount}).`;
+    updateStatus(`↩️ ${msg}`);
+    speak("Last entry undone.");
+  }
+
+  function syncOfflineBatch() {
+    if (state.offlineQueue.length === 0) return;
+    const items = [...state.offlineQueue];
+    state.offlineQueue = [];
+    setMode("live");
+    items.forEach(item => processCommand(item.text));
+    renderQueues();
+  }
+
+  function approveReview(id) {
+    const idx = state.reviewQueue.findIndex(r => r.id === id);
+    if (idx === -1) return;
+    const item = state.reviewQueue.splice(idx, 1)[0];
+    processCommand(item.suggested);
+    renderQueues();
+  }
+
+  function sendReminder(name, amt) {
+    const msg = `📲 WhatsApp Payment Reminder sent to ${name} for pending Udhari of ₹${amt}.`;
+    updateStatus(msg);
+    speak(`WhatsApp reminder sent to ${name}`);
+  }
+
+  function openModal(type) {
+    const title = document.getElementById("modalTitle");
+    const content = document.getElementById("modalContent");
+    const filteredTx = getFilteredTransactions();
+    const sales = filteredTx.filter(t => t.type !== "Paid").reduce((s, t) => s + t.amount, 0);
+    const profit = filteredTx.reduce((s, t) => s + t.profit, 0);
+    const totalUdhari = Object.values(state.udhari).reduce((a, b) => a + b, 0);
+
+    if (type === "brief") {
+      title.textContent = "📲 Daily WhatsApp Morning Brief";
+      content.textContent =
+`Namaste Shopkeeper! Here is your BolKhata Morning Brief:
+--------------------------------------------------
+• Store: ${state.store}
+• Yesterday / Current Sales: ₹${sales}
+• Estimated Net Profit: ₹${profit}
+• Total Pending Udhari: ₹${totalUdhari}
+• Top Restock Alert: Paneer (8 kg left), Brown Bread (6 packs)
+• Expiry Action: Offer ₹5 combo discount on Bread + Amul Milk today.`;
+    } else {
+      title.textContent = "📄 BolKhata — Instant P&L Statement";
+      content.textContent =
+`BOLKHATA RETAIL P&L REPORT
+Store: ${state.store}
+Generated: ${new Date().toLocaleDateString("en-IN")}
+--------------------------------------------------
+Gross Revenue (Sales)     : ₹${sales}
+Estimated COGS            : ₹${sales - profit}
+Net Gross Profit          : ₹${profit}
+Outstanding Udhari (Receivable): ₹${totalUdhari}
+Total Transactions Logged : ${filteredTx.length}
+--------------------------------------------------
+Generated hands-free via BolKhata Voice AI.`;
+    }
+    document.getElementById("modalBackdrop").style.display = "flex";
+  }
+
+  function closeModal() {
+    document.getElementById("modalBackdrop").style.display = "none";
+  }
+
+  function updateStatus(html) {
+    document.getElementById("assistantStatus").innerHTML = html;
+  }
+
+  function getCurrentTime() {
+    return new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  }
+
+  function getFilteredTransactions() {
+    if (state.store === "All Stores Overview") return state.transactions;
+    return state.transactions.filter(t => t.store === state.store);
+  }
+
+  function renderQueues() {
+    document.getElementById("offlineCount").textContent = state.offlineQueue.length;
+    document.getElementById("reviewCount").textContent = state.reviewQueue.length;
+
+    const offlineDiv = document.getElementById("offlineList");
+    offlineDiv.innerHTML = state.offlineQueue.length
+      ? state.offlineQueue.map(q => `<div class="queue-item"><div><strong>"${q.text}"</strong><br><small style="color:var(--muted)">${q.info}</small></div></div>`).join("")
+      : "<p style='font-size:0.85rem;color:var(--muted)'>All offline clips synced!</p>";
+
+    const reviewDiv = document.getElementById("reviewList");
+    reviewDiv.innerHTML = state.reviewQueue.length
+      ? state.reviewQueue.map(r => `
+        <div class="queue-item">
+          <div>
+            <small style="color:var(--danger)">Noisy Clip: "${r.raw}"</small><br>
+            <strong>AI Suggested: ${r.suggested} (₹${r.amount})</strong>
+          </div>
+          <button class="btn-sm" onclick="approveReview(${r.id})">✅ Approve</button>
+        </div>`).join("")
+      : "<p style='font-size:0.85rem;color:var(--muted)'>No noisy clips pending review!</p>";
+  }
+
+  function renderAll() {
+    const filteredTx = getFilteredTransactions();
+    const totalSales = filteredTx.filter(t => t.type !== "Paid").reduce((sum, t) => sum + t.amount, 0);
+    const cashSales = filteredTx.filter(t => t.type === "Cash" || t.type === "Paid").reduce((sum, t) => sum + t.amount, 0);
+    const totalProfit = filteredTx.reduce((sum, t) => sum + t.profit, 0);
+    const totalUdhari = Object.values(state.udhari).reduce((sum, val) => sum + val, 0);
+
+    document.getElementById("kpiSales").textContent = `₹${totalSales}`;
+    document.getElementById("kpiCash").textContent = `₹${cashSales}`;
+    document.getElementById("kpiUdhari").textContent = `₹${totalUdhari}`;
+    document.getElementById("kpiProfit").textContent = `₹${totalProfit}`;
+
+    // Render Ledger
+    const ledgerBody = document.getElementById("ledgerBody");
+    ledgerBody.innerHTML = filteredTx.map(t => {
+      const badgeClass = t.type === "Udhari" ? "badge-udhari" : (t.type === "Paid" ? "badge-paid" : "badge-cash");
+      return `
+        <tr>
+          <td>${t.time}</td>
+          <td><strong>${t.customer}</strong></td>
+          <td>${t.items}</td>
+          <td><span class="badge ${badgeClass}">${t.type}</span></td>
+          <td><strong>₹${t.amount}</strong></td>
+        </tr>`;
+    }).join("");
+
+    // Render Inventory
+    const invBody = document.getElementById("inventoryBody");
+    invBody.innerHTML = state.inventory.map(item => `
+      <tr>
+        <td><strong>${item.name}</strong></td>
+        <td>₹${item.price} / ${item.unit}</td>
+        <td>${item.stock} ${item.unit}</td>
+        <td>${item.stock <= 8 ? '<span class="badge badge-udhari">Low / Expiring</span>' : '<span class="badge badge-cash">In Stock</span>'}</td>
+      </tr>`).join("");
+
+    // Render Udhari Book
+    const udhariDiv = document.getElementById("udhariList");
+    udhariDiv.innerHTML = Object.entries(state.udhari).map(([name, amt]) => `
+      <div class="queue-item">
+        <div>
+          <strong>${name}</strong><br>
+          <span style="color:${amt > 0 ? 'var(--danger)' : 'var(--success)'};font-weight:700;">₹${amt} pending</span>
+        </div>
+        ${amt > 0 ? `<button class="btn-sm" onclick="sendReminder('${name}', ${amt})">📲 Remind</button>` : '<span class="badge badge-cash">Clear</span>'}
+      </div>`).join("");
+
+    renderQueues();
+  }
+
+  renderAll();
+</script>
+</body>
+</html>
