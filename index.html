@@ -1618,7 +1618,7 @@ function saveAppData() {
       document.getElementById("tab-" + t)?.classList.toggle("active", t === tabId);
       document.getElementById("nav-" + t)?.classList.toggle("active", t === tabId);
     });
-    if (tabId === 'productTab') renderProductPage();
+    if (tabId === 'productTab') renderProductPage);
   }
   if (tabId === 'productTab' && typeof renderProducts === 'function') renderProducts();
 if (tabId === 'reportTab') renderReports();
