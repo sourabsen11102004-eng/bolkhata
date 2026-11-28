@@ -3204,11 +3204,17 @@ function toggleProductMasterEdit() {
 
     var bars = [];
     if (tf === "daily") {
-      bars = [
-        { key: "Mon", sales: 0, profit: 0 }, { key: "Tue", sales: 0, profit: 0 },
-        { key: "Wed", sales: 0, profit: 0 }, { key: "Thu", sales: 0, profit: 0 },
-        { key: "Today", sales: m.totalSales, profit: m.netProfit }
-      ];
+      var dNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+      var todayKey = dNames[new Date().getDay()];
+      var weekDays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+      bars = weekDays.map(function(dk) {
+        return {
+          key: dk === todayKey ? (dk + " (Today)") : dk,
+          sales: dk === todayKey ? m.totalSales : 0,
+          profit: dk === todayKey ? m.netProfit : 0
+        };
+      });
+    }
     } else if (tf === "monthly") {
       var mNames = ["Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
       var curM = new Date().toLocaleDateString("en-US", { month: "short" });
