@@ -810,7 +810,9 @@
         </tr>
       </thead>
       <tbody id="reportCustShoppingBody"></tbody>
-    </table>
+   </table>
+  </div>
+</div>
   </div>
 </div>
 
@@ -1024,7 +1026,7 @@
   function esc(str) {
     var s = (str === null || str === undefined) ? "" : String(str);
     return s.replace(/[&<>"']/g, function(m) {
-      return { "&": "&", "<": "<", ">": ">", '"': "", "'": "'" }[m];
+   return { "&": "&" + "amp;", "<": "&" + "lt;", ">": "&" + "gt;", '"': "&" + "quot;", "'": "&" + "#39;" }[m];
     });
   }
 
