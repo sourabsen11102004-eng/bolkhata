@@ -222,7 +222,7 @@
   </section>
 
   <section id="productTab" class="page-section hidden">
-    <div class="space-y-6">
+   <div class="space-y-6">
   <!-- Header + Add Stock Button -->
   <div class="flex justify-between items-center">
     <h2 class="text-xl font-bold text-slate-800">📦 Shop Inventory</h2>
@@ -1043,6 +1043,7 @@ function calculateSafeDiscount(customerMonthlySpend, billSellTotal, billCostTota
     discountAmount: Math.round(finalDiscount),
     finalPayable: Math.round(billSellTotal - finalDiscount)
   };
+}
 }
 function saveAppData() {
   localStorage.setItem('bahiKhataData', JSON.stringify(appData));
