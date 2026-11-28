@@ -1044,6 +1044,103 @@ function calculateSafeDiscount(customerMonthlySpend, billSellTotal, billCostTota
     finalPayable: Math.round(billSellTotal - finalDiscount)
   };
 }
+  // 1. Render Products (Stock Available vs Sold Out)
+function renderProductPage() {
+  const container = document.getElementById('productListContainer');
+  if (!container) return;
+
+  container.innerHTML = appData.products.map(p => {
+    const totalStock = p.batches.reduce((sum, b) => sum + b.qty, 0);
+    const latestBatch = p.batches[p.batches.length - 1] || { costPrice: 0, sellPrice: 0 };
+
+    return `
+      <div class="bg-white p-4 rounded-xl border shadow-sm flex justify-between items-center">
+        <div>
+          <h4 class="font-bold text-slate-800">${p.name}</h4>
+          <p class="text-xs text-slate-500">Batches: ${p.batches.length} | Cost: ₹${latestBatch.costPrice} | Sell: ₹${latestBatch.sellPrice}</p>
+        </div>
+        <div class="text-right text-sm">
+          <span class="block font-bold ${totalStock <= p.lowStockLimit ? 'text-red-600' : 'text-emerald-600'}">
+            In Stock: ${totalStock}
+          </span>
+          <span class="block text-xs text-slate-500">Sold Out: ${p.soldQty || 0}</span>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  renderCustomerProductHistory();
+}
+
+// 2. Dual-Mode Batch Modal Controls
+function openBatchModal() {
+  const select = document.getElementById('batchProductSelect');
+  select.innerHTML = appData.products.map(p => `<option value="${p.id}">${p.name}</option>`).join('');
+  document.getElementById('batchModal').classList.remove('hidden');
+}
+
+function closeBatchModal() {
+  document.getElementById('batchModal').classList.add('hidden');
+}
+
+function saveBatchUpdate() {
+  const prodId = document.getElementById('batchProductSelect').value;
+  const batchNo = document.getElementById('newBatchNo').value || 'B-NEW';
+  const qty = parseInt(document.getElementById('newBatchQty').value) || 0;
+  const costPrice = parseFloat(document.getElementById('newBatchCost').value) || 0;
+  const sellPrice = parseFloat(document.getElementById('newBatchSell').value) || 0;
+  const expiry = document.getElementById('newBatchExpiry').value || '2027-12-31';
+  const mode = document.querySelector('input[name="batchMode"]:checked').value;
+
+  const product = appData.products.find(p => p.id === prodId);
+  if (!product || qty <= 0) return alert('Valid quantity daalo!');
+
+  // Agar 'override' chuna hai, toh SIRF isi product ke saare purane batches ka rate update hoga
+  if (mode === 'override') {
+    product.batches.forEach(b => {
+      b.costPrice = costPrice;
+      b.sellPrice = sellPrice;
+    });
+  }
+
+  // Naya batch add karo
+  product.batches.push({ batchNo, qty, costPrice, sellPrice, expiry });
+  saveAppData();
+  closeBatchModal();
+  renderProductPage();
+}
+
+// 3. Clickable Customer Purchase History (Bottom of Product Page)
+function renderCustomerProductHistory() {
+  const list = document.getElementById('customerProductHistoryList');
+  if (!list) return;
+
+  if (appData.customers.length === 0) {
+    list.innerHTML = `<p class="text-sm text-slate-400">Abhi koi customer record nahi hai.</p>`;
+    return;
+  }
+
+  list.innerHTML = appData.customers.map((c, idx) => `
+    <div class="bg-white border rounded-lg overflow-hidden">
+      <button onclick="document.getElementById('cust-items-${idx}').classList.toggle('hidden')" 
+              class="w-full p-3 text-left flex justify-between items-center hover:bg-slate-50">
+        <span class="font-semibold text-slate-800">${c.name || 'Customer'} (${c.phone})</span>
+        <span class="text-xs text-emerald-600 font-medium">View Items ▼</span>
+      </button>
+      <div id="cust-items-${idx}" class="hidden p-3 bg-slate-50 border-t text-xs space-y-1">
+        ${c.history.map(h => `
+          <div class="flex justify-between">
+            <span>${h.date}: <b>${h.items.join(', ')}</b></span>
+            <span>₹${h.total}</span>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  `).join('');
+}
+
+// Initial Render call (Page load par)
+renderProductPage();
 }
 function saveAppData() {
   localStorage.setItem('bahiKhataData', JSON.stringify(appData));
@@ -1371,8 +1468,7 @@ function saveAppData() {
       document.getElementById("tab-" + t)?.classList.toggle("active", t === tabId);
       document.getElementById("nav-" + t)?.classList.toggle("active", t === tabId);
     });
-    if (tabId === "products") renderProductsTab();
-    if (tabId === "reports") renderReportsTab();
+    if (tabId === 'productTab') renderProductPage();
   }
   function closeModal(id) { document.getElementById(id).style.display = "none"; }
 
