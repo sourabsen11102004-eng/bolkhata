@@ -516,16 +516,14 @@
     </div>
   </div>
 
-  <!-- TAB 2: PRODUCTS -->
-  <div id="tab-products" class="tab-content">
-    <div class="card">
-      <div class="card-header">
+ <div class="card-header">
         <div>
           <h3>📦 Products, Market Rates & Batch Stock (Single Edit Point)</h3>
-          <p style="font-size:0.81rem;color:var(--muted);">Pre-loaded Kirana & Stationery catalog. Edit custom shop price & separate expiry batches here—syncs automatically everywhere.</p>
+          <p style="font-size:0.81rem;color:var(--muted);">Pre-loaded Kirana & Stationery catalog. Click <strong>Master Edit</strong> to edit price, stock, expiry, batches or delete items.</p>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <button class="mic-btn" style="padding:8px 13px;font-size:0.82rem;" onclick="startListening('productVoiceInput', true)">🎤 Voice Update</button>
+          <button class="btn-soft" id="productMasterEditBtn" onclick="toggleProductMasterEdit()">🛠️ Master Edit</button>
           <button class="btn-primary" onclick="openProductModal(null)">+ Add Product</button>
         </div>
       </div>
@@ -539,6 +537,15 @@
       <div style="overflow-x:auto;">
         <table>
           <thead>
+            <tr>
+              <th>Product & Brand</th>
+              <th>Market Rate</th>
+              <th>Shop Selling Price</th>
+              <th>Active Batches</th>
+              <th>Total Stock</th>
+              <th id="prodActionsTh" style="display:none;">Edit / Batch / Delete</th>
+            </tr>
+          </thead>
             <tr>
               <th>Product & Brand</th>
               <th>Market Rate</th>
@@ -911,6 +918,7 @@
   var activeBillTx = null;
   var selectedStars = 5;
   var productFilter = "all";
+  var productMasterEdit = false;
   var wisprTimer = null;
   var alwaysOnRecognition = null;
   var pendingBranchTarget = null;
@@ -2647,7 +2655,7 @@
     document.getElementById("productModal").style.display = "flex";
   }
 
-  function saveProductModal() {
+function saveProductModal() {
     var bd = getActiveBranchData();
     var idVal = document.getElementById("pmId").value;
     var name = toTitleCase(document.getElementById("pmName").value.trim());
@@ -2666,6 +2674,23 @@
       if (p) {
         p.name = name; p.category = cat; p.unit = unit; p.cost = cost; p.marketPrice = market; p.price = price;
         p.aliases = aliases.length ? aliases : [name.toLowerCase()];
+        if (!p.batches || !p.batches.length) {
+          p.batches = [{ batchId: "B1", qty: stock, cost: cost, price: price, expiryDate: exp, addedDate: todayISO() }];
+        } else {
+          p.batches.forEach(function(b) { b.price = price; b.cost = cost; });
+          if (p.batches.length === 1) {
+            p.batches[0].qty = stock;
+            p.batches[0].expiryDate = exp;
+          } else {
+            var currentTot = getTotalBatchStock(p);
+            var diff = +(stock - currentTot).toFixed(2);
+            if (diff !== 0) {
+              var lastB = p.batches[p.batches.length - 1];
+              lastB.qty = Math.max(0, +(Number(lastB.qty || 0) + diff).toFixed(2));
+            }
+            p.batches[0].expiryDate = exp;
+          }
+        }
       }
     } else {
       bd.inventory.unshift({
@@ -2739,6 +2764,27 @@
     saveState(); renderBatchModalList(p); renderAll();
   }
 
+function toggleProductMasterEdit() {
+    if (isOverallView()) {
+      alert("Switch to a specific branch to edit or delete products.");
+      return;
+    }
+    productMasterEdit = !productMasterEdit;
+    renderProductsTab();
+  }
+
+  function deleteProduct(prodId) {
+    if (isOverallView()) return;
+    var bd = getActiveBranchData();
+    var p = bd.inventory.filter(function(i) { return i.id === prodId; })[0];
+    if (!p) return;
+    if (!confirm('"' + p.name + '" ko product list se delete karna hai?')) return;
+    bd.inventory = bd.inventory.filter(function(i) { return i.id !== prodId; });
+    saveState();
+    renderAll();
+    setAIResponse("🗑️ Product deleted: <strong>" + esc(p.name) + "</strong>.", []);
+  }
+
   function renderProductsTab() {
     var bd = getActiveBranchData();
     var q = (document.getElementById("productSearch").value || "").toLowerCase();
@@ -2748,6 +2794,15 @@
     if (productFilter === "expiring") list = list.filter(function(i) { return daysUntil(getEarliestExpiry(i)) <= 7; });
     if (productFilter === "low") list = list.filter(function(i) { return getTotalBatchStock(i) <= 10; });
 
+    var canEdit = productMasterEdit && !isOverallView();
+    var editBtn = document.getElementById("productMasterEditBtn");
+    if (editBtn) {
+      editBtn.textContent = canEdit ? "✅ Done Editing" : "🛠️ Master Edit";
+      editBtn.className = canEdit ? "btn-danger-soft" : "btn-soft";
+    }
+    var actionsTh = document.getElementById("prodActionsTh");
+    if (actionsTh) actionsTh.style.display = canEdit ? "" : "none";
+
     document.getElementById("inventoryTableBody").innerHTML = list.length ? list.map(function(i) {
       var totStock = getTotalBatchStock(i);
       var batchHtml = i.batches.map(function(b) {
@@ -2755,15 +2810,28 @@
         var color = dL <= 3 ? "#dc2626" : (dL <= 7 ? "#d97706" : "#16a34a");
         return '<span class="batch-pill" style="border-color:' + color + ';"><strong>' + esc(b.batchId) + ':</strong> ' + b.qty + ' ' + esc(i.unit) + ' • ' + formatDateShort(b.expiryDate) + '</span>';
       }).join("");
+
+      var priceCell = canEdit
+        ? '<input type="number" value="' + i.price + '" style="width:78px;padding:5px 7px;font-weight:700;" onchange="quickEditShopPrice(' + i.id + ', this.value)" />'
+        : '<strong>₹' + i.price + '</strong>';
+
+      var actionsCell = canEdit
+        ? '<td><div style="display:flex;gap:5px;flex-wrap:wrap;">' +
+            '<button class="btn-soft" onclick="openProductModal(' + i.id + ')">✏️ Details</button>' +
+            '<button class="btn-soft" onclick="openBatchModal(' + i.id + ')">+ Batch</button>' +
+            '<button class="btn-danger-soft" style="padding:5px 9px;" title="Delete Product" onclick="deleteProduct(' + i.id + ')">✕</button>' +
+          '</div></td>'
+        : '';
+
       return '<tr>' +
         '<td><strong>' + esc(i.name) + '</strong><br><small style="color:var(--muted);">' + esc(i.category) + ' • Cost ₹' + i.cost + '</small></td>' +
         '<td>₹' + (i.marketPrice || i.price) + '/' + esc(i.unit) + '</td>' +
-        '<td>' + (!isOverallView() ? '<input type="number" value="' + i.price + '" style="width:76px;padding:5px 7px;font-weight:700;" onchange="quickEditShopPrice(' + i.id + ', this.value)" />' : '<strong>₹' + i.price + '</strong>') + '</td>' +
+        '<td>' + priceCell + '</td>' +
         '<td>' + (batchHtml || '<small>No Stock</small>') + '</td>' +
         '<td><span class="badge ' + (totStock <= 8 ? "b-red" : "b-green") + '">' + totStock + ' ' + esc(i.unit) + '</span></td>' +
-        '<td><button class="btn-soft" onclick="openBatchModal(' + i.id + ')">+ Batch</button> <button class="btn-soft" onclick="openProductModal(' + i.id + ')">Edit</button></td>' +
+        actionsCell +
       '</tr>';
-    }).join("") : '<tr><td colspan="6" style="text-align:center;color:var(--muted);">No products matched.</td></tr>';
+    }).join("") : '<tr><td colspan="' + (canEdit ? 6 : 5) + '" style="text-align:center;color:var(--muted);">No products matched.</td></tr>';
 
     renderComboStudio();
   }
