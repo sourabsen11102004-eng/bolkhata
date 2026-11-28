@@ -106,11 +106,15 @@
     .kpi-card.expense h2 { color: #d97706; }
     .kpi-card.profit h2 { color: var(--success); }
 
-    .mode-tabs { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; margin-bottom: 12px; border-bottom: 1px solid var(--border); padding-bottom: 11px; }
-    .mode-group { display: flex; flex-wrap: wrap; gap: 6px; }
-    .mode-btn { background: #f1f5f9; color: var(--text); border: none; padding: 7px 11px; font-size: 0.81rem; }
-    .mode-btn.active { background: var(--primary); color: #fff; }
-    .mode-btn.wispr-active { background: var(--indigo); color: #fff; }
+    <div class="mode-tabs">
+        <div class="mode-group">
+          <button class="mode-btn active" id="mode-live" onclick="setMode('live')">🎙️ Live Push-to-Talk</button>
+          <button class="mode-btn" id="mode-wispr" onclick="setMode('wispr')">✨ Wispr Flow Direct</button>
+          <button class="mode-btn" id="mode-offline" onclick="setMode('offline')">📴 Offline Audio (<span id="offlineCount">0</span>)</button>
+          <button class="mode-btn" id="mode-counter" onclick="setMode('counter')">📡 Always-On Counter</button>
+          <button class="mode-btn" id="mode-review" onclick="setMode('review')">✓/✕ Review Queue (<span id="reviewCount">0</span>)</button>
+        </div>
+      </div>
 
     .voice-layout { display: flex; flex-wrap: wrap; gap: 10px; align-items: stretch; }
     .voice-main { flex: 1; min-width: 280px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
@@ -386,24 +390,18 @@
         <button class="btn-primary" style="margin-top:6px;" onclick="syncOfflineBatch()">☁️ Sync All Offline Entries</button>
       </div>
 
-      <!-- ALWAYS-ON COUNTER MODE -->
+     <!-- ALWAYS-ON COUNTER MODE -->
       <div id="counterSection" style="display:none;margin-top:10px;">
         <div class="counter-box">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
             <div>
-              <strong>📡 Always-On Counter (Hands-Free + Noise Filter)</strong>
-              <p style="font-size:0.8rem;color:var(--muted);">Filters background chatter, maps regional names (tel/chini/chal), and sends bills quietly to ✓/✕ Review Queue—zero interrupting pop-ups!</p>
+              <strong>📡 Always-On Counter</strong>
+              <p style="font-size:0.8rem;color:var(--muted);">Hands-free counter listening with automatic background noise filtering.</p>
             </div>
             <label class="switch-pill" style="background:#fff;">
               <input type="checkbox" id="alwaysOnConsent" onchange="toggleAlwaysOnMode()" />
               <span id="alwaysOnStatusText">Always-On Counter: OFF</span>
             </label>
-          </div>
-          <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-            <button class="btn-soft" onclick="simulateCounterSpeech('chatter')">🔇 Test Noise Filter (Faltu Baat)</button>
-            <button class="btn-soft" onclick="simulateCounterSpeech('variant')">🛢️ Test Ambiguous ("1L Fortune Oil")</button>
-            <button class="btn-soft" onclick="simulateCounterSpeech('unknown')">🆕 Test New Product ("2 pack Oreo")</button>
-            <button class="btn-soft" onclick="simulateCounterSpeech('regional')">🗣️ Test Regional ("2 kilo chini aur 1 tel")</button>
           </div>
           <div id="counterFeedBox" style="margin-top:10px;font-size:0.82rem;"></div>
         </div>
@@ -854,20 +852,7 @@
   </div>
 </div>
 
-<!-- Sign In / Create Account Modal (Shown after Logout) -->
-<div class="modal-backdrop" id="authModal">
-  <div class="modal">
-    <h3>🏪 BolKhata AI — Shopkeeper Login</h3>
-    <p class="sub">Sign in or create a new isolated shop account.</p>
-    <div class="form-group"><label>Shopkeeper Name</label><input type="text" id="authName" placeholder="e.g., Rajesh Gupta" /></div>
-    <div class="form-group"><label>Shop Name</label><input type="text" id="authShop" placeholder="e.g., Gupta Kirana Store" /></div>
-    <div class="form-group"><label>Mobile Number</label><input type="tel" id="authPhone" placeholder="e.g., 9830012345" /></div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
-      <button class="btn-primary" style="flex:1;" onclick="signInShopkeeper()">✅ Login / Create Shop</button>
-    </div>
-    <div id="existingProfilesBox" style="margin-top:14px;border-top:1px solid var(--border);padding-top:10px;"></div>
-  </div>
-</div>
+<div class="modal-backdrop" id="authModal" style="background:rgba(15, 23, 42, 0.88);backdrop-filter:blur(4px);">
 
 <!-- Feedback Modal -->
 <div class="modal-backdrop" id="feedbackModal" onclick="if(event.target===this) closeModal('feedbackModal')">
