@@ -1218,8 +1218,8 @@
   /* Navigation & Modals */
   function switchTab(tabId) {
     ["home", "products", "reports"].forEach(function(t) {
-      document.getElementById("tab-" + t).classList.toggle("active", t === tabId);
-      document.getElementById("nav-" + t).classList.toggle("active", t === tabId);
+      document.getElementById("tab-" + t)?.classList.toggle("active", t === tabId);
+      document.getElementById("nav-" + t)?.classList.toggle("active", t === tabId);
     });
     if (tabId === "products") renderProductsTab();
     if (tabId === "reports") renderReportsTab();
