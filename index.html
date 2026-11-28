@@ -660,7 +660,7 @@
     var s = (str === null || str === undefined) ? "" : String(str);
     return s.replace(/[&<>"']/g, function(m) {
       return { "&": "&", "<": "<", ">": ">", '"': """, "'": "'" }[m];
-    });
+   
   }
   function todayISO() { return new Date().toISOString().split("T")[0]; }
   function addDaysISO(days) { var d = new Date(); d.setDate(d.getDate() + days); return d.toISOString().split("T")[0]; }
