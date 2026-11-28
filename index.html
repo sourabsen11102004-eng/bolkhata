@@ -244,6 +244,7 @@
       <button class="tab-btn active" id="nav-home" onclick="switchTab('home')">🏠 Home</button>
       <button class="tab-btn" id="nav-products" onclick="switchTab('products')">📦 Products</button>
       <button class="tab-btn" id="nav-reports" onclick="switchTab('reports')">📊 Reports</button>
+      <button class="tab-btn" id="nav-suggestions" onclick="switchTab('suggestions')">💡 Suggestions</button>
     </div>
     <div class="branch-bar">
       <select id="branchSelect" onchange="requestSwitchBranch(this.value)" style="padding:6px 10px;font-size:0.8rem;font-weight:700;"></select>
@@ -415,7 +416,18 @@
         <p style="font-size:0.83rem;color:var(--muted);margin-bottom:9px;">Free-time Review Dashboard: Approve with <strong>✓</strong> to save into Khata & Products, or discard with <strong>✕</strong>. Ambiguous variants & new products wait quietly here.</p>
         <div id="reviewList"></div>
       </div>
-
+<!-- AI TARGET PROFIT & COMMISSION RULE BAR -->
+<div style="margin-top:11px;padding:9px 12px;border-radius:11px;background:#f0fdfa;border:1px solid #99f6e4;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+  <div style="font-size:0.81rem;">
+    <strong style="color:var(--primary-dark);">🎯 AI Profit / Commission Rule:</strong>
+    <span id="activeProfitRuleBadge" class="badge b-green">Custom / Manual Rates</span>
+  </div>
+  <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+    <input type="number" id="targetProfitPctInput" placeholder="Profit % (e.g. 20)" min="1" max="100" style="width:135px;padding:6px 9px;background:#fff;" />
+    <button class="btn-primary" style="padding:6px 11px;font-size:0.8rem;" onclick="applyGlobalProfitRule()">Apply on All Items</button>
+    <button class="btn-soft" style="padding:6px 9px;font-size:0.78rem;" onclick="resetGlobalProfitRule()">Reset</button>
+  </div>
+</div>
       <!-- PAPER BILL PREVIEW & OCR EXTRACTOR -->
       <div id="paperPreviewBox" class="confirm-card" style="background:#eef2ff;border-color:#6366f1;">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
@@ -523,14 +535,12 @@
           <p style="font-size:0.81rem;color:var(--muted);">Pre-loaded Kirana & Stationery catalog. Click <strong>Master Edit</strong> to edit price, stock, expiry, batches or delete items.</p>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button class="mic-btn" style="padding:8px 13px;font-size:0.82rem;" onclick="startListening('productVoiceInput', true)">🎤 Voice Update</button>
           <button class="btn-soft" id="productMasterEditBtn" onclick="toggleProductMasterEdit()">🛠️ Master Edit</button>
-          <button class="btn-primary" onclick="openProductModal(null)">+ Add Product</button>
-        </div>
+        <button class="btn-primary" onclick="openProductModal(null)">+ Add Product</button>
       </div>
-      <div class="filter-row">
-        <input type="text" id="productSearch" class="search-input" placeholder="🔍 Search Fortune, Tata, Amul, Pencil..." oninput="renderProductsTab()" />
-        <input type="text" id="productVoiceInput" class="search-input" placeholder='🎙️ AI Voice: "Sugar price 48 karo" or "Add 10 pack Parle-G"' onkeydown="if(event.key==='Enter'){processCommand(this.value);this.value='';switchTab('home');}" />
+    </div>
+    <div class="filter-row">
+      <input type="text" id="productSearch" class="search-input" placeholder="🔍 Search Product A–Z (Fortune, Tata, Amul, Pencil)..." oninput="renderProductsTab()" />
         <button class="mode-btn active" id="prodFilterAll" onclick="setProductFilter('all')">All</button>
         <button class="mode-btn" id="prodFilterExp" onclick="setProductFilter('expiring')">⏳ Expiring ≤7d</button>
         <button class="mode-btn" id="prodFilterLow" onclick="setProductFilter('low')">⚠️ Low Stock</button>
@@ -579,6 +589,35 @@
         </div>
       </div>
     </div>
+    <!-- Product-Wise Buyer & Date History (A-Z Sorted + Dedicated Search) -->
+<div class="card">
+  <div class="card-header">
+    <div>
+      <h3>📋 Product Name List & Buyer History (A–Z)</h3>
+      <p style="font-size:0.81rem;color:var(--muted);">Select any product (sorted A–Z) to see which customer bought it, quantity, and purchase date.</p>
+    </div>
+    <span class="badge b-blue" id="prodHistoryCountBadge">0 records</span>
+  </div>
+  <div class="filter-row">
+    <input type="text" id="prodBuyerSearch" class="search-input" placeholder="🔍 Search Product or Buyer Name (A–Z)..." oninput="renderProductBuyerHistory()" />
+    <select id="prodHistorySelect" style="min-width:210px;background:#f8fafc;font-weight:700;" onchange="renderProductBuyerHistory()">
+      <option value="ALL">📦 All Products (A–Z)</option>
+    </select>
+  </div>
+  <div style="overflow-x:auto;">
+    <table>
+      <thead>
+        <tr>
+          <th>Product Name (A–Z)</th>
+          <th>Customer Name</th>
+          <th>Qty Bought</th>
+          <th>Purchase Date</th>
+        </tr>
+      </thead>
+      <tbody id="prodBuyerHistoryBody"></tbody>
+    </table>
+  </div>
+</div>
   </div>
 
   <!-- TAB 3: REPORTS -->
@@ -596,17 +635,11 @@
             <input type="checkbox" id="masterEditSwitch" onchange="toggleMasterEditDrawer()" />
             🛠️ Master Update Switch
           </label>
-          <button class="mic-btn" style="padding:8px 14px;font-size:0.83rem;" onclick="startListening('reportVoiceInput', true)">🎤 Ask / Edit via Mic</button>
+         
           <button class="btn-primary" onclick="openPnLModal()">📄 PDF P&L</button>
         </div>
       </div>
-      <div style="display:flex;gap:8px;margin-top:11px;flex-wrap:wrap;">
-        <input type="text" id="reportVoiceInput" class="command-input" placeholder='🎙️ Speak or type to AI Advisor: "Aaj ka profit kitna hai?", "Add expense 100 bijli", "Clearance offer lagao"' onkeydown="if(event.key==='Enter') runReportVoiceQuery()" />
-        <button class="mic-btn" style="padding:8px 14px;font-size:0.84rem;" onclick="runReportVoiceQuery()">🎤 Run AI</button>
-      </div>
-      <div id="reportAIReply" style="display:none;margin-top:10px;padding:11px;border-radius:10px;background:var(--primary-soft);border:1px solid var(--primary-border);font-size:0.86rem;"></div>
-    </div>
-
+    
     <!-- Master Update Drawer -->
     <div id="masterEditDrawer" class="master-drawer">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
@@ -746,7 +779,79 @@
       </div>
       <div id="damageRadarBody" style="margin-top:12px;"></div>
     </div>
+      
+      <!-- Customer-Wise Shopping Amount, Date & 2-Tier Monthly Loyalty (A-Z + Dedicated Search) -->
+<div class="card">
+  <div class="card-header">
+    <div>
+      <h3>👥 Customer Shopping Ledger & Monthly Loyalty Tiers (A–Z)</h3>
+      <p style="font-size:0.81rem;color:var(--muted);">🥇 Gold (₹10k+/mo → 20% off on ₹1,000+ bills) • 🥈 Silver (₹5k+/mo → 10% off on ₹500+ bills) • Auto-resets monthly.</p>
+    </div>
+    <span class="badge b-indigo" id="reportCustCountBadge">0 customers</span>
+  </div>
+  <div class="filter-row">
+    <input type="text" id="reportCustSearch" class="search-input" placeholder="🔍 Search Customer Name (A–Z)..." oninput="renderCustomerShoppingReport()" />
+    <select id="reportTierFilter" style="min-width:175px;background:#f8fafc;font-weight:700;" onchange="renderCustomerShoppingReport()">
+      <option value="ALL">All Tiers (A–Z)</option>
+      <option value="GOLD">🥇 Gold VIP (20%)</option>
+      <option value="SILVER">🥈 Silver Regular (10%)</option>
+      <option value="NORMAL">👤 Normal (0%)</option>
+    </select>
+  </div>
+  <div style="overflow-x:auto;">
+    <table>
+      <thead>
+        <tr>
+          <th>Customer Name (A–Z)</th>
+          <th>Last Shopping Date</th>
+          <th>Monthly Spend</th>
+          <th>Total Lifetime Shopping</th>
+          <th>Loyalty Tier & Status</th>
+        </tr>
+      </thead>
+      <tbody id="reportCustShoppingBody"></tbody>
+    </table>
+  </div>
+</div>
 
+</div>
+
+<!-- TAB 4: SUGGESTIONS & WHATSAPP HUB -->
+<div id="tab-suggestions" class="tab-content">
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h3>💡 Smart Restock Alerts, Dealers & WhatsApp Auto-Billing Hub</h3>
+        <p style="font-size:0.81rem;color:var(--muted);">Auto-generated low-stock alerts, dealer reorder contacts, and WhatsApp bill + payment sync preview.</p>
+      </div>
+      <span class="badge b-amber">WhatsApp API: Preview / Inactive Mode</span>
+    </div>
+
+    <div class="grid-equal">
+      <!-- Restock & Dealers -->
+      <div>
+        <strong style="font-size:0.9rem;display:block;margin-bottom:8px;color:var(--danger);">📦 Urgent Restock Alerts & Dealer Reorder</strong>
+        <div id="suggestionsRestockList"></div>
+      </div>
+
+      <!-- WhatsApp Auto-Billing & Payment Sync (Preview / Inactive Mode) -->
+      <div style="background:#f0fdf4;border:2px dashed #16a34a;border-radius:13px;padding:14px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
+          <strong style="color:var(--success);font-size:0.92rem;">📲 WhatsApp Auto-Bill & UPI Payment Sync</strong>
+          <span class="badge b-red">Inactive (Demo Preview)</span>
+        </div>
+        <p style="font-size:0.8rem;color:#334155;margin-bottom:10px;">
+          When active, bills generated on Home automatically go to the customer's WhatsApp with their Gold/Silver loyalty discount applied and a direct UPI Pay button. Once paid, the ledger updates automatically.
+        </p>
+        <div id="whatsappPreviewCard" style="background:#fff;border:1px solid var(--border);border-radius:11px;padding:11px;font-size:0.82rem;margin-bottom:10px;">
+          <em>Generate any bill on Home tab to preview the WhatsApp invoice & simulated customer payment here!</em>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn-soft" onclick="showWhatsAppInactiveNotice()">📲 Send via WhatsApp (Inactive)</button>
+          <button class="btn-success" id="simWhatsappPayBtn" style="display:none;" onclick="simulateWhatsAppPayment()">✅ Simulate Customer UPI Payment</button>
+        </div>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -1210,11 +1315,13 @@
 
   /* Navigation & Modals */
   function switchTab(tabId) {
-    ["home", "products", "reports"].forEach(function(t) {
-      document.getElementById("tab-" + t)?.classList.toggle("active", t === tabId);
-      document.getElementById("nav-" + t)?.classList.toggle("active", t === tabId);
-    });
-   
+   ["home", "products", "reports", "suggestions"].forEach(function(t) {
+    var tabEl = document.getElementById("tab-" + t);
+    var navEl = document.getElementById("nav-" + t);
+    if (tabEl) tabEl.classList.toggle("active", t === tabId);
+    if (navEl) navEl.classList.toggle("active", t === tabId);
+  });
+  if (tabId === "suggestions") renderSuggestionsTab();
   }
   function closeModal(id) { document.getElementById(id).style.display = "none"; }
 
@@ -3246,6 +3353,328 @@ function toggleProductMasterEdit() {
   try { initApp(); } catch (err) {
     document.getElementById("aiMessage").innerHTML = "<strong>Error:</strong> " + esc(err.message);
   }
+  /* =========================================================
+   UPGRADED ENGINE: A-Z SORT, LOYALTY TIERS, PROFIT RULE & WHATSAPP HUB
+   ========================================================= */
+var lastWhatsAppBillTx = null;
+
+function getCurrentMonthKey() {
+  var d = new Date();
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0");
+}
+
+/* 2-Tier Monthly Loyalty Evaluation (Gold 20% on >=10k/mo & >=1000 bill; Silver 10% on >=5k/mo & >=500 bill) */
+function getCustomerLoyaltyInfo(bd, customerName) {
+  if (!customerName || customerName === "Walk-in Customer" || customerName === "Credit Customer") {
+    return { tier: "NORMAL", discountPct: 0, monthlySpend: 0, lifetimeSpend: 0, lastDate: "—", active: false };
+  }
+  var curMonth = getCurrentMonthKey();
+  var monthlySpend = 0;
+  var lifetimeSpend = 0;
+  var lastDate = "";
+
+  (bd.transactions || []).forEach(function(tx) {
+    if (tx.customer && tx.customer.toLowerCase() === customerName.toLowerCase() && tx.type !== "Paid") {
+      var amt = Number(tx.amount || 0);
+      lifetimeSpend += amt;
+      if (!lastDate || (tx.dateStr && tx.dateStr > lastDate)) lastDate = tx.dateStr;
+      if (tx.dateStr && tx.dateStr.indexOf(curMonth) === 0) {
+        monthlySpend += amt;
+      }
+    }
+  });
+
+  if (monthlySpend >= 10000) {
+    return { tier: "GOLD", discountPct: 20, minBill: 1000, monthlySpend: monthlySpend, lifetimeSpend: lifetimeSpend, lastDate: lastDate || todayISO(), active: true };
+  }
+  if (monthlySpend >= 5000) {
+    return { tier: "SILVER", discountPct: 10, minBill: 500, monthlySpend: monthlySpend, lifetimeSpend: lifetimeSpend, lastDate: lastDate || todayISO(), active: true };
+  }
+  return { tier: "NORMAL", discountPct: 0, minBill: 0, monthlySpend: monthlySpend, lifetimeSpend: lifetimeSpend, lastDate: lastDate || "—", active: false };
+}
+
+/* Zero-Loss Safe Loyalty Discount Calculator */
+function calculateSafeLoyaltyDiscount(bd, customerName, baseAmount, costTotal, lineItems) {
+  var info = getCustomerLoyaltyInfo(bd, customerName);
+  if (!info.active || baseAmount < info.minBill) return { discount: 0, note: "" };
+
+  var rawDisc = Math.round((baseAmount * info.discountPct) / 100);
+  var maxMargin = Math.max(0, baseAmount - (costTotal || Math.round(baseAmount * 0.82)));
+  var safeDisc = Math.min(rawDisc, maxMargin);
+  if (safeDisc <= 0) return { discount: 0, note: "" };
+
+  var label = info.tier === "GOLD" ? "🥇 Gold VIP 20% Loyalty" : "🥈 Silver 10% Loyalty";
+  return { discount: safeDisc, note: label + " Applied (Zero-Loss Guard)" };
+}
+
+/* AI Target Profit / Commission Rule (Global Apply + Manual Override Support) */
+function applyGlobalProfitRule(customPct) {
+  if (isOverallView()) { alert("Switch to a specific branch first."); return; }
+  var pct = customPct || parseFloat(document.getElementById("targetProfitPctInput").value);
+  if (!pct || pct <= 0 || pct > 200) { alert("Please enter a valid profit % (e.g., 20)."); return; }
+
+  var bd = getActiveBranchData();
+  accountState.globalProfitPct = pct;
+  bd.inventory.forEach(function(item) {
+    var newSell = Math.round(Number(item.cost || 0) * (1 + pct / 100));
+    if (newSell > 0) {
+      item.price = newSell;
+      (item.batches || []).forEach(function(b) { b.price = newSell; });
+    }
+  });
+  saveState();
+  renderAll();
+  var msg = "🎯 <strong>" + pct + "% Profit / Commission Rule</strong> sabhi products par apply ho gaya! (Kisi ek item ka rate alag rakhna ho toh Products > Master Edit se badal sakte hain.)";
+  setAIResponse(msg, [{ label: "📦 Check Products", action: "tab", tab: "products" }]);
+  speak(pct + " percent profit rule applied to all items.");
+}
+
+function resetGlobalProfitRule() {
+  accountState.globalProfitPct = null;
+  var inp = document.getElementById("targetProfitPctInput");
+  if (inp) inp.value = "";
+  saveState();
+  renderAll();
+  setAIResponse("🔄 Global profit rule reset kar diya gaya. Ab manual / custom rates active hain.", []);
+}
+
+/* Override processCommand to catch voice Target Profit / Commission commands */
+var _origProcessCommand = processCommand;
+processCommand = function(rawText) {
+  var lower = String(rawText || "").toLowerCase().trim();
+  var profRuleM = lower.match(/(\d+)\s*(?:%|percent|pratishat)\s*(?:ka\s+)?(?:profit|margin|commission|munafa|laabh)/i)
+    || lower.match(/(?:profit|margin|commission|munafa)\s*(\d+)\s*(?:%|percent)/i);
+  if (profRuleM && !/[?]/.test(lower)) {
+    var pct = parseFloat(profRuleM[1]);
+    if (pct > 0 && pct <= 200) {
+      var inp = document.getElementById("targetProfitPctInput");
+      if (inp) inp.value = pct;
+      applyGlobalProfitRule(pct);
+      return;
+    }
+  }
+  _origProcessCommand(rawText);
+};
+
+/* Override prepareOrCommit to auto-apply 2-Tier Monthly Loyalty Discount */
+var _origPrepareOrCommit = prepareOrCommit;
+prepareOrCommit = function(entry) {
+  var bd = getActiveBranchData();
+  if ((entry.type === "Cash" || entry.type === "Udhari") && entry.customer && !entry.discount) {
+    var loy = calculateSafeLoyaltyDiscount(bd, entry.customer, entry.baseAmount, entry.costTotal, entry.lineItems);
+    if (loy.discount > 0) {
+      entry.discount = loy.discount;
+      entry.loyaltyNote = loy.note;
+    }
+  }
+  _origPrepareOrCommit(entry);
+  if (entry.loyaltyNote) {
+    var sumEl = document.getElementById("cfFinalSummary");
+    if (sumEl) sumEl.innerHTML += ' <span class="badge b-green">' + esc(entry.loyaltyNote) + '</span>';
+  }
+};
+
+/* Override commitPendingEntry to sync latest bill to WhatsApp Preview Hub */
+var _origCommitPendingEntry = commitPendingEntry;
+commitPendingEntry = function(openBillAfter) {
+  var bd = getActiveBranchData();
+  var prevTopId = bd.transactions.length ? bd.transactions[0].id : null;
+  _origCommitPendingEntry(openBillAfter);
+  if (bd.transactions.length && bd.transactions[0].id !== prevTopId) {
+    var newest = bd.transactions[0];
+    if (newest.type === "Cash" || newest.type === "Udhari") {
+      lastWhatsAppBillTx = newest;
+      renderSuggestionsTab();
+    }
+  }
+};
+
+/* A-Z Product Sorting + Product-Wise Buyer & Date History */
+var _origRenderProductsTab = renderProductsTab;
+renderProductsTab = function() {
+  var bd = getActiveBranchData();
+  bd.inventory.sort(function(a, b) { return String(a.name || "").localeCompare(String(b.name || "")); });
+  _origRenderProductsTab();
+  renderProductBuyerHistory();
+};
+
+function renderProductBuyerHistory() {
+  var bd = getActiveBranchData();
+  var sel = document.getElementById("prodHistorySelect");
+  var body = document.getElementById("prodBuyerHistoryBody");
+  if (!sel || !body) return;
+
+  var prevVal = sel.value || "ALL";
+  var sortedProds = bd.inventory.slice().sort(function(a, b) { return String(a.name || "").localeCompare(String(b.name || "")); });
+  sel.innerHTML = '<option value="ALL">📦 All Products (A–Z)</option>' + sortedProds.map(function(p) {
+    return '<option value="' + esc(p.name) + '">' + esc(p.name) + '</option>';
+  }).join("");
+  sel.value = prevVal;
+
+  var q = (document.getElementById("prodBuyerSearch") ? document.getElementById("prodBuyerSearch").value : "").toLowerCase().trim();
+  var chosenProd = sel.value;
+  var records = [];
+
+  (bd.transactions || []).forEach(function(tx) {
+    if (tx.type === "Paid" || tx.type === "Expense") return;
+    (tx.lineItems || []).forEach(function(li) {
+      if (chosenProd !== "ALL" && li.name !== chosenProd) return;
+      if (q && li.name.toLowerCase().indexOf(q) === -1 && String(tx.customer || "").toLowerCase().indexOf(q) === -1) return;
+      records.push({
+        product: li.name,
+        customer: tx.customer || "Walk-in Customer",
+        qty: li.qty + " " + (li.unit || ""),
+        date: formatDateShort(tx.dateStr) + " (" + (tx.time || "") + ")"
+      });
+    });
+  });
+
+  records.sort(function(a, b) { return a.product.localeCompare(b.product); });
+  var badge = document.getElementById("prodHistoryCountBadge");
+  if (badge) badge.textContent = records.length + " records";
+
+  body.innerHTML = records.length ? records.map(function(r) {
+    return '<tr>' +
+      '<td><strong>' + esc(r.product) + '</strong></td>' +
+      '<td>' + esc(r.customer) + '</td>' +
+      '<td><span class="badge b-blue">' + esc(r.qty) + '</span></td>' +
+      '<td>' + esc(r.date) + '</td>' +
+    '</tr>';
+  }).join("") : '<tr><td colspan="4" style="text-align:center;color:var(--muted);">No product purchase records yet. Bill an item on Home to see buyers & dates here!</td></tr>';
+}
+
+/* Reports Tab: A-Z Customer Shopping Ledger & 2-Tier Monthly Loyalty */
+var _origRenderReportsTab = renderReportsTab;
+renderReportsTab = function() {
+  _origRenderReportsTab();
+  renderCustomerShoppingReport();
+};
+
+function renderCustomerShoppingReport() {
+  var bd = getActiveBranchData();
+  var body = document.getElementById("reportCustShoppingBody");
+  if (!body) return;
+
+  var q = (document.getElementById("reportCustSearch") ? document.getElementById("reportCustSearch").value : "").toLowerCase().trim();
+  var tierFilter = document.getElementById("reportTierFilter") ? document.getElementById("reportTierFilter").value : "ALL";
+
+  var custNamesMap = {};
+  (bd.customers || []).forEach(function(c) { if (c.name) custNamesMap[c.name] = true; });
+  (bd.transactions || []).forEach(function(tx) {
+    if (tx.customer && tx.customer !== "Walk-in Customer" && tx.customer !== "Credit Customer" && tx.type !== "Expense") {
+      custNamesMap[tx.customer] = true;
+    }
+  });
+
+  var rows = Object.keys(custNamesMap).sort(function(a, b) { return a.localeCompare(b); }).map(function(name) {
+    var info = getCustomerLoyaltyInfo(bd, name);
+    return { name: name, info: info };
+  }).filter(function(r) {
+    if (q && r.name.toLowerCase().indexOf(q) === -1) return false;
+    if (tierFilter !== "ALL" && r.info.tier !== tierFilter) return false;
+    return true;
+  });
+
+  var badge = document.getElementById("reportCustCountBadge");
+  if (badge) badge.textContent = rows.length + " customers";
+
+  body.innerHTML = rows.length ? rows.map(function(r) {
+    var inf = r.info;
+    var tierBadge = inf.tier === "GOLD"
+      ? '<span class="badge b-amber">🥇 GOLD VIP — 20% Off (Active on ₹1,000+ bills)</span>'
+      : (inf.tier === "SILVER"
+        ? '<span class="badge b-blue">🥈 SILVER — 10% Off (Active on ₹500+ bills)</span>'
+        : '<span class="badge b-red">👤 Normal (0% • Spend ₹' + Math.max(0, 5000 - inf.monthlySpend) + ' more this month for Silver)</span>');
+
+    return '<tr>' +
+      '<td><strong>' + esc(r.name) + '</strong></td>' +
+      '<td>' + esc(formatDateShort(inf.lastDate)) + '</td>' +
+      '<td><strong>₹' + inf.monthlySpend.toLocaleString("en-IN") + '</strong></td>' +
+      '<td>₹' + inf.lifetimeSpend.toLocaleString("en-IN") + '</td>' +
+      '<td>' + tierBadge + '</td>' +
+    '</tr>';
+  }).join("") : '<tr><td colspan="5" style="text-align:center;color:var(--muted);">No customer shopping records yet.</td></tr>';
+}
+
+/* Suggestions Tab: Restock Alerts, Dealers & WhatsApp Preview Sync */
+function renderSuggestionsTab() {
+  var bd = getActiveBranchData();
+  var restockEl = document.getElementById("suggestionsRestockList");
+  if (restockEl) {
+    var low = bd.inventory.filter(function(i) { return getTotalBatchStock(i) <= 10; })
+      .sort(function(a, b) { return getTotalBatchStock(a) - getTotalBatchStock(b); });
+
+    restockEl.innerHTML = low.length ? low.map(function(item) {
+      var st = getTotalBatchStock(item);
+      return '<div class="item-row" style="border-left:4px solid var(--danger);background:#fef2f2;">' +
+        '<div><strong>' + esc(item.name) + '</strong> <span class="badge b-red">' + st + ' ' + esc(item.unit) + ' left</span>' +
+        '<br><small>Dealer: <strong>' + esc(item.brand || "Local Wholesale") + ' Distributor</strong> • Est. Cost: ₹' + item.cost + '/' + esc(item.unit) + '</small></div>' +
+        '<button class="btn-soft" onclick="openBatchModal(' + item.id + ')">+ Reorder Batch</button>' +
+      '</div>';
+    }).join("") : '<div class="item-row" style="background:#f0fdf4;"><div>✅ <strong>All Products Well Stocked!</strong> No urgent dealer reorders needed right now.</div></div>';
+  }
+
+  var wpCard = document.getElementById("whatsappPreviewCard");
+  var simBtn = document.getElementById("simWhatsappPayBtn");
+  if (wpCard) {
+    if (!lastWhatsAppBillTx) {
+      wpCard.innerHTML = '<em>Generate any bill on Home tab to preview the WhatsApp invoice & simulated customer payment here!</em>';
+      if (simBtn) simBtn.style.display = "none";
+    } else {
+      var tx = lastWhatsAppBillTx;
+      var isPaid = tx.whatsappPaid || tx.type === "Cash";
+      wpCard.innerHTML =
+        '<div style="border-bottom:1px solid var(--border);padding-bottom:6px;margin-bottom:6px;display:flex;justify-content:space-between;">' +
+          '<strong>To: ' + esc(tx.customer) + ' (' + esc(tx.phone || "WhatsApp Number") + ')</strong>' +
+          '<span class="badge ' + (isPaid ? "b-green" : "b-amber") + '">' + (isPaid ? "✅ Paid via WhatsApp UPI" : "⏳ Payment Link Sent") + '</span>' +
+        '</div>' +
+        '<div>Items: ' + esc(tx.items) + '</div>' +
+        (tx.discount > 0 ? '<div style="color:var(--success);font-weight:700;">Loyalty Discount Applied: −₹' + tx.discount + '</div>' : '') +
+        '<div style="font-size:0.95rem;font-weight:800;margin-top:4px;">Payable Amount: ₹' + tx.amount + '</div>';
+      if (simBtn) simBtn.style.display = isPaid ? "none" : "inline-block";
+    }
+  }
+}
+
+function showWhatsAppInactiveNotice() {
+  alert("📲 WhatsApp Business API is currently in Inactive / Preview Mode for this demo.\n\nWhen activated with a live API key, bills & UPI payment links will automatically deliver to customers' WhatsApp!");
+}
+
+function simulateWhatsAppPayment() {
+  if (!lastWhatsAppBillTx) return;
+  var bd = getActiveBranchData();
+  var tx = lastWhatsAppBillTx;
+  tx.whatsappPaid = true;
+
+  if (tx.type === "Udhari") {
+    var uk = Object.keys(bd.udhari).filter(function(k) { return k.toLowerCase() === tx.customer.toLowerCase(); })[0];
+    if (uk && bd.udhari[uk]) {
+      bd.udhari[uk].amount = Math.max(0, Number(bd.udhari[uk].amount || 0) - Number(tx.amount || 0));
+      if (bd.udhari[uk].amount === 0) bd.udhari[uk].dueDate = "";
+    }
+    tx.type = "Cash";
+  }
+
+  saveState();
+  renderAll();
+  renderSuggestionsTab();
+  setAIResponse("✅ <strong>WhatsApp UPI Payment Received!</strong> <strong>" + esc(tx.customer) + "</strong> ne ₹" + tx.amount + " pay kar diya aur khata auto-update ho gaya hai.", []);
+}
+
+/* Update Profit Rule Badge on Render */
+var _origRenderAll = renderAll;
+renderAll = function() {
+  _origRenderAll();
+  var badge = document.getElementById("activeProfitRuleBadge");
+  if (badge) {
+    badge.textContent = accountState && accountState.globalProfitPct
+      ? ("Active: +" + accountState.globalProfitPct + "% Profit on All Items")
+      : "Custom / Manual Rates";
+  }
+};
+
+/* Run initial upgraded render */
+renderAll();
 </script>
 </body>
 </html>
