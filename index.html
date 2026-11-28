@@ -254,17 +254,16 @@
     <!-- 5-Day Due Date Alert Pop-up Banner -->
     <div id="dueAlertBanner" class="alert-popup-banner"></div>
 
-    <!-- Morning Brief -->
+   <!-- Morning Brief -->
     <div class="brief-inbox">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
         <div>
           <strong style="color:var(--primary-dark);">🌅 Morning Brief</strong>
-          <span class="badge b-green" id="briefDayBadge">Day 1</span>
+          <span class="badge b-green" id="briefDayBadge">Live Today</span>
         </div>
         <div style="display:flex;gap:7px;flex-wrap:wrap;">
-          <button class="btn-soft" onclick="cycleMorningGreeting()">🔄 Next Day Greeting</button>
           <button class="btn-soft" onclick="playVoiceBrief()">🔊 Suno (Speak Brief)</button>
-          <button class="btn-primary" onclick="openPnLModal()">📄 PDF P&L</button>
+          <button class="btn-primary" onclick="openPnLModal()">📄 PDF P&amp;L</button>
         </div>
       </div>
       <div class="brief-greeting" id="briefGreetingText"></div>
