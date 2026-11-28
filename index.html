@@ -106,15 +106,18 @@
     .kpi-card.expense h2 { color: #d97706; }
     .kpi-card.profit h2 { color: var(--success); }
 
-    <div class="mode-tabs">
-        <div class="mode-group">
-          <button class="mode-btn active" id="mode-live" onclick="setMode('live')">🎙️ Live Push-to-Talk</button>
-          <button class="mode-btn" id="mode-wispr" onclick="setMode('wispr')">✨ Wispr Flow Direct</button>
-          <button class="mode-btn" id="mode-offline" onclick="setMode('offline')">📴 Offline Audio (<span id="offlineCount">0</span>)</button>
-          <button class="mode-btn" id="mode-counter" onclick="setMode('counter')">📡 Always-On Counter</button>
-          <button class="mode-btn" id="mode-review" onclick="setMode('review')">✓/✕ Review Queue (<span id="reviewCount">0</span>)</button>
-        </div>
-      </div>
+    .mode-tabs {
+      display: flex; justify-content: space-between; align-items: center;
+      flex-wrap: wrap; gap: 10px; margin-bottom: 13px; padding-bottom: 11px;
+      border-bottom: 1px solid var(--border);
+    }
+    .mode-group { display: flex; gap: 6px; flex-wrap: wrap; }
+    .mode-btn {
+      padding: 7px 12px; border-radius: 999px; border: 1px solid var(--border);
+      background: #f8fafc; color: var(--muted); font-size: 0.8rem; font-weight: 700;
+    }
+    .mode-btn.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .mode-btn.wispr-active { background: var(--indigo); border-color: var(--indigo); color: #fff; }
 
     .voice-layout { display: flex; flex-wrap: wrap; gap: 10px; align-items: stretch; }
     .voice-main { flex: 1; min-width: 280px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
@@ -201,6 +204,7 @@
     .batch-pill { display: inline-flex; align-items: center; gap: 5px; background: #f1f5f9; border: 1px solid var(--border); padding: 3px 8px; border-radius: 8px; font-size: 0.74rem; margin: 2px 3px 2px 0; }
   </style>
 </head>
+
 <body>
 
 <div id="printArea"></div>
@@ -258,7 +262,7 @@
     <!-- 5-Day Due Date Alert Pop-up Banner -->
     <div id="dueAlertBanner" class="alert-popup-banner"></div>
 
-   <!-- Morning Brief -->
+    <!-- Morning Brief -->
     <div class="brief-inbox">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
         <div>
@@ -267,7 +271,7 @@
         </div>
         <div style="display:flex;gap:7px;flex-wrap:wrap;">
           <button class="btn-soft" onclick="playVoiceBrief()">🔊 Suno (Speak Brief)</button>
-          <button class="btn-primary" onclick="openPnLModal()">📄 PDF P&amp;L</button>
+          <button class="btn-primary" onclick="openPnLModal()">📄 PDF P&L</button>
         </div>
       </div>
       <div class="brief-greeting" id="briefGreetingText"></div>
@@ -312,7 +316,7 @@
           <div class="voice-main">
             <button class="mic-btn" id="micBtn" onclick="startListening('commandInput', false)">🎤 Tap & Speak</button>
             <input type="text" id="commandInput" class="command-input"
-              placeholder='Speak or type in Hindi/Bengali/English: "2 kg sugar Ramesh udhari 20 Feb", "Fortune oil 1L", "Sugar price 50 karo"'
+              placeholder='Speak or type: "2 kg sugar aur 1L mustard oil Ramesh udhari 20 Feb", "Sugar price 50 karo"'
               onkeydown="if(event.key==='Enter') handleManualSubmit()" />
             <button class="btn-dark" onclick="handleManualSubmit()">Process</button>
             <button class="btn-danger-soft" onclick="undoLastEntry()">↩️ Undo</button>
@@ -390,7 +394,7 @@
         <button class="btn-primary" style="margin-top:6px;" onclick="syncOfflineBatch()">☁️ Sync All Offline Entries</button>
       </div>
 
-     <!-- ALWAYS-ON COUNTER MODE -->
+      <!-- ALWAYS-ON COUNTER MODE -->
       <div id="counterSection" style="display:none;margin-top:10px;">
         <div class="counter-box">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
@@ -431,7 +435,7 @@
         </div>
       </div>
 
-      <!-- MANDATORY AI CONFIRMATION CARD (Bills, Price Updates, Batch Adds, Variant Picks, Discounts) -->
+      <!-- MANDATORY AI CONFIRMATION CARD -->
       <div class="confirm-card" id="confirmCard">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
           <strong style="color:#92400e;" id="confirmCardTitle">📝 AI Confirmation Required Before Saving</strong>
@@ -467,7 +471,7 @@
           </div>
         </div>
 
-        <!-- AI Action Confirmation Body (Variant Pick, Price Edit, Batch Add, Discount, Clearance) -->
+        <!-- AI Action Confirmation Body -->
         <div id="confirmActionBody" style="display:none;margin-top:8px;">
           <div id="confirmActionDesc" style="font-size:0.88rem;margin-bottom:10px;"></div>
           <div id="confirmActionInputs" class="confirm-grid"></div>
@@ -577,7 +581,7 @@
     </div>
   </div>
 
-  <!-- TAB 3: REPORTS (ZERO-START, VISUAL CHARTS, MASTER UPDATE, SWITCHES) -->
+  <!-- TAB 3: REPORTS -->
   <div id="tab-reports" class="tab-content">
 
     <!-- Master Edit / Update Control Bar -->
@@ -596,7 +600,6 @@
           <button class="btn-primary" onclick="openPnLModal()">📄 PDF P&L</button>
         </div>
       </div>
-      <!-- Direct Mic Voice Bar (Replaces Ask Coach) -->
       <div style="display:flex;gap:8px;margin-top:11px;flex-wrap:wrap;">
         <input type="text" id="reportVoiceInput" class="command-input" placeholder='🎙️ Speak or type to AI Advisor: "Aaj ka profit kitna hai?", "Add expense 100 bijli", "Clearance offer lagao"' onkeydown="if(event.key==='Enter') runReportVoiceQuery()" />
         <button class="mic-btn" style="padding:8px 14px;font-size:0.84rem;" onclick="runReportVoiceQuery()">🎤 Run AI</button>
@@ -604,7 +607,7 @@
       <div id="reportAIReply" style="display:none;margin-top:10px;padding:11px;border-radius:10px;background:var(--primary-soft);border:1px solid var(--primary-border);font-size:0.86rem;"></div>
     </div>
 
-    <!-- Master Update Drawer (Single Edit Rule Compliant: Report-level sync + shortcuts) -->
+    <!-- Master Update Drawer -->
     <div id="masterEditDrawer" class="master-drawer">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
         <strong style="color:#92400e;">🛠️ Master Update Panel (Auto-Recalculates Profit, Loss, Margin & Udhari)</strong>
@@ -658,12 +661,12 @@
       </div>
     </div>
 
-    <!-- Visual Bar & Pie Charts (Green = Profit, Red = Loss / Credit) -->
+    <!-- Visual Bar & Pie Charts -->
     <div class="grid-2" style="margin-bottom:18px;">
       <div class="card" style="margin-bottom:0;">
         <div class="card-header">
           <h3>📊 Visual Profit & Loss Bar Chart</h3>
-          <small style="font-weight:700;"><span style="color:#0d9488;">■ Sales</span>   <span style="color:#16a34a;">■ Profit</span>   <span style="color:#dc2626;">■ Loss</span></small>
+          <small style="font-weight:700;"><span style="color:#0d9488;">■ Sales</span>   <span style="color:#16a34a;">■ Profit</span>   <span style="color:#dc2626;">■ Loss</span></small>
         </div>
         <div id="barChartContainer" style="width:100%;overflow-x:auto;"></div>
       </div>
@@ -689,7 +692,7 @@
       </div>
     </div>
 
-    <!-- Live Dynamic Notifications & Suggestions (Zero Hardcoded Items) -->
+    <!-- Live Dynamic Notifications & Suggestions -->
     <div class="card">
       <div class="card-header">
         <div>
@@ -797,7 +800,7 @@
   </div>
 </div>
 
-<!-- Batch Management Modal (No Collision between Old & New Batches) -->
+<!-- Batch Management Modal -->
 <div class="modal-backdrop" id="batchModal" onclick="if(event.target===this) closeModal('batchModal')">
   <div class="modal">
     <h3 id="batchModalTitle">📦 Manage Separate Stock Batches</h3>
@@ -852,7 +855,20 @@
   </div>
 </div>
 
+<!-- Sign In / Create Account Modal (Locked & Blurred on Logout) -->
 <div class="modal-backdrop" id="authModal" style="background:rgba(15, 23, 42, 0.88);backdrop-filter:blur(4px);">
+  <div class="modal" style="max-width:440px;">
+    <h3>🏪 BolKhata AI — Shopkeeper Login</h3>
+    <p class="sub">Sign in or create a new isolated shop account.</p>
+    <div class="form-group"><label>Shopkeeper Name</label><input type="text" id="authName" placeholder="e.g., Ramesh Gupta" /></div>
+    <div class="form-group"><label>Shop Name</label><input type="text" id="authShop" placeholder="e.g., Gupta Kirana Store" /></div>
+    <div class="form-group"><label>Mobile Number</label><input type="tel" id="authPhone" placeholder="e.g., 9830011223" /></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
+      <button class="btn-primary" style="flex:1;" onclick="signInShopkeeper()">🔓 Login / Create Shop</button>
+    </div>
+    <div id="existingProfilesBox" style="margin-top:14px;border-top:1px solid var(--border);padding-top:12px;"></div>
+  </div>
+</div>
 
 <!-- Feedback Modal -->
 <div class="modal-backdrop" id="feedbackModal" onclick="if(event.target===this) closeModal('feedbackModal')">
@@ -888,9 +904,10 @@
   };
 
   var currentUser = null;
-  var accountState = null; // holds branches list, ownerPin, settings, and branchData map
+  var accountState = null;
   var pendingEntry = null;
   var pendingAIAction = null;
+  var pendingClarification = null; // Multi-turn cross-questioning state (used in Part 4)
   var activeBillTx = null;
   var selectedStars = 5;
   var productFilter = "all";
@@ -899,11 +916,11 @@
   var pendingBranchTarget = null;
   var briefDayOffset = 0;
 
-  /* CRITICAL FIX: Properly return escaped string! */
+  /* Properly escape HTML characters */
   function esc(str) {
     var s = (str === null || str === undefined) ? "" : String(str);
     return s.replace(/[&<>"']/g, function(m) {
-      return { "&": "&", "<": "<", ">": ">", '"': "", "'": "'" }[m];
+      return { "&": "&", "<": "<", ">": ">", '"': """, "'": "'" }[m];
     });
   }
 
@@ -923,7 +940,7 @@
   function getCurrentTime() { return new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }); }
   function toTitleCase(s) { return String(s || "").replace(/\w\S*/g, function(t) { return t.charAt(0).toUpperCase() + t.slice(1).toLowerCase(); }); }
 
-  /* Flipkart Minutes-Style Pre-Loaded Kirana & Stationery Catalog */
+  /* Pre-Loaded Kirana & Stationery Catalog */
   function buildDefaultCatalog() {
     var today = todayISO();
     return [
@@ -944,17 +961,17 @@
       { id: 15, name: "Surf Excel Easy Wash 1kg", brand: "HUL", family: "detergent", category: "Household", unit: "kg", marketPrice: 135, price: 135, cost: 112, aliases: ["surf", "surf excel", "detergent", "washing powder"], batches: [{ batchId: "B1", qty: 10, cost: 112, price: 135, expiryDate: addDaysISO(365), addedDate: today }], soldQty: 0 },
       { id: 16, name: "Lifebuoy Total Soap 125g", brand: "HUL", family: "soap", category: "Household", unit: "pcs", marketPrice: 36, price: 36, cost: 28, aliases: ["soap", "sabun", "saban", "lifebuoy"], batches: [{ batchId: "B1", qty: 22, cost: 28, price: 36, expiryDate: addDaysISO(300), addedDate: today }], soldQty: 0 },
       { id: 17, name: "Apsara Platinum Pencil Pack", brand: "Apsara", family: "pencil", category: "Stationery", unit: "pack", marketPrice: 60, price: 60, cost: 44, aliases: ["pencil", "apsara pencil", "pensil"], batches: [{ batchId: "B1", qty: 15, cost: 44, price: 60, expiryDate: addDaysISO(700), addedDate: today }], soldQty: 0 },
-      { id: 18, name: "Classmate Notebook 172 Pages", brand: "Classmate", family: "notebook", category: "Stationery", unit: "pcs", marketPrice: 55, price: 55, cost: 40, aliases: ["notebook", "copy", "khata", "classmate"], batches: [{ batchId: "B1", qty: 20, cost: 40, price: 55, expiryDate: addDaysISO(700), addedDate: today }], soldQty: 0 }
+      { id: 18, name: "Classmate Notebook 172 Pages", brand: "Classmate", family: "notebook", category: "Stationery", unit: "pcs", marketPrice: 55, price: 55, cost: 40, aliases: ["notebook", "copy", "classmate"], batches: [{ batchId: "B1", qty: 20, cost: 40, price: 55, expiryDate: addDaysISO(700), addedDate: today }], soldQty: 0 }
     ];
   }
 
-  /* Zero-Start Branch Data (ZERO pre-loaded sales, ZERO dummy reports, ZERO dummy udhari!) */
+  /* Zero-Start Branch Data */
   function createFreshBranchData() {
     return {
       inventory: buildDefaultCatalog(),
       transactions: [],
       customers: [],
-      udhari: {}, // name -> { amount: number, dueDate: string, phone: string }
+      udhari: {},
       expenses: [],
       combos: [],
       customOffers: [],
@@ -1018,7 +1035,7 @@
     safeStore.set("bolkhata_acct_v9_" + currentUser.id, JSON.stringify(accountState));
   }
 
-  /* Compute Live Metrics (Zero-Start, Supports Single Branch & Overall All Stores) */
+  /* Compute Live Metrics */
   function computeMetrics() {
     var bNames = getBranchNamesToAggregate();
     var totalSales = 0, cashSales = 0, grossProfit = 0, totalExpenses = 0, totalUdhari = 0;
@@ -1105,7 +1122,7 @@
     window.speechSynthesis.onvoiceschanged = function() { window.speechSynthesis.getVoices(); };
   }
 
-  /* 7 Rotating Energetic Morning Brief Dialogues (Localized + Positive Fallback) */
+  /* 7 Rotating Morning Brief Dialogues */
   var MORNING_GREETINGS = {
     "hi-IN": [
       "Good morning sir, kaise ho aap? Nayi subah, nayi energy—aaj ki dukaan shandaar chalegi!",
@@ -1532,21 +1549,9 @@
       alwaysOnRecognition = null;
     }
   }
-  function simulateCounterSpeech(type) {
-    if (!accountState.alwaysOnConsent) {
-      accountState.alwaysOnConsent = true;
-      document.getElementById("alwaysOnConsent").checked = true;
-      saveState(); renderAlwaysOnPanel();
-    }
-    if (type === "chatter") handleCounterCapture("Aaj mausam bahut garmi hai bhaiya chai pila do");
-    else if (type === "variant") handleCounterCapture("1 litre fortune oil de dena");
-    else if (type === "unknown") handleCounterCapture("2 pack Oreo biscuit cash");
-    else if (type === "regional") handleCounterCapture("2 kilo chini aur 1 litre sarso tel");
-  }
   function handleCounterCapture(transcript) {
     var lower = String(transcript || "").toLowerCase().trim();
     var bd = getActiveBranchData();
-    // 1. Noise / Faltu Chatter Filter: must contain a number, product word, or billing keyword
     var hasNumber = /\d+|ek|do|teen|char|half|adha|pav|quarter/i.test(lower);
     var hasBillWord = /(oil|tel|sugar|chini|rice|chal|chawal|milk|doodh|atta|salt|namak|biscuit|parle|maggi|bread|paneer|banana|kela|pencil|notebook|soap|surf|udhari|baki|cash|pack|kg|kilo|litre|combo)/i.test(lower);
     if (!hasNumber && !hasBillWord) {
@@ -1554,7 +1559,6 @@
       return;
     }
 
-    // 2. Check Ambiguous Variant (e.g., "fortune oil" without mustard/refined)
     if (/fortune\s*oil/i.test(lower) && !/(mustard|sarso|refined|soyabean)/i.test(lower)) {
       var variants = bd.inventory.filter(function(i) { return i.family === "fortune oil"; });
       bd.reviewQueue.unshift({
@@ -1566,7 +1570,6 @@
       return;
     }
 
-    // 3. Parse against catalog
     var parsed = parseItemsFromText(lower, bd.inventory);
     if (parsed.lineItems.length) {
       bd.reviewQueue.unshift({
@@ -1575,7 +1578,6 @@
         amount: parsed.baseAmt, lineItems: parsed.lineItems, costTotal: parsed.costTot
       });
     } else {
-      // Unknown new product — quietly queued without annoying pop-up!
       var guessName = toTitleCase(transcript.replace(/\d+|pack|kg|kilo|pcs|cash|udhari|de dena/gi, "").trim() || "New Item");
       var guessQty = parseFloat((lower.match(/\d+(?:\.\d+)?/) || ["1"])[0]);
       bd.reviewQueue.unshift({
@@ -1597,7 +1599,7 @@
       : '<div style="color:var(--muted);">Switch is OFF. Turn ON for hands-free counter capture.</div>';
   }
 
-  /* Speech Recognition (Mic Button Anywhere) */
+  /* Speech Recognition */
   function startListening(targetInputId, autoRun) {
     var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SR) {
@@ -1648,17 +1650,23 @@
     });
   }
 
+/* =========================================================
+     PART 4: SMART MULTI-ITEM PARSER + INTENT FILTER + CROSS-Q
+     ========================================================= */
+
   /* Natural Language Date Parser for Udhari Due Dates */
   function parseDueDateFromText(text) {
-    var lower = text.toLowerCase();
-    // e.g., "5 din baad" / "in 5 days"
+    var lower = String(text || "").toLowerCase();
     var rel = lower.match(/(\d+)\s*(?:din|day|days)\s*(?:baad|later|mein|me)?/i);
     if (rel) return addDaysISO(parseInt(rel[1], 10));
     if (/\b(kal|tomorrow)\b/i.test(lower)) return addDaysISO(1);
     if (/\b(parso)\b/i.test(lower)) return addDaysISO(2);
-    // e.g., "20 feb" or "5 march"
-    var months = { jan: 0, january: 0, feb: 1, february: 1, mar: 2, march: 2, apr: 3, april: 3, may: 4, jun: 5, june: 5, jul: 6, july: 6, aug: 7, august: 7, sep: 8, sept: 8, september: 8, oct: 9, october: 9, nov: 10, november: 10, dec: 11, december: 11 };
-    var dm = lower.match(/(\d{1,2})\s*(jan|january|feb|february|mar|march|apr|april|may|jun|june|jul|july|aug|august|sep|sept|september|oct|october|nov|november|dec|december)/i);
+    var months = {
+      jan: 0, january: 0, feb: 1, february: 1, mar: 2, march: 2, apr: 3, april: 3,
+      may: 4, jun: 5, june: 5, jul: 6, july: 6, aug: 7, august: 7,
+      sep: 8, sept: 8, september: 8, oct: 9, october: 9, nov: 10, november: 10, dec: 11, december: 11
+    };
+    var dm = lower.match(/(\d{1,2})\s*(jan|january|feb|february|mar|march|apr|april|may|jun|june|jul|july|aug|august|sep|sept|september|oct|october|nov|november|dec|december)\b/i);
     if (dm) {
       var now = new Date();
       var yr = now.getFullYear();
@@ -1669,39 +1677,249 @@
     return "";
   }
 
-  /* Regional & Word-Number Normalizer */
+  /* Regional & Word-Number Normalizer (Hindi + Bengali + English) */
   function normalizeRegionalNumbers(str) {
-    return str
-      .replace(/\b(quarter kilo|quarter kg|ek pav|1 pav|pav)\b/gi, "0.25 kg")
-      .replace(/\b(half kilo|half kg|adha kilo|adha)\b/gi, "0.5 kg")
+    return String(str || "")
+      .replace(/\b(quarter kilo|quarter kg|ek pav|1 pav|pav|pao)\b/gi, "0.25 kg")
+      .replace(/\b(half kilo|half kg|adha kilo|aadha kilo|adha|aadha)\b/gi, "0.5 kg")
+      .replace(/\b(dedh|derh)\b/gi, "1.5")
+      .replace(/\b(dhai|adhai)\b/gi, "2.5")
       .replace(/\b(ek|ak)\b/gi, "1")
       .replace(/\b(do|dui)\b/gi, "2")
       .replace(/\b(teen|tin)\b/gi, "3")
-      .replace(/\b(char)\b/gi, "4")
-      .replace(/\b(paanch|panch)\b/gi, "5");
+      .replace(/\b(char|chaar)\b/gi, "4")
+      .replace(/\b(paanch|panch)\b/gi, "5")
+      .replace(/\b(chhe|che|choy)\b/gi, "6")
+      .replace(/\b(saat|sat)\b/gi, "7")
+      .replace(/\b(aath|ath)\b/gi, "8")
+      .replace(/\b(nau|noy)\b/gi, "9")
+      .replace(/\b(das|dosh)\b/gi, "10");
   }
 
-  function parseItemsFromText(lowerText, inventory) {
-    var norm = normalizeRegionalNumbers(lowerText);
-    var baseAmt = 0, costTot = 0, lineItems = [];
-    inventory.forEach(function(item) {
-      var terms = [item.name.toLowerCase()].concat(item.aliases || []);
-      for (var i = 0; i < terms.length; i++) {
-        var termEsc = terms[i].replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-        var rx = new RegExp("(\\d+(?:\\.\\d+)?)\\s*(kg|kilo|g|gm|gram|l|litre|liter|ml|dozen|pack|packet|pcs)?\\s*(?:of\\s+)?" + termEsc, "i");
-        var mm = norm.match(rx);
-        if (mm) {
-          var qty = parseFloat(mm[1]);
-          var u = (mm[2] || item.unit).toLowerCase();
-          if (u === "g" || u === "gm" || u === "gram" || u === "ml") qty = qty / 1000;
-          baseAmt += Math.round(qty * item.price);
-          costTot += Math.round(qty * item.cost);
-          lineItems.push({ prodId: item.id, name: item.name, qty: +qty.toFixed(2), unit: item.unit, rate: item.price, cost: item.cost });
-          break;
+  var INTENT_NOISE_WORDS = [
+    "cash", "sale", "sold", "bill", "becha", "beche", "bika", "nagad", "upi",
+    "udhari", "udhar", "credit", "baaki", "baki", "khata", "khate", "due", "dega", "degi",
+    "paid", "gave", "jama", "diya", "diye", "vasool", "wapas", "received", "mila",
+    "expense", "kharcha", "spent", "add", "stock", "batch", "order", "khareeda", "kharida",
+    "rupees", "rupay", "rupaye", "rupaiye", "rs", "inr", "discount", "off", "chhoot", "combo",
+    "total", "likh", "likho", "karo", "kar", "do", "de", "dena", "bhai", "bhaiya", "ji",
+    "sir", "aaj", "abhi", "please", "kal", "parso", "din", "baad", "mein", "me", "ko", "ka", "ke", "ki", "ne", "se",
+    "for", "to", "of", "and", "aur", "ar", "phir", "fir", "with", "saath", "sath",
+    "kg", "kilo", "g", "gm", "gram", "l", "litre", "liter", "ml", "pack", "packet", "packets", "pkt", "pcs", "pc", "piece", "dozen", "darjan", "bottle", "botal",
+    "jan", "january", "feb", "february", "mar", "march", "apr", "april", "may", "jun", "june", "jul", "july", "aug", "august", "sep", "sept", "september", "oct", "october", "nov", "november", "dec", "december"
+  ];
+
+  function extractCustomerName(rawText, inventory) {
+    var invWords = {};
+    (inventory || []).forEach(function(item) {
+      item.name.toLowerCase().split(/\s+/).forEach(function(w) { invWords[w] = true; });
+      (item.aliases || []).forEach(function(a) {
+        a.toLowerCase().split(/\s+/).forEach(function(w) { invWords[w] = true; });
+      });
+    });
+
+    function isValidName(candidate) {
+      var clean = String(candidate || "").trim();
+      if (!clean || clean.length < 2) return false;
+      var parts = clean.toLowerCase().split(/\s+/);
+      for (var i = 0; i < parts.length; i++) {
+        if (INTENT_NOISE_WORDS.indexOf(parts[i]) !== -1) return false;
+        if (invWords[parts[i]]) return false;
+        if (/^\d+$/.test(parts[i])) return false;
+      }
+      return true;
+    }
+
+    var patterns = [
+      /\b(?:naam|name|customer|grahak)\s+([a-zA-Z]+(?:\s+[a-zA-Z]+)?)/i,
+      /\b(?:for|to)\s+([a-zA-Z]+(?:\s+[a-zA-Z]+)?)/i,
+      /^([a-zA-Z]+(?:\s+[a-zA-Z]+)?)\s+(?:ko|ne|ke\s+khate|ka\s+udhari|ka\s+udhar|ka\s+baki|ki\s+udhari)/i,
+      /\b([a-zA-Z]+)\s+(?:ko|ne)\s+(?:udhari|udhar|baki|baaki|paid|jama|diya|diye|\d+)/i,
+      /\b([a-zA-Z]+)\s+(?:udhari|udhar|baki|baaki|credit|paid|jama)\b/i
+    ];
+
+    for (var p = 0; p < patterns.length; p++) {
+      var m = rawText.match(patterns[p]);
+      if (m && isValidName(m[1])) return toTitleCase(m[1].trim());
+    }
+    return "";
+  }
+
+  /* Smart Multi-Item Extractor (Handles 1 or many items in a single command, qty before OR after item) */
+  function parseItemsFromText(rawText, inventory) {
+    var norm = normalizeRegionalNumbers(String(rawText || "").toLowerCase());
+    // Remove dates & rupee/discount phrases from item-matching copy so numbers don't collide with quantities
+    var cleanForItems = norm
+      .replace(/\b\d{1,2}\s*(?:jan|january|feb|february|mar|march|apr|april|may|jun|june|jul|july|aug|august|sep|sept|september|oct|october|nov|november|dec|december)\b/gi, " ")
+      .replace(/\b\d+\s*(?:din|day|days)\s*(?:baad|later|mein|me)?\b/gi, " ")
+      .replace(/(?:₹|rs\.?\s*)\d+(?:\.\d+)?/gi, " ")
+      .replace(/\b\d+(?:\.\d+)?\s*(?:rupees|rupay|rupaye|rupaiye|rs|discount|off|chhoot)\b/gi, " ")
+      .replace(/\b(?:discount|off|chhoot)\s*(?:of\s*)?\d+(?:\.\d+)?\b/gi, " ")
+      .replace(/\b\d{10}\b/g, " ");
+
+    // Build sorted alias list (longest alias first so "fortune mustard oil" beats "tel" or "oil")
+    var termEntries = [];
+    (inventory || []).forEach(function(item) {
+      var seen = {};
+      var allTerms = [item.name.toLowerCase()].concat(item.aliases || []);
+      allTerms.forEach(function(t) {
+        var cleanT = String(t || "").trim().toLowerCase();
+        if (cleanT && !seen[cleanT]) {
+          seen[cleanT] = true;
+          termEntries.push({ term: cleanT, item: item });
+        }
+      });
+    });
+    termEntries.sort(function(a, b) { return b.term.length - a.term.length; });
+
+    var unitPattern = "(kg|kilo|kilos|g|gm|gram|grams|l|ltr|litre|liter|litres|ml|dozen|darjan|pack|packet|packets|pkt|pcs|pc|piece|pieces|bottle|botal)";
+    var chunks = cleanForItems.split(/,|\+|\b(?:aur|and|ar|phir|fir|saath mein|sath me|with)\b/i);
+
+    var lineItems = [];
+    var matchedById = {};
+    var ambiguous = [];
+    var baseAmt = 0;
+    var costTot = 0;
+
+    function addLineItem(item, qty, rawUnit) {
+      var finalQty = qty;
+      var u = (rawUnit || item.unit).toLowerCase();
+      if ((u === "g" || u === "gm" || u === "gram" || u === "grams") && item.unit.toLowerCase() === "kg") finalQty = qty / 1000;
+      if (u === "ml" && item.unit.toLowerCase() === "l") finalQty = qty / 1000;
+      finalQty = +finalQty.toFixed(2);
+      if (finalQty <= 0) finalQty = 1;
+
+      if (matchedById[item.id]) {
+        matchedById[item.id].qty = +(matchedById[item.id].qty + finalQty).toFixed(2);
+      } else {
+        var entry = { prodId: item.id, name: item.name, qty: finalQty, unit: item.unit, rate: item.price, cost: item.cost };
+        matchedById[item.id] = entry;
+        lineItems.push(entry);
+      }
+    }
+
+    chunks.forEach(function(rawChunk) {
+      var work = " " + rawChunk.trim() + " ";
+      if (!work.trim()) return;
+
+      // Detect ambiguous "fortune oil" without variant inside this chunk
+      if (/\bfortune\s+oil\b/i.test(work) && !/(mustard|sarso|shorsher|refined|soyabean|sada)/i.test(work)) {
+        var fQtyM = work.match(/(\d+(?:\.\d+)?)\s*(?:l|ltr|litre|liter)?\s*fortune\s+oil/i) || work.match(/fortune\s+oil\s*(\d+(?:\.\d+)?)/i);
+        ambiguous.push({
+          family: "fortune oil",
+          qty: fQtyM ? parseFloat(fQtyM[1]) : 1
+        });
+        work = work.replace(/(\d+(?:\.\d+)?\s*(?:l|ltr|litre|liter)?\s*)?\bfortune\s+oil\b(\s*\d+(?:\.\d+)?\s*(?:l|ltr|litre|liter)?)?/gi, " ");
+      }
+
+      // Match ALL catalog items present in this chunk (handles both comma-separated and space-separated lists)
+      for (var t = 0; t < termEntries.length; t++) {
+        var te = termEntries[t];
+        var termEsc = te.term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+        // Pattern A: Quantity BEFORE item ("2 kg chini", "3 maggi", "500 gm sugar")
+        var rxBefore = new RegExp("(\\d+(?:\\.\\d+)?)\\s*" + unitPattern + "?\\s*(?:of\\s+)?\\b" + termEsc + "\\b", "i");
+        var mBefore = work.match(rxBefore);
+        if (mBefore) {
+          addLineItem(te.item, parseFloat(mBefore[1]), mBefore[2]);
+          work = work.replace(mBefore[0], " ");
+          continue;
+        }
+
+        // Pattern B: Quantity AFTER item ("chini 2 kg", "doodh 2 litre", "maggi 3 pack")
+        var rxAfter = new RegExp("\\b" + termEsc + "\\b\\s*(\\d+(?:\\.\\d+)?)\\s*" + unitPattern + "\\b", "i");
+        var mAfter = work.match(rxAfter);
+        if (mAfter) {
+          addLineItem(te.item, parseFloat(mAfter[1]), mAfter[2]);
+          work = work.replace(mAfter[0], " ");
+          continue;
+        }
+
+        // Pattern C: Item name mentioned without quantity ("bread aur doodh") -> default qty 1
+        var rxBare = new RegExp("\\b" + termEsc + "\\b", "i");
+        var mBare = work.match(rxBare);
+        if (mBare) {
+          addLineItem(te.item, 1, te.item.unit);
+          work = work.replace(mBare[0], " ");
         }
       }
     });
-    return { baseAmt: baseAmt, costTot: costTot, lineItems: lineItems };
+
+    lineItems.forEach(function(li) {
+      baseAmt += Math.round(li.qty * li.rate);
+      costTot += Math.round(li.qty * li.cost);
+    });
+
+    return { baseAmt: baseAmt, costTot: costTot, lineItems: lineItems, ambiguous: ambiguous };
+  }
+
+  /* Cross-Questioning Handler (Resolves missing customer / amount / items cleanly across turns) */
+  function handlePendingClarification(rawText) {
+    var lower = String(rawText || "").toLowerCase().trim();
+    if (/^(cancel|no|nahi|chhodo|chodo|rehne do|stop|band karo)\b/i.test(lower)) {
+      pendingClarification = null;
+      setAIResponse("Theek hai, pichli entry cancel kar di hai. Naya command boliye.", []);
+      return true;
+    }
+
+    var bd = getActiveBranchData();
+    var state = pendingClarification;
+    var data = state.data;
+
+    if (state.missing === "customer") {
+      var cleanName = toTitleCase(rawText.replace(/\b(naam|name|hai|ko|ka|ke|ne|customer|ji|bhai)\b/gi, "").trim());
+      if (!cleanName || cleanName.length < 2) {
+        setAIResponse("❓ Customer ka naam clearly bataiye (jaise: <em>Ramesh</em> ya <em>Cancel</em>).", []);
+        return true;
+      }
+      data.customer = cleanName;
+      var exC = bd.customers.filter(function(c) { return c.name.toLowerCase() === cleanName.toLowerCase(); })[0];
+      if (exC && !data.phone) data.phone = exC.phone;
+    } else if (state.missing === "amount_or_items") {
+      var subParsed = parseItemsFromText(rawText, bd.inventory);
+      if (subParsed.lineItems.length) {
+        data.lineItems = subParsed.lineItems;
+        data.items = subParsed.lineItems.map(function(x) { return x.qty + " " + x.unit + " " + x.name; }).join(", ");
+        data.baseAmount = subParsed.baseAmt;
+        data.costTotal = subParsed.costTot;
+      } else {
+        var norm = normalizeRegionalNumbers(rawText);
+        var amtM = norm.match(/(\d+(?:\.\d+)?)/);
+        if (!amtM) {
+          setAIResponse("❓ Amount (₹) ya items ka naam bataiye (jaise: <em>350</em> ya <em>2 kg chini</em>).", []);
+          return true;
+        }
+        var v = parseFloat(amtM[1]);
+        data.baseAmount = v;
+        if (data.type !== "Paid") {
+          data.costTotal = Math.round(v * 0.82);
+          data.items = "General Kirana Bill";
+          data.lineItems = [{ prodId: null, name: "General Kirana Bill", qty: 1, unit: "bill", rate: v, cost: data.costTotal }];
+        }
+      }
+      var dueM = parseDueDateFromText(rawText);
+      if (dueM) data.dueDate = dueM;
+    }
+
+    // Re-check if anything else is still missing
+    if ((data.type === "Udhari" || data.type === "Paid") && (!data.customer || data.customer === "Walk-in Customer")) {
+      pendingClarification = { missing: "customer", data: data };
+      var qCust = "❓ <strong>Kis customer</strong> ke naam par yeh ₹" + data.baseAmount + " ka " + data.type + " likhna hai?";
+      setAIResponse(qCust, []);
+      speak(qCust);
+      return true;
+    }
+    if (!data.baseAmount || data.baseAmount <= 0) {
+      pendingClarification = { missing: "amount_or_items", data: data };
+      var qAmt = "❓ <strong>" + esc(data.customer) + "</strong> ka kitna amount (₹) ya kaun se items add karne hain?";
+      setAIResponse(qAmt, []);
+      speak(qAmt);
+      return true;
+    }
+
+    pendingClarification = null;
+    prepareOrCommit(data);
+    return true;
   }
 
   /* Core AI Command & Q&A Engine */
@@ -1709,7 +1927,12 @@
     var lower = String(rawText || "").toLowerCase().trim();
     if (!lower) return;
 
-    // Voice Confirm / Cancel support
+    // 0. If waiting on a Cross-Question answer, resolve it first!
+    if (pendingClarification) {
+      if (handlePendingClarification(rawText)) return;
+    }
+
+    // 1. Voice Confirm / Cancel support for active Confirmation Card
     if (pendingEntry || pendingAIAction) {
       if (/^(yes|haan|ha|confirm|ok|theek hai|save karo|kar do)\b/i.test(lower)) {
         if (pendingAIAction) executePendingAIAction();
@@ -1723,7 +1946,6 @@
     }
 
     if (isOverallView()) {
-      // Allow read-only Q&A in Overall View, block mutations
       if (tryHandleQuestion(rawText)) return;
       setAIResponse("🔒 You are in <strong>Overall (All Stores)</strong> view. Switch to a specific branch to log bills or edits.", []);
       return;
@@ -1731,13 +1953,13 @@
 
     var bd = getActiveBranchData();
 
-    // 1. Conversational Q&A (Zero Data Change)
+    // 2. Conversational Q&A (Read-Only, Zero Data Change)
     if (tryHandleQuestion(rawText)) return;
 
-    // 2. Undo
+    // 3. Undo
     if (/(^|\s)(undo|wapas|cancel last)(\s|$)/i.test(lower)) { undoLastEntry(); return; }
 
-    // 3. AI Voice Price Change (Requires Confirmation!)
+    // 4. AI Voice Price Change (Requires Confirmation)
     var priceM = lower.match(/([a-zA-Z0-9\-\s]+?)\s+(?:ka\s+)?(?:price|rate|daam|dam)\s+(?:rs\.?|rupees)?\s*(\d+)/i);
     if (priceM) {
       if (!accountState.aiFullAccess) { setAIResponse("🔒 AI Full-App Edit Access is OFF. Turn it ON to edit prices via voice.", []); return; }
@@ -1763,8 +1985,8 @@
       }
     }
 
-    // 4. AI Voice New Batch / Stock Addition (Confirms Expiry Date & Market Price!)
-    var stockM = lower.match(/(?:add|stock|batch|order|khareeda)\s+(\d+)\s*(?:kg|kilo|l|litre|pack|pcs|peti)?\s+([a-zA-Z0-9\-\s]+)/i);
+    // 5. AI Voice New Batch / Stock Addition
+    var stockM = lower.match(/(?:add|stock|batch|order|khareeda|kharida|restock)\s+(\d+)\s*(?:kg|kilo|l|litre|pack|pcs|peti)?\s+([a-zA-Z0-9\-\s]+)/i);
     if (stockM && !/(expense|kharcha)/i.test(lower)) {
       var addQty = parseFloat(stockM[1]);
       var itemQ = stockM[2].trim();
@@ -1794,16 +2016,16 @@
       }
     }
 
-    // 5. Voice Combo Sale (e.g., "Combo biscuit and 5kg sugar")
+    // 6. Voice Combo Sale
     if (/\bcombo\b/i.test(lower)) {
       var matchedCombo = bd.combos.filter(function(c) {
         return lower.indexOf(c.item1.toLowerCase().split(" ")[0]) !== -1 || lower.indexOf(c.item2.toLowerCase().split(" ")[0]) !== -1 || /biscuit|sugar|chini|bread|milk/i.test(lower);
       })[0];
       if (matchedCombo) {
         prepareOrCommit({
-          kind: "Combo Sale", customer: "Walk-in Customer", phone: "", dueDate: "",
+          kind: "Combo Sale", customer: extractCustomerName(rawText, bd.inventory) || "Walk-in Customer", phone: "", dueDate: parseDueDateFromText(rawText),
           items: "Combo: " + matchedCombo.item1 + " + " + matchedCombo.item2,
-          type: /(udhari|baki)/i.test(lower) ? "Udhari" : "Cash",
+          type: /(udhari|udhar|baki|baaki|credit)/i.test(lower) ? "Udhari" : "Cash",
           baseAmount: matchedCombo.origPrice, discount: matchedCombo.discount,
           lineItems: [], costTotal: matchedCombo.costTotal
         });
@@ -1811,33 +2033,8 @@
       }
     }
 
-    // 6. Ambiguous Variant Check in Live Mode (e.g., "Fortune Oil" without Mustard/Refined)
-    if (/fortune\s*oil/i.test(lower) && !/(mustard|sarso|refined|soyabean)/i.test(lower)) {
-      var vList = bd.inventory.filter(function(i) { return i.family === "fortune oil"; });
-      var vQty = parseFloat((normalizeRegionalNumbers(lower).match(/\d+(?:\.\d+)?/) || ["1"])[0]);
-      var qMsg = "Sir, aapka Fortune Oil (" + vQty + "L) sale hua hai—please confirm kijiye kaunsa variety tha: Mustard Oil ya Refined Soyabean Oil?";
-      speak(qMsg);
-      openAIActionConfirm("Variant Confirmation", qMsg,
-        [{ id: "actVariantId", label: "Select Fortune Oil Variant", type: "select", options: vList.map(function(v) { return { value: v.id, label: v.name + " (₹" + v.price + ")" }; }) }],
-        function() {
-          var chosenId = Number(document.getElementById("actVariantId").value);
-          var chosen = bd.inventory.filter(function(x) { return x.id === chosenId; })[0];
-          if (!chosen) return;
-          prepareOrCommit({
-            kind: "Customer Bill", customer: "Walk-in Customer", phone: "", dueDate: parseDueDateFromText(rawText),
-            items: vQty + " " + chosen.unit + " " + chosen.name,
-            type: /(udhari|baki|credit)/i.test(lower) ? "Udhari" : "Cash",
-            baseAmount: Math.round(vQty * chosen.price), discount: 0,
-            lineItems: [{ prodId: chosen.id, name: chosen.name, qty: vQty, unit: chosen.unit, rate: chosen.price, cost: chosen.cost }],
-            costTotal: Math.round(vQty * chosen.cost)
-          });
-        }
-      );
-      return;
-    }
-
     // 7. Expense Command
-    var expM = lower.match(/(?:add\s+)?(?:expense|kharcha|spent)\s+(?:rs\.?|rupees)?\s*(\d+)\s*(?:on|for)?\s*(.*)/i);
+    var expM = lower.match(/(?:add\s+)?(?:expense|kharcha|spent)\s+(?:rs\.?|rupees)?\s*(\d+)\s*(?:on|for|ka|ke)?\s*(.*)/i);
     if (expM) {
       prepareOrCommit({
         kind: "Shop Expense", customer: "Shop Expense", phone: "", dueDate: "",
@@ -1847,33 +2044,113 @@
       return;
     }
 
-    // 8. Udhari Payment Received
-    var paidM = rawText.match(/^([a-zA-Z]+(?:\s+[a-zA-Z]+)?)\s+(?:paid|gave|jama|diya|ne diya)\s+(?:rs\.?|rupees)?\s*(\d+)/i);
-    if (paidM) {
-      var cName = toTitleCase(paidM[1].trim());
-      var exC = bd.customers.filter(function(c) { return c.name.toLowerCase() === cName.toLowerCase(); })[0];
-      prepareOrCommit({
-        kind: "Udhari Payment", customer: cName, phone: exC ? exC.phone : "", dueDate: "",
+    // 8. Udhari Payment Received (with Cross-Questioning if Name or Amount is missing)
+    var isPaymentIntent = /\b(paid|gave|jama|diya|diye|vasool|wapas|chukta|received)\b/i.test(lower);
+    if (isPaymentIntent && !/(udhari likh|baki likh)/i.test(lower)) {
+      var payNorm = normalizeRegionalNumbers(rawText);
+      var payAmtM = payNorm.match(/(?:₹|rs\.?\s*)?(\d+(?:\.\d+)?)/);
+      var payCust = extractCustomerName(rawText, bd.inventory);
+      var payAmt = payAmtM ? parseFloat(payAmtM[1]) : 0;
+      var exPC = payCust ? bd.customers.filter(function(c) { return c.name.toLowerCase() === payCust.toLowerCase(); })[0] : null;
+      var payDraft = {
+        kind: "Udhari Payment", customer: payCust, phone: exPC ? exPC.phone : "", dueDate: "",
         items: "Udhari Payment Received", type: "Paid",
-        baseAmount: parseFloat(paidM[2]), discount: 0, lineItems: [], costTotal: 0
-      });
+        baseAmount: payAmt, discount: 0, lineItems: [], costTotal: 0
+      };
+      if (!payCust) {
+        pendingClarification = { missing: "customer", data: payDraft };
+        var qP1 = "❓ <strong>Kis customer</strong> ne" + (payAmt ? " ₹" + payAmt : "") + " jama kiye hain?";
+        setAIResponse(qP1, []); speak(qP1);
+        return;
+      }
+      if (!payAmt) {
+        pendingClarification = { missing: "amount_or_items", data: payDraft };
+        var qP2 = "❓ <strong>" + esc(payCust) + "</strong> ne kitna amount (₹) jama kiya hai?";
+        setAIResponse(qP2, []); speak(qP2);
+        return;
+      }
+      prepareOrCommit(payDraft);
       return;
     }
 
-    // 9. Standard Multi-Item Sale / Direct Udhari (with Due Date!)
-    var parsed = parseItemsFromText(lower, bd.inventory);
+    // 9. Multi-Item Sale / Udhari Extraction
+    var parsed = parseItemsFromText(rawText, bd.inventory);
     var baseAmt = parsed.baseAmt, costTot = parsed.costTot, lineItems = parsed.lineItems;
 
-    // Direct rupee udhari/sale like "Ramesh 350 udhari 20 Feb ko dega"
+    var disc = 0;
+    var dM = lower.match(/(\d+)\s*(?:rs\.?|rupees|rupaye)?\s*(?:discount|off|chhoot)/i) || lower.match(/(?:discount|off|chhoot)\s*(?:of\s*)?(?:rs\.?|rupees)?\s*(\d+)/i);
+    if (dM) disc = parseFloat(dM[1]);
+
+    var isUdhari = /(udhari|udhar|credit|baaki|baki|khata|dega|degi)/i.test(lower);
+    var dueDate = parseDueDateFromText(rawText);
+    var extractedCustomer = extractCustomerName(rawText, bd.inventory);
+    var phM = rawText.match(/\b(\d{10})\b/);
+    var exCust = extractedCustomer ? bd.customers.filter(function(c) { return c.name.toLowerCase() === extractedCustomer.toLowerCase(); })[0] : null;
+
+    // 9A. Ambiguous Variant (e.g. "Fortune Oil" — works even alongside other items!)
+    if (parsed.ambiguous && parsed.ambiguous.length > 0) {
+      var amb = parsed.ambiguous[0];
+      var vList = bd.inventory.filter(function(i) { return i.family === amb.family; });
+      var qMsg = "Sir, aapne <strong>Fortune Oil (" + amb.qty + "L)</strong> bola hai—please confirm kijiye kaunsa variety tha: Mustard Oil ya Refined Soyabean Oil?";
+      speak(qMsg);
+      openAIActionConfirm("Variant Confirmation", qMsg,
+        [{ id: "actVariantId", label: "Select Fortune Oil Variant", type: "select", options: vList.map(function(v) { return { value: v.id, label: v.name + " (₹" + v.price + ")" }; }) }],
+        function() {
+          var chosenId = Number(document.getElementById("actVariantId").value);
+          var chosen = bd.inventory.filter(function(x) { return x.id === chosenId; })[0];
+          if (!chosen) return;
+          lineItems.push({ prodId: chosen.id, name: chosen.name, qty: amb.qty, unit: chosen.unit, rate: chosen.price, cost: chosen.cost });
+          baseAmt += Math.round(amb.qty * chosen.price);
+          costTot += Math.round(amb.qty * chosen.cost);
+          var finalBill = {
+            kind: isUdhari ? "Udhari Bill" : "Customer Bill",
+            customer: extractedCustomer || (isUdhari ? "" : "Walk-in Customer"),
+            phone: phM ? phM[1] : (exCust ? exCust.phone : ""),
+            dueDate: dueDate,
+            items: lineItems.map(function(x) { return x.qty + " " + x.unit + " " + x.name; }).join(", "),
+            type: isUdhari ? "Udhari" : "Cash",
+            baseAmount: baseAmt, discount: disc, lineItems: lineItems, costTotal: costTot
+          };
+          if (isUdhari && !finalBill.customer) {
+            pendingClarification = { missing: "customer", data: finalBill };
+            var qc = "❓ <strong>Kis customer</strong> ke naam par yeh ₹" + baseAmt + " ka udhari likhna hai?";
+            setAIResponse(qc, []); speak(qc);
+          } else {
+            prepareOrCommit(finalBill);
+          }
+        }
+      );
+      return;
+    }
+
+    // 9B. No catalog items matched -> Check Direct Rupee Amount, Udhari Cross-Question, or New Product
     if (!lineItems.length) {
-      var directAmt = lower.match(/(?:rs\.?|rupees)?\s*(\d+)\s*(?:rupees|rs|udhari|udhar|baki|baaki|cash|sale|bill)/i) || lower.match(/(?:udhari|udhar|sale|bill)\s*(?:rs\.?|rupees)?\s*(\d+)/i);
+      var normDirect = normalizeRegionalNumbers(lower);
+      var directAmt = normDirect.match(/(?:₹|rs\.?|rupees)?\s*(\d+(?:\.\d+)?)\s*(?:rupees|rupay|rupaye|rs|udhari|udhar|baki|baaki|cash|sale|bill)\b/i)
+        || normDirect.match(/(?:udhari|udhar|baki|baaki|sale|bill|cash)\s*(?:₹|rs\.?|rupees)?\s*(\d+(?:\.\d+)?)/i);
+
       if (directAmt) {
         baseAmt = parseFloat(directAmt[1]);
         costTot = Math.round(baseAmt * 0.82);
         lineItems.push({ prodId: null, name: "General Kirana Bill", qty: 1, unit: "bill", rate: baseAmt, cost: costTot });
+      } else if (isUdhari) {
+        // Cross-Question: Udhari bola par items ya amount missing hai!
+        var uDraft = {
+          kind: "Udhari Bill", customer: extractedCustomer, phone: phM ? phM[1] : (exCust ? exCust.phone : ""),
+          dueDate: dueDate, items: "", type: "Udhari", baseAmount: 0, discount: disc, lineItems: [], costTotal: 0
+        };
+        pendingClarification = { missing: extractedCustomer ? "amount_or_items" : "customer", data: uDraft };
+        var uQ = extractedCustomer
+          ? "❓ <strong>" + esc(extractedCustomer) + "</strong> ke khate mein kitna amount (₹) ya kaun se items udhari likhne hain?"
+          : "❓ <strong>Kis customer</strong> ke naam par udhari likhna hai?";
+        setAIResponse(uQ, []); speak(uQ);
+        return;
       } else {
-        // Unknown new product in Live Mode -> Ask to register into Product List + Daily Sales!
-        var guessProd = toTitleCase(rawText.replace(/\d+|pack|kg|kilo|cash|udhari|sale/gi, "").trim());
+        // Clean noise & intent words before guessing a new product
+        var guessTokens = rawText.replace(/[^a-zA-Z0-9\s-]/g, " ").trim().split(/\s+/).filter(function(w) {
+          return w && !/^\d+$/.test(w) && INTENT_NOISE_WORDS.indexOf(w.toLowerCase()) === -1;
+        });
+        var guessProd = toTitleCase(guessTokens.join(" "));
         var guessQ = parseFloat((normalizeRegionalNumbers(lower).match(/\d+(?:\.\d+)?/) || ["1"])[0]);
         if (guessProd.length >= 2) {
           openAIActionConfirm("Register New Product & Bill", "Yeh naya product <strong>" + esc(guessProd) + "</strong> catalog mein nahi hai. Price aur expiry batayein—yeh <strong>Product List</strong> aur <strong>Daily Sales</strong> dono mein add ho jayega:",
@@ -1897,7 +2174,7 @@
               bd.inventory.unshift(newProd);
               saveState();
               prepareOrCommit({
-                kind: "New Product Sale", customer: "Walk-in Customer", phone: "", dueDate: "",
+                kind: "New Product Sale", customer: extractedCustomer || "Walk-in Customer", phone: "", dueDate: "",
                 items: guessQ + " pack " + nName, type: "Cash",
                 baseAmount: Math.round(guessQ * nPrice), discount: 0,
                 lineItems: [{ prodId: newProd.id, name: nName, qty: guessQ, unit: "pack", rate: nPrice, cost: nCost }],
@@ -1907,38 +2184,14 @@
           );
           return;
         }
-        setAIResponse('Samajh nahi aaya: <em>"' + esc(rawText) + '"</em>. Example bolein: <em>"2 kg sugar Ramesh udhari 20 Feb"</em> ya <em>"Net profit kitna hai?"</em>.', []);
+        setAIResponse('Samajh nahi aaya: <em>"' + esc(rawText) + '"</em>. Example bolein: <em>"2 kg sugar aur 1L mustard oil Ramesh udhari 20 Feb"</em> ya <em>"Net profit kitna hai?"</em>.', []);
         return;
       }
     }
 
-    var disc = 0;
-    var dM = lower.match(/(\d+)\s*(?:rs\.?|rupees|rupaye)?\s*(?:discount|off|chhoot)/i) || lower.match(/(?:discount|off)\s*(?:of\s*)?(?:rs\.?|rupees)?\s*(\d+)/i);
-    if (dM) disc = parseFloat(dM[1]);
-
-    var isUdhari = /(udhari|udhar|credit|baaki|baki|khata|dega|degi)/i.test(lower);
-    var dueDate = parseDueDateFromText(rawText);
-    var customer = "Walk-in Customer";
-    var namePats = [
-      /(?:for|to)\s+([a-zA-Z]+(?:\s+[a-zA-Z]+)?)/i,
-      /^([a-zA-Z]+)\s+(?:ko|ka|ke|\d+)/i,
-      /([a-zA-Z]+)\s+(?:udhari|udhar|baki|baaki|credit)/i
-    ];
-    var stopWords = ["cash", "sale", "rupees", "rs", "discount", "off", "add", "combo", "kg", "kilo", "litre", "pack", "sugar", "oil", "rice", "milk", "bread", "fortune", "madhur", "parle", "tata", "amul"];
-    for (var p = 0; p < namePats.length; p++) {
-      var nm = rawText.match(namePats[p]);
-      if (nm && stopWords.indexOf(nm[1].toLowerCase().split(" ")[0]) === -1) {
-        customer = toTitleCase(nm[1].trim());
-        break;
-      }
-    }
-    if (isUdhari && customer === "Walk-in Customer") customer = "Credit Customer";
-    var phM = rawText.match(/\b(\d{10})\b/);
-    var exCust = bd.customers.filter(function(c) { return c.name.toLowerCase() === customer.toLowerCase(); })[0];
-
-    prepareOrCommit({
+    var billEntry = {
       kind: isUdhari ? "Udhari Bill" : "Customer Bill",
-      customer: customer,
+      customer: extractedCustomer || (isUdhari ? "" : "Walk-in Customer"),
       phone: phM ? phM[1] : (exCust ? exCust.phone : ""),
       dueDate: dueDate,
       items: lineItems.map(function(x) { return x.qty + " " + x.unit + " " + x.name; }).join(", "),
@@ -1947,12 +2200,23 @@
       discount: disc,
       lineItems: lineItems,
       costTotal: costTot
-    });
+    };
+
+    // Cross-Question if Udhari has no Customer Name!
+    if (isUdhari && !billEntry.customer) {
+      pendingClarification = { missing: "customer", data: billEntry };
+      var askC = "❓ <strong>Kis customer</strong> ke naam par yeh ₹" + baseAmt + " ka udhari (" + esc(billEntry.items) + ") likhna hai?";
+      setAIResponse(askC, []);
+      speak(askC);
+      return;
+    }
+
+    prepareOrCommit(billEntry);
   }
 
   /* Conversational Regional Q&A */
   function tryHandleQuestion(rawText) {
-    var lower = rawText.toLowerCase().trim();
+    var lower = String(rawText || "").toLowerCase().trim();
     var m = computeMetrics();
     var lang = getSelectedLang();
 
@@ -2050,7 +2314,7 @@
     document.getElementById("cfFinalSummary").innerHTML = "Base: ₹" + base + " − Discount: ₹" + disc + ' = <span style="color:var(--primary-dark);">Final Payable: ₹' + Math.max(0, base - disc) + "</span>";
   }
   function cancelPendingEntry() {
-    pendingEntry = null; pendingAIAction = null;
+    pendingEntry = null; pendingAIAction = null; pendingClarification = null;
     document.getElementById("confirmCard").style.display = "none";
     setAIResponse("Cancelled — koi badlaav nahi kiya gaya.", []);
   }
@@ -2157,7 +2421,7 @@
     else bd.customers.unshift({ id: Date.now(), name: name, phone: phone || "", visits: 1, totalSpend: amt, lastVisit: todayISO() });
   }
 
-  /* Queues: Offline + Review Dashboard (✓ / ✕) */
+/* Queues: Offline + Review Dashboard (✓ / ✕) */
   function renderQueues() {
     var bd = getActiveBranchData();
     document.getElementById("offlineCount").textContent = bd.offlineQueue.length;
@@ -2270,7 +2534,6 @@
   /* Smart Udhari Book (Red/Green + Due Date Edit + 5-Day Alert + Priority Sorting) */
   function renderUdhariBook(m) {
     var keys = Object.keys(m.udhariMap);
-    // Priority Sort: 1. Pending & Overdue/Due today, 2. Pending & No Due Date, 3. Pending & Upcoming, 4. Paid/Clear (Green)
     keys.sort(function(a, b) {
       var ua = m.udhariMap[a], ub = m.udhariMap[b];
       var rank = function(u) {
@@ -2285,7 +2548,6 @@
       return daysUntil(ua.dueDate) - daysUntil(ub.dueDate);
     });
 
-    // 5-Day Early Alert Pop-up Banner
     var alertList = [];
     keys.forEach(function(k) {
       var u = m.udhariMap[k];
@@ -2297,7 +2559,7 @@
     var banner = document.getElementById("dueAlertBanner");
     if (alertList.length) {
       banner.style.display = "block";
-      banner.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;"><div><strong style="color:var(--danger);">🔔 Udhari Due Alert (5-Day Reminder):</strong> ' + alertList.join("  |  ") + '</div><button class="btn-danger-soft" style="padding:4px 9px;" onclick="document.getElementById(\'dueAlertBanner\').style.display=\'none\'">Dismiss</button></div>';
+      banner.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;"><div><strong style="color:var(--danger);">🔔 Udhari Due Alert (5-Day Reminder):</strong> ' + alertList.join("  |  ") + '</div><button class="btn-danger-soft" style="padding:4px 9px;" onclick="document.getElementById(\'dueAlertBanner\').style.display=\'none\'">Dismiss</button></div>';
     } else {
       banner.style.display = "none";
     }
@@ -2429,7 +2691,7 @@
     }
   }
 
-  /* Batch Manager (Prevents Collision Between Old & New Batches) */
+  /* Batch Manager */
   function openBatchModal(prodId) {
     if (isOverallView()) { alert("Switch to a specific branch to manage batches."); return; }
     var bd = getActiveBranchData();
@@ -2506,7 +2768,7 @@
     renderComboStudio();
   }
 
-  /* Smart AI Combo Studio (Green Profit Display + Auto-Update) */
+  /* Smart AI Combo Studio */
   function renderComboStudio() {
     var bd = getActiveBranchData();
     var opts = bd.inventory.map(function(i) { return '<option value="' + i.id + '">' + esc(i.name) + ' (₹' + i.price + ')</option>'; }).join("");
@@ -2514,7 +2776,6 @@
     document.getElementById("comboItem2").innerHTML = opts;
     if (bd.inventory.length > 2) document.getElementById("comboItem2").selectedIndex = 2;
 
-    // Generate Smart AI Combo Ideas
     var sugar = bd.inventory.filter(function(i) { return i.family === "sugar"; })[0];
     var biscuit = bd.inventory.filter(function(i) { return i.family === "biscuit"; })[0];
     var bread = bd.inventory.filter(function(i) { return i.family === "bread"; })[0];
@@ -2527,7 +2788,7 @@
     if (bread && milk) ideas.push({ i1: bread, q1: 1, i2: milk, q2: 1, disc: 6, tag: "Expiry Clearance Combo" });
     if (paneer && rice) ideas.push({ i1: paneer, q1: 1, i2: rice, q2: 1, disc: 10, tag: "Dinner Profit Booster" });
 
-    document.getElementById("aiComboSuggestions").innerHTML = ideas.map(function(c, idx) {
+    document.getElementById("aiComboSuggestions").innerHTML = ideas.map(function(c) {
       var orig = (c.i1.price * c.q1) + (c.i2.price * c.q2);
       var cost = (c.i1.cost * c.q1) + (c.i2.cost * c.q2);
       var cPrice = orig - c.disc;
@@ -2600,7 +2861,7 @@
     saveState(); renderComboStudio();
   }
 
-  /* Reports Tab (Zero-Start, Visual Green/Red Charts, Master Update, Switches) */
+  /* Reports Tab */
   function toggleMasterEditDrawer() {
     var on = document.getElementById("masterEditSwitch").checked;
     document.getElementById("masterEditDrawer").style.display = on ? "block" : "none";
@@ -2699,7 +2960,6 @@
     var tf = accountState.currentTimeFrame || "daily";
     ["daily", "monthly", "annual"].forEach(function(x) { document.getElementById("time-" + x).classList.toggle("active", x === tf); });
 
-    // Visual Green/Red Profit-Loss Hero
     var hero = document.getElementById("reportProfitHero");
     var badge = document.getElementById("profitStatusVisualBadge");
     var isLoss = m.netProfit < 0;
@@ -2711,12 +2971,10 @@
     document.getElementById("summaryProfitExplain").textContent = "Sales ₹" + m.totalSales + " • Gross ₹" + m.grossProfit + " • Expenses ₹" + m.totalExpenses + " • Margin " + m.marginPct + "%";
     document.getElementById("reportCompactUdhari").textContent = "₹" + m.totalUdhari;
 
-    // Expense list inside Master Update Drawer
     document.getElementById("expenseList").innerHTML = m.expenses.length ? m.expenses.map(function(e) {
       return '<div class="item-row" style="padding:6px 9px;"><div><strong>' + esc(e.title) + '</strong> <span class="badge b-amber">' + esc(e.category) + '</span></div><div><strong>₹' + e.amount + '</strong>' + (!isOverallView() ? ' <button class="btn-danger-soft" style="padding:3px 7px;" onclick="deleteExpense(' + e.id + ')">✕</button>' : '') + '</div></div>';
     }).join("") : '<small style="color:var(--muted);">No expenses logged yet (₹0).</small>';
 
-    // Zero-Start Visual Bar Chart (Populates purely from live transactions!)
     var bars = [];
     if (tf === "daily") {
       bars = [
@@ -2755,7 +3013,6 @@
     svg += '<line x1="10" y1="155" x2="' + (svgW - 10) + '" y2="155" stroke="#cbd5e1" stroke-width="2"/></svg>';
     document.getElementById("barChartContainer").innerHTML = svg;
 
-    // Visual Pie / Donut Chart (Green Cash vs Red Udhari)
     var totFlow = m.cashSales + m.totalUdhari;
     var cashPct = totFlow > 0 ? Math.round((m.cashSales / totFlow) * 100) : 0;
     var circ = 326.73, arc = (cashPct / 100) * circ;
@@ -2771,7 +3028,6 @@
         '<div><span class="badge b-red">🔴 Pending Udhari (' + (totFlow > 0 ? (100 - cashPct) : 0) + '%)</span><div style="font-size:1.1rem;font-weight:800;color:var(--danger);">₹' + m.totalUdhari + '</div></div>' +
       '</div>';
 
-    // Sold Products Table (Live Zero-Start)
     var soldMap = {};
     m.branchTxs.forEach(function(tx) {
       (tx.lineItems || []).forEach(function(li) {
@@ -2787,7 +3043,6 @@
       return '<tr><td><strong>' + esc(it.name) + '</strong></td><td>' + it.qty + ' ' + esc(it.unit) + '</td><td>₹' + it.rev + '</td><td><strong style="color:' + (it.profit >= 0 ? "var(--success)" : "var(--danger)") + ';">₹' + it.profit + '</strong></td></tr>';
     }).join("") : '<tr><td colspan="4" style="text-align:center;color:var(--muted);">No sales recorded yet—start billing on Home tab to see live breakdown!</td></tr>';
 
-    // Live Dynamic Suggestions & Notifications (Zero Hardcoded Items)
     var notifs = [];
     if (m.totalSales === 0 && m.totalExpenses === 0) {
       notifs.push('<div class="item-row" style="background:#f8fafc;"><div>🌱 <strong>Fresh Start (₹0):</strong> Jaise hi aap pehla bill, udhari ya expense record karenge, live profit alerts aur business notifications yahan dikhenge.</div></div>');
@@ -2802,7 +3057,6 @@
     }
     document.getElementById("liveSuggestionsBox").innerHTML = notifs.join("");
 
-    // Market Safe Discounts + Shopkeeper Custom Offers
     document.getElementById("marketDiscountSwitch").checked = !!accountState.marketDiscountOn;
     document.getElementById("marketDiscountBody").style.display = accountState.marketDiscountOn ? "block" : "none";
     document.getElementById("shopkeeperOffersList").innerHTML = bd.customOffers.length ? bd.customOffers.map(function(o) {
@@ -2817,7 +3071,6 @@
       return '<tr><td><strong>' + esc(item.name) + '</strong></td><td>Market ₹' + item.marketPrice + ' / Shop ₹' + item.price + '</td><td>₹' + mg + '</td><td><strong style="color:var(--success);">₹' + off + ' Safe Off</strong></td><td>' + (off > 0 ? '<button class="btn-soft" onclick="requestApplySafeDiscount(' + item.id + ',' + off + ')">Apply (AI Confirm)</button>' : 'At Cost') + '</td></tr>';
     }).join("");
 
-    // Fast-Damage & Perishable Clearance Radar + Regular Customer Pitch
     document.getElementById("damageRadarSwitch").checked = !!accountState.damageRadarOn;
     document.getElementById("damageRadarBody").style.display = accountState.damageRadarOn ? "block" : "none";
     var risky = bd.inventory.filter(function(i) { return getTotalBatchStock(i) > 0 && (daysUntil(getEarliestExpiry(i)) <= 5 || i.category === "Dairy & Fresh"); });
