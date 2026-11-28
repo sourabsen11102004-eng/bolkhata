@@ -280,10 +280,41 @@
 
   <section id="reportTab" class="page-section hidden">
     <!-- Part 3 mein yahan P&L, Recovery Cost, Charts + Customer Spend aayega -->
+    <div class="space-y-6">
+  <div class="flex justify-between items-center">
+    <h2 class="text-xl font-bold text-gray-800">Business Reports & P&L</h2>
+    <button onclick="renderReports()" class="bg-emerald-600 text-white px-4 py-2 rounded-lg text-sm font-semibold">
+      Refresh Data
+    </button>
+  </div>
+
+  <!-- Summary Cards -->
+  <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+    <div class="bg-white p-4 rounded-xl shadow border-l-4 border-emerald-500">
+      <p class="text-sm text-gray-500">Total Revenue (Sales)</p>
+      <h3 id="repTotalRevenue" class="text-2xl font-bold text-gray-800">₹0</h3>
+    </div>
+    <div class="bg-white p-4 rounded-xl shadow border-l-4 border-blue-500">
+      <p class="text-sm text-gray-500">Net Profit</p>
+      <h3 id="repNetProfit" class="text-2xl font-bold text-emerald-600">₹0</h3>
+    </div>
+    <div class="bg-white p-4 rounded-xl shadow border-l-4 border-amber-500">
+      <p class="text-sm text-gray-500">Inventory Value (Recovery Cost)</p>
+      <h3 id="repInventoryCost" class="text-2xl font-bold text-amber-600">₹0</h3>
+    </div>
+  </div>
+
+  <!-- Top Customers Spend List -->
+  <div class="bg-white p-5 rounded-xl shadow">
+    <h3 class="font-bold text-gray-800 mb-3">Top Customers (Monthly Spend & Loyalty Tier)</h3>
+    <div id="customerSpendList" class="space-y-2 text-sm"></div>
+  </div>
+</div>
   </section>
 
   <section id="suggestionTab" class="page-section hidden">
     <!-- Part 4 mein yahan Restock Alerts, Dealers + WhatsApp Hub aayega -->
+    
   </section>
 </main>
 
@@ -1020,6 +1051,125 @@ let appData = JSON.parse(localStorage.getItem('bahiKhataData')) || {
   sales: []
 };
 
+  // 3.1 Render Reports, P&L & Inventory Recovery Cost
+function renderReports() {
+  let totalRevenue = 0;
+  let totalProfit = 0;
+  let inventoryCost = 0;
+
+  // Sales se Revenue aur Profit calculate karna
+  (appData.sales || []).forEach(sale => {
+    totalRevenue += Number(sale.total || 0);
+    totalProfit += Number(sale.profit || 0);
+  });
+
+  // Remaining stock ka total Cost Price (Recovery Cost)
+  (appData.products || []).forEach(prod => {
+    (prod.batches || []).forEach(batch => {
+      inventoryCost += Number(batch.qty || 0) * Number(batch.costPrice || 0);
+    });
+  });
+
+  document.getElementById('repTotalRevenue').innerText = `₹${totalRevenue.toLocaleString('en-IN')}`;
+  document.getElementById('repNetProfit').innerText = `₹${totalProfit.toLocaleString('en-IN')}`;
+  document.getElementById('repInventoryCost').innerText = `₹${inventoryCost.toLocaleString('en-IN')}`;
+
+  // Customer Spend List render karna
+  const custContainer = document.getElementById('customerSpendList');
+  if (!appData.customers || appData.customers.length === 0) {
+    custContainer.innerHTML = `<p class="text-gray-400">Abhi koi customer record nahi hai.</p>`;
+    return;
+  }
+
+  custContainer.innerHTML = appData.customers.map(c => {
+    const spend = (c.history || []).reduce((sum, h) => sum + Number(h.total || 0), 0);
+    const tier = spend >= 20000 ? 'VIP (20%)' : spend >= 10000 ? 'Gold (15%)' : spend >= 5000 ? 'Silver (10%)' : 'Regular';
+    return `
+      <div class="flex justify-between items-center p-3 bg-gray-50 rounded-lg border">
+        <div>
+          <p class="font-semibold text-gray-800">${c.name}</p>
+          <p class="text-xs text-gray-500">${c.phone}</p>
+        </div>
+        <div class="text-right">
+          <p class="font-bold text-emerald-700">₹${spend.toLocaleString('en-IN')}</p>
+          <span class="text-xs px-2 py-0.5 bg-emerald-100 text-emerald-800 rounded-full">${tier}</span>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+  // 4.1 Render Restock Alerts & Dealers WhatsApp Hub
+function renderSuggestions() {
+  const alertBox = document.getElementById('restockAlertsList');
+  const dealerBox = document.getElementById('dealersList');
+  let alertsHTML = '';
+
+  const today = new Date();
+
+  (appData.products || []).forEach(prod => {
+    const totalQty = (prod.batches || []).reduce((sum, b) => sum + Number(b.qty || 0), 0);
+    const limit = prod.lowStockLimit || 5;
+
+    // Low Stock Check
+    if (totalQty <= limit) {
+      alertsHTML += `
+        <div class="flex justify-between items-center p-3 bg-red-50 border border-red-200 rounded-lg">
+          <div>
+            <p class="font-bold text-red-700">${prod.name}</p>
+            <p class="text-xs text-red-600">Low Stock: Sirf ${totalQty} bacha hai (Limit: ${limit})</p>
+          </div>
+          <button onclick="sendWhatsAppRestock('${prod.name}', ${limit * 2})" class="bg-green-600 text-white px-3 py-1.5 rounded-lg text-xs font-semibold">
+            WhatsApp Order
+          </button>
+        </div>
+      `;
+    }
+
+    // Near Expiry Check (Next 30 days)
+    (prod.batches || []).forEach(b => {
+      if (b.expiry) {
+        const expDate = new Date(b.expiry);
+        const diffDays = Math.ceil((expDate - today) / (1000 * 60 * 60 * 24));
+        if (diffDays <= 30 && b.qty > 0) {
+          alertsHTML += `
+            <div class="p-3 bg-amber-50 border border-amber-200 rounded-lg">
+              <p class="font-bold text-amber-800">${prod.name} (Batch: ${b.id})</p>
+              <p class="text-xs text-amber-700">${diffDays < 0 ? 'Expired!' : diffDays + ' din mein expire hoga'} — Qty: ${b.qty}</p>
+            </div>
+          `;
+        }
+      }
+    });
+  });
+
+  alertBox.innerHTML = alertsHTML || `<p class="text-sm text-emerald-600">Sabhi products ka stock aur expiry theek hai!</p>`;
+
+  // Render Dealers List
+  if (!appData.dealers || appData.dealers.length === 0) {
+    dealerBox.innerHTML = `<p class="text-sm text-gray-400">Koi dealer add nahi hai.</p>`;
+  } else {
+    dealerBox.innerHTML = appData.dealers.map(d => `
+      <div class="flex justify-between items-center p-3 bg-gray-50 rounded-lg border">
+        <div>
+          <p class="font-bold text-gray-800">${d.company}</p>
+          <p class="text-xs text-gray-500">Phone: ${d.phone}</p>
+        </div>
+        <a href="https://wa.me/${d.phone}?text=Namaste%20${encodeURIComponent(d.company)},%20mujhe%20naya%20stock%20order%20karna%20hai." target="_blank" class="bg-green-600 text-white px-3 py-1.5 rounded-lg text-xs font-semibold">
+          Chat on WhatsApp
+        </a>
+      </div>
+    `).join('');
+  }
+}
+
+// 4.2 Direct WhatsApp Restock Message Function
+function sendWhatsAppRestock(productName, orderQty) {
+  const defaultDealer = (appData.dealers && appData.dealers[0]) ? appData.dealers[0].phone : '';
+  const msg = `Namaste, mujhe *${productName}* ka *${orderQty} units* restock order karna hai. Please rate aur availability batayein.`;
+  const url = `https://wa.me/${defaultDealer}?text=${encodeURIComponent(msg)}`;
+  window.open(url, '_blank');
+}
   // 3. Smart Discount Calculator (Max 20% + Zero Loss Protection)
 function calculateSafeDiscount(customerMonthlySpend, billSellTotal, billCostTotal) {
   let discountPercent = 0;
@@ -1470,6 +1620,9 @@ function saveAppData() {
     });
     if (tabId === 'productTab') renderProductPage();
   }
+  if (tabId === 'productTab' && typeof renderProducts === 'function') renderProducts();
+if (tabId === 'reportTab') renderReports();
+if (tabId === 'suggestionTab') renderSuggestions();
   function closeModal(id) { document.getElementById(id).style.display = "none"; }
 
   function toggleConfirmMode() { accountState.confirmBeforeSave = document.getElementById("confirmBeforeSaveToggle").checked; saveState(); }
