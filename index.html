@@ -1623,6 +1623,7 @@ function saveAppData() {
   if (tabId === 'productTab' && typeof renderProducts === 'function') renderProducts();
 if (tabId === 'reportTab') renderReports();
 if (tabId === 'suggestionTab') renderSuggestions();
+  }
   function closeModal(id) { document.getElementById(id).style.display = "none"; }
 
   function toggleConfirmMode() { accountState.confirmBeforeSave = document.getElementById("confirmBeforeSaveToggle").checked; saveState(); }
