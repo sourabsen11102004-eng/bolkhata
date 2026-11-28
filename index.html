@@ -3214,7 +3214,7 @@ function toggleProductMasterEdit() {
           profit: dk === todayKey ? m.netProfit : 0
         };
       });
-    
+    }
     else if (tf === "monthly") {
       var mNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
       var curM = new Date().toLocaleDateString("en-US", { month: "short" });
