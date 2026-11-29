@@ -5945,6 +5945,255 @@ function parseAndImportCustomerDiary(rawText) {
       : '⚠️ Koi valid customer diary entry nahi mili. Format check karein: <code>Date | Customer | Phone | Items | Amount | Cash/Udhari</code>';
   }
 }
+// === SUPPORT BOTH BROKER COST & SHOP SELLING PRICE IN BULK PRODUCT UPLOAD ===
+parseAndApplyBulkProductLines = function(rawText) {
+  var bd = getActiveBranchData();
+  var lines = String(rawText || "").split(/\r?\n/);
+  var updatedCount = 0;
+
+  lines.forEach(function(line) {
+    var trimmed = line.trim();
+    if (!trimmed || trimmed.length < 4) return;
+    if (/^(product\s*name|broker|purchasing|quantity|expiry|---|:---)/i.test(trimmed)) return;
+
+    var parts = trimmed.indexOf("|") !== -1 ? trimmed.split("|").map(function(p) { return p.trim(); }) : null;
+    var prodName = "", cost = 0, sellPrice = 0, qty = 10, unit = "pack", expDate = addDaysISO(180);
+
+    if (parts && parts.length >= 4) {
+      prodName = toCleanEnglish(parts[0]);
+      cost = parseFloat(String(parts[1]).replace(/[^\d\.]/g, "")) || 0;
+      if (parts.length >= 5) {
+        sellPrice = parseFloat(String(parts[2]).replace(/[^\d\.]/g, "")) || 0;
+        var qM = String(parts[3]).match(/(\d+(?:\.\d+)?)\s*([a-zA-Z]+)?/);
+        if (qM) { qty = parseFloat(qM[1]) || 10; unit = (qM[2] || "pack"); }
+        expDate = String(parts[4]).replace(/\//g, "-");
+      } else {
+        var qM2 = String(parts[2]).match(/(\d+(?:\.\d+)?)\s*([a-zA-Z]+)?/);
+        if (qM2) { qty = parseFloat(qM2[1]) || 10; unit = (qM2[2] || "pack"); }
+        expDate = String(parts[3]).replace(/\//g, "-");
+      }
+    } else {
+      return;
+    }
+
+    if (!prodName || prodName.length < 2) return;
+    if (!sellPrice && cost > 0) sellPrice = Math.round(cost * 1.25);
+
+    var existing = bd.inventory.filter(function(x) { return x.name.toLowerCase() === prodName.toLowerCase(); })[0];
+    if (!existing) {
+      var catMatch = (typeof INDIAN_MARKET_CATALOG !== "undefined")
+        ? INDIAN_MARKET_CATALOG.filter(function(c) { return c.name.toLowerCase() === prodName.toLowerCase(); })[0]
+        : null;
+      existing = {
+        id: Date.now() + Math.floor(Math.random() * 100000),
+        name: catMatch ? catMatch.name : toTitleCase(prodName),
+        brand: catMatch ? catMatch.brand : "General",
+        family: prodName.toLowerCase(),
+        category: catMatch ? catMatch.category : "Grocery",
+        unit: unit,
+        marketPrice: sellPrice,
+        price: sellPrice,
+        cost: cost,
+        aliases: catMatch ? catMatch.aliases.slice() : [prodName.toLowerCase()],
+        batches: [],
+        soldQty: 0
+      };
+      bd.inventory.push(existing);
+    } else {
+      if (cost > 0) existing.cost = cost;
+      if (sellPrice > 0) { existing.price = sellPrice; existing.marketPrice = sellPrice; }
+    }
+
+    existing.batches = existing.batches || [];
+    existing.batches.push({
+      batchId: "B" + (existing.batches.length + 1),
+      qty: qty,
+      cost: cost > 0 ? cost : Number(existing.cost || 0),
+      price: sellPrice > 0 ? sellPrice : Number(existing.price || 0),
+      expiryDate: expDate,
+      addedDate: todayISO()
+    });
+    updatedCount++;
+  });
+
+  saveState();
+  renderAll();
+  var st = document.getElementById("unifiedUploadStatus");
+  if (st) {
+    st.style.display = "block";
+    st.innerHTML = updatedCount > 0
+      ? '✅ <strong>' + updatedCount + ' Products Updated!</strong> Broker Cost, Shop Selling Price, Stock & Expiry synced.'
+      : '⚠️ Koi valid product row nahi mili.';
+  }
+};
+// === FINAL FIX: CLEAN PRODUCT NAMES + 100% RELIABLE CUSTOMER DIARY IMPORTER ===
+
+// 1. Clean any stray price numbers stuck to existing Product Names (e.g., "Atta 50" -> "Atta")
+(function cleanStrayNumbersInProductNames() {
+  if (typeof getActiveBranchData !== "function") return;
+  var bd = getActiveBranchData();
+  if (!bd || !bd.inventory) return;
+  var changed = false;
+  bd.inventory.forEach(function(p) {
+    if (p && p.name && /\s+\d+(?:\s+\d+\s*(?:pcs|pack|kg|l))?$/i.test(p.name) && !/750ml|1L|2-Minute/i.test(p.name)) {
+      p.name = p.name.replace(/\s+\d+(?:\s+\d+\s*(?:pcs|pack|kg|l))?$/i, "").trim();
+      changed = true;
+    }
+  });
+  if (changed && typeof saveState === "function") {
+    saveState();
+    if (typeof renderProductsTab === "function") renderProductsTab();
+  }
+})();
+
+// 2. Bulletproof Customer Diary Importer (Handles Date, Time, Customer, Phone, Items, Amount, Cash/Udhari/Paid)
+parseAndImportCustomerDiary = function(rawText) {
+  var bd = getActiveBranchData();
+  var lines = String(rawText || "").split(/\r?\n/);
+  var importedCount = 0;
+
+  lines.forEach(function(line, lineIdx) {
+    var trimmed = line.replace(/^[\-\*\•\s]+/, "").trim();
+    if (!trimmed || trimmed.length < 5) return;
+    if (/^(date|customer|phone|items|amount|type|---|:---)/i.test(trimmed)) return;
+
+    var parts = trimmed.indexOf("|") !== -1
+      ? trimmed.split("|").map(function(p) { return p.trim(); })
+      : (trimmed.indexOf("\t") !== -1 ? trimmed.split("\t").map(function(p) { return p.trim(); }) : null);
+
+    var entryDate = todayISO();
+    var entryTime = "10:30 AM";
+    var customerName = "Walk-in Customer";
+    var phoneNum = "";
+    var itemsStr = "";
+    var totalAmt = 0;
+    var txType = "Cash";
+    var isSettlementRow = false;
+
+    if (parts && parts.length >= 4) {
+      // Check last column FIRST for exact transaction type (Cash / Udhari / Paid)
+      var lastCol = parts[parts.length - 1].toLowerCase();
+      if (/^(udhari|udhar|credit|pending)$/i.test(lastCol)) txType = "Udhari";
+      else if (/^(paid|cleared|settled)$/i.test(lastCol)) txType = "Paid";
+      else if (/^(cash|upi|online)$/i.test(lastCol)) txType = "Cash";
+
+      parts.forEach(function(col, cIdx) {
+        if (!col) return;
+        if (/^20\d{2}[-\/]\d{1,2}[-\/]\d{1,2}$/.test(col)) {
+          entryDate = col.replace(/\//g, "-");
+        } else if (/^\d{1,2}[-\/]\d{1,2}[-\/]20\d{2}$/.test(col)) {
+          var dp = col.split(/[-\/]/);
+          entryDate = dp[2] + "-" + dp[1].padStart(2, "0") + "-" + dp[0].padStart(2, "0");
+        } else if (/^\d{1,2}:\d{2}\s*(?:AM|PM)?$/i.test(col)) {
+          entryTime = col.toUpperCase();
+        } else if (/^(?:\+91[\-\s]?)?\d{10}$/.test(col.replace(/\s+/g, ""))) {
+          phoneNum = col.replace(/\s+/g, "");
+        } else if (/^(?:₹|rs\.?)?\s*\d+(?:\.\d+)?$/i.test(col) && cIdx >= parts.length - 3) {
+          totalAmt = parseFloat(col.replace(/[^\d\.]/g, "")) || 0;
+        } else if (cIdx === parts.length - 1 && /^(udhari|udhar|credit|pending|paid|cleared|settled|cash|upi|online)$/i.test(col)) {
+          // Already handled above
+        } else if (customerName === "Walk-in Customer" && /^[a-zA-Z\s\.]{2,40}$/.test(col) && !/cleared|paid|entry|udhari/i.test(col)) {
+          customerName = toTitleCase(col);
+        } else if (!itemsStr) {
+          itemsStr = col;
+        }
+      });
+    } else {
+      // Free-form line fallback
+      var work = toCleanEnglish(trimmed);
+      var isoD = work.match(/\b(20\d{2}[-\/]\d{1,2}[-\/]\d{1,2})\b/);
+      if (isoD) { entryDate = isoD[1].replace(/\//g, "-"); work = work.replace(isoD[0], " "); }
+      var tmM = work.match(/\b(\d{1,2}:\d{2}\s*(?:AM|PM)?)\b/i);
+      if (tmM) { entryTime = tmM[1].toUpperCase(); work = work.replace(tmM[0], " "); }
+      var phM = work.match(/\b(\d{10})\b/);
+      if (phM) { phoneNum = phM[1]; work = work.replace(phM[0], " "); }
+      if (/\b(udhari|udhar|credit|baaki|baki)\b/i.test(work) && !/cleared/i.test(work)) txType = "Udhari";
+      var amtM = work.match(/(?:₹|rs\.?)?\s*(\d+(?:\.\d+)?)\s*(?:udhari|udhar|cash|paid)?\s*$/i);
+      if (amtM) totalAmt = parseFloat(amtM[1]) || 0;
+      var parsedF = parseMultiItemOrder(work, bd);
+      if (parsedF.customer && parsedF.customer !== "Walk-in Customer") customerName = parsedF.customer;
+      itemsStr = parsedF.rows.length
+        ? parsedF.rows.map(function(r) { return (r.weightDisplay !== "0" ? r.weightDisplay : r.packDisplay) + " " + r.name; }).join(", ")
+        : work.replace(/\d+/g, "").trim();
+    }
+
+    if (totalAmt <= 0) return;
+    isSettlementRow = /cleared|settled/i.test(itemsStr);
+
+    // Calculate realistic Cost Price (~80% of Selling Price) for accurate Profit/Loss Graph
+    var costTotal = isSettlementRow ? totalAmt : Math.round(totalAmt * 0.8);
+    var lineItems = [];
+    if (!isSettlementRow && typeof parseMultiItemOrder === "function") {
+      var po = parseMultiItemOrder(itemsStr, bd);
+      if (po.rows && po.rows.length > 0) {
+        var calcCost = po.rows.reduce(function(s, r) { return s + (r.costTotal || 0); }, 0);
+        if (calcCost > 0 && calcCost < totalAmt) costTotal = calcCost;
+        lineItems = po.rows.map(function(r) {
+          return { prodId: r.prodId, name: r.name, qty: r.qty, unit: r.unit, rate: r.rate, cost: Math.round((r.costTotal || 0) / Math.max(1, r.qty)) };
+        });
+      }
+    }
+
+    var txId = Date.now() + lineIdx * 10 + Math.floor(Math.random() * 9);
+    bd.transactions = bd.transactions || [];
+    bd.transactions.unshift({
+      id: txId,
+      date: entryDate,
+      time: entryTime,
+      customer: customerName,
+      phone: phoneNum,
+      items: itemsStr || "Register Sale",
+      type: txType === "Udhari" ? "Udhari" : "Paid",
+      amount: totalAmt,
+      baseAmount: totalAmt,
+      discount: 0,
+      lineItems: lineItems,
+      costTotal: costTotal,
+      source: "Customer Diary Import"
+    });
+
+    bd.udhari = bd.udhari || [];
+    if (txType === "Udhari") {
+      bd.udhari.unshift({
+        id: txId + 1,
+        customer: customerName,
+        phone: phoneNum,
+        amount: totalAmt,
+        items: itemsStr,
+        date: entryDate,
+        dueDate: "",
+        status: "Pending"
+      });
+    } else if (isSettlementRow) {
+      bd.udhari.forEach(function(u) {
+        if (u.customer.toLowerCase() === customerName.toLowerCase() && u.status === "Pending") {
+          u.status = "Cleared";
+          u.clearedDate = entryDate;
+        }
+      });
+    }
+
+    if (phoneNum && customerName !== "Walk-in Customer") {
+      bd.customers = bd.customers || {};
+      bd.customers[customerName] = bd.customers[customerName] || {};
+      bd.customers[customerName].phone = phoneNum;
+    }
+
+    importedCount++;
+  });
+
+  saveState();
+  renderAll();
+  if (typeof syncKhataToWhatsAppBox === "function") syncKhataToWhatsAppBox();
+
+  var st = document.getElementById("unifiedUploadStatus");
+  if (st) {
+    st.style.display = "block";
+    st.innerHTML = importedCount > 0
+      ? '✅ <strong>' + importedCount + ' Customer Diary Entries Successfully Imported!</strong> Home aur Reports tab check karein.'
+      : '⚠️ Koi valid line nahi mili. Check karein ki har line mein <code>Date | Time | Customer | Phone | Items | Amount | Cash/Udhari</code> ho.';
+  }
+};
   
 </script>
 </body>
