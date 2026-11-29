@@ -5523,33 +5523,63 @@ tryHandleOwnerStockPurchase = function(rawText, bd) {
   setAIResponse("📦 <strong>Owner Stock & Rates Updated:</strong> " + updatedSummary.join(" | "), []);
   return true;
 };
-// === PRODUCTS TAB: CAMERA / PHOTO UPLOAD / CTRL+V PASTE BULK STOCK UPDATER ===
-(function initProductPhotoUploadFeature() {
+// === UNIFIED UPLOAD HUB: PRODUCTS & CUSTOMER DIARY (PHOTO/FILE + COPY-PASTE) ===
+(function initUnifiedUploadHub() {
   var productsCard = document.querySelector("#tab-products .card");
-  if (!productsCard || document.getElementById("prodPhotoUploadBar")) return;
+  if (!productsCard || document.getElementById("unifiedUploadHub")) return;
 
   var topRow = productsCard.querySelector("div");
-  var bar = document.createElement("div");
-  bar.id = "prodPhotoUploadBar";
-  bar.style.cssText = "display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:#f0fdf4;border:1px solid #bbf7d0;padding:10px 12px;border-radius:10px;margin:10px 0;";
+  var hub = document.createElement("div");
+  hub.id = "unifiedUploadHub";
+  hub.style.cssText = "background:#f8fafc;border:1px solid #cbd5e1;padding:10px 12px;border-radius:10px;margin:10px 0;";
 
-  bar.innerHTML =
-    '<strong style="color:#166534;font-size:0.86rem;">📸 Bulk Stock Sheet Scanner:</strong>' +
-    '<button type="button" class="btn-primary" style="padding:6px 11px;font-size:0.82rem;" onclick="document.getElementById(\'prodCamInput\').click()">📷 Camera Photo</button>' +
-    '<button type="button" class="btn-outline" style="padding:6px 11px;font-size:0.82rem;background:#fff;" onclick="document.getElementById(\'prodFileInput\').click()">🖼️ Upload Image / List</button>' +
-    '<button type="button" class="btn-outline" style="padding:6px 11px;font-size:0.82rem;background:#fff;" onclick="openPasteProductTextModal()">📋 Paste Table / Text</button>' +
-    '<span style="font-size:0.78rem;color:#15803d;">(Ya is page par direct <strong>Ctrl + V</strong> se photo paste karein)</span>' +
-    '<input type="file" id="prodCamInput" accept="image/*" capture="environment" style="display:none;" onchange="handleProductSheetFile(this.files[0])" />' +
-    '<input type="file" id="prodFileInput" accept="image/*,.csv,.txt" style="display:none;" onchange="handleProductSheetFile(this.files[0])" />' +
-    '<div id="prodScanStatus" style="width:100%;font-size:0.82rem;color:#0f172a;display:none;margin-top:4px;"></div>';
+  hub.innerHTML =
+    '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">' +
+      '<button type="button" id="mainUploadToggleBtn" class="btn-primary" style="padding:7px 14px;font-size:0.86rem;font-weight:700;" onclick="toggleUploadCategoryMenu()">📤 Upload ▾</button>' +
+      '<div id="uploadCategoryMenu" style="display:none;gap:8px;flex-wrap:wrap;align-items:center;">' +
+        '<button type="button" id="catProdBtn" class="btn-outline" style="padding:6px 12px;font-size:0.83rem;background:#fff;font-weight:600;" onclick="selectUploadCategory(\'products\')">📦 Products</button>' +
+        '<button type="button" id="catDiaryBtn" class="btn-outline" style="padding:6px 12px;font-size:0.83rem;background:#fff;font-weight:600;" onclick="selectUploadCategory(\'diary\')">📒 Customer Diary</button>' +
+      '</div>' +
+    '</div>' +
+
+    // Panel 1: Products Upload Options (Photo/File + Copy-Paste)
+    '<div id="uploadPanelProducts" style="display:none;margin-top:10px;padding:10px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;">' +
+      '<div style="font-size:0.84rem;font-weight:700;color:#166534;margin-bottom:6px;">📦 Products Stock & Rate Upload:</div>' +
+      '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">' +
+        '<button type="button" class="btn-primary" style="padding:6px 11px;font-size:0.82rem;" onclick="document.getElementById(\'prodCamInput\').click()">📷 Camera Photo</button>' +
+        '<button type="button" class="btn-outline" style="padding:6px 11px;font-size:0.82rem;background:#fff;" onclick="document.getElementById(\'prodFileInput\').click()">🖼️ Photo / File Upload</button>' +
+        '<button type="button" class="btn-outline" style="padding:6px 11px;font-size:0.82rem;background:#fff;" onclick="openBulkPasteBox(\'products\')">📋 Copy-Paste List</button>' +
+        '<span style="font-size:0.76rem;color:#15803d;">(Ya direct <strong>Ctrl + V</strong> se photo paste karein)</span>' +
+      '</div>' +
+      '<input type="file" id="prodCamInput" accept="image/*" capture="environment" style="display:none;" onchange="handleUnifiedUploadFile(this.files[0], \'products\')" />' +
+      '<input type="file" id="prodFileInput" accept="image/*,.csv,.txt" style="display:none;" onchange="handleUnifiedUploadFile(this.files[0], \'products\')" />' +
+    '</div>' +
+
+    // Panel 2: Customer Diary Upload Options (Photo/File + Copy-Paste)
+    '<div id="uploadPanelDiary" style="display:none;margin-top:10px;padding:10px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;">' +
+      '<div style="font-size:0.84rem;font-weight:700;color:#1e40af;margin-bottom:6px;">📒 Customer Diary / Old Register Upload (Date, Customer, Phone, Items, Amount, Cash/Udhari):</div>' +
+      '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">' +
+        '<button type="button" class="btn-primary" style="padding:6px 11px;font-size:0.82rem;" onclick="document.getElementById(\'diaryCamInput\').click()">📷 Camera Photo</button>' +
+        '<button type="button" class="btn-outline" style="padding:6px 11px;font-size:0.82rem;background:#fff;" onclick="document.getElementById(\'diaryFileInput\').click()">🖼️ Photo / File Upload</button>' +
+        '<button type="button" class="btn-outline" style="padding:6px 11px;font-size:0.82rem;background:#fff;" onclick="openBulkPasteBox(\'diary\')">📋 Copy-Paste Register</button>' +
+        '<span style="font-size:0.76rem;color:#1d4ed8;">(Ya direct <strong>Ctrl + V</strong> se register photo paste karein)</span>' +
+      '</div>' +
+      '<input type="file" id="diaryCamInput" accept="image/*" capture="environment" style="display:none;" onchange="handleUnifiedUploadFile(this.files[0], \'diary\')" />' +
+      '<input type="file" id="diaryFileInput" accept="image/*,.csv,.txt" style="display:none;" onchange="handleUnifiedUploadFile(this.files[0], \'diary\')" />' +
+    '</div>' +
+
+    '<div id="unifiedUploadArea" style="display:none;margin-top:8px;"></div>' +
+    '<div id="unifiedUploadStatus" style="display:none;font-size:0.83rem;color:#0f172a;margin-top:6px;"></div>';
 
   if (topRow && topRow.nextSibling) {
-    productsCard.insertBefore(bar, topRow.nextSibling);
+    productsCard.insertBefore(hub, topRow.nextSibling);
   } else {
-    productsCard.appendChild(bar);
+    productsCard.appendChild(hub);
   }
 
-  // Listen for Ctrl+V image paste anywhere when Products tab is active
+  window._activeUploadMode = "products";
+
+  // Ctrl+V direct image paste support for active category (Products or Customer Diary)
   document.addEventListener("paste", function(e) {
     var prodTab = document.getElementById("tab-products");
     if (!prodTab || prodTab.style.display === "none") return;
@@ -5557,12 +5587,78 @@ tryHandleOwnerStockPurchase = function(rawText, bd) {
     for (var i = 0; i < items.length; i++) {
       if (items[i].type && items[i].type.indexOf("image") !== -1) {
         e.preventDefault();
-        handleProductSheetFile(items[i].getAsFile());
+        handleUnifiedUploadFile(items[i].getAsFile(), window._activeUploadMode || "products");
         return;
       }
     }
   });
 })();
+
+function toggleUploadCategoryMenu() {
+  var menu = document.getElementById("uploadCategoryMenu");
+  if (!menu) return;
+  var isHidden = menu.style.display === "none";
+  menu.style.display = isHidden ? "flex" : "none";
+  if (!isHidden) {
+    document.getElementById("uploadPanelProducts").style.display = "none";
+    document.getElementById("uploadPanelDiary").style.display = "none";
+    document.getElementById("unifiedUploadArea").style.display = "none";
+  }
+}
+
+function selectUploadCategory(cat) {
+  window._activeUploadMode = cat;
+  var pProd = document.getElementById("uploadPanelProducts");
+  var pDiary = document.getElementById("uploadPanelDiary");
+  var bProd = document.getElementById("catProdBtn");
+  var bDiary = document.getElementById("catDiaryBtn");
+  document.getElementById("unifiedUploadArea").style.display = "none";
+  document.getElementById("unifiedUploadStatus").style.display = "none";
+
+  if (cat === "products") {
+    pProd.style.display = "block";
+    pDiary.style.display = "none";
+    bProd.style.background = "#dcfce7";
+    bDiary.style.background = "#fff";
+  } else {
+    pProd.style.display = "none";
+    pDiary.style.display = "block";
+    bProd.style.background = "#fff";
+    bDiary.style.background = "#dbeafe";
+  }
+}
+
+function openBulkPasteBox(cat) {
+  window._activeUploadMode = cat;
+  var area = document.getElementById("unifiedUploadArea");
+  if (!area) return;
+  area.style.display = "block";
+
+  var isDiary = (cat === "diary");
+  var title = isDiary
+    ? "Customer Diary Register Data Paste Karein (Date | Customer Name | Phone | Products | Amount | Cash/Udhari):"
+    : "Products List Paste Karein (Product Name | Purchasing Price | Quantity | Expiry Date):";
+  var placeholder = isDiary
+    ? "2026-11-25 | Rahul Sharma | 9876543210 | 2 kg Sugar, 1 L Mustard Oil | 251 | Udhari\n2026-11-26 | Amit Das | 9123456789 | 5 kg Atta | 245 | Cash"
+    : "Madhur Pure Sugar | 40 | 50 kg | 2027-08-15\nAashirvaad Shudh Chakki Atta | 42 | 40 kg | 2027-03-20";
+  var btnText = isDiary ? "✅ Import Customer Diary Entries" : "✅ Update All Products";
+
+  area.innerHTML =
+    '<div style="background:#fff;border:1px solid #cbd5e1;border-radius:8px;padding:8px;">' +
+      '<div style="font-size:0.8rem;font-weight:600;margin-bottom:4px;">' + title + '</div>' +
+      '<textarea id="unifiedPasteTextarea" rows="5" style="width:100%;font-size:0.82rem;padding:6px;" placeholder="' + placeholder + '"></textarea>' +
+      '<div style="display:flex;gap:8px;margin-top:6px;">' +
+        '<button type="button" class="btn-success" style="padding:5px 12px;font-size:0.82rem;" onclick="processUnifiedPaste(\'' + cat + '\')">' + btnText + '</button>' +
+        '<button type="button" class="btn-outline" style="padding:5px 10px;font-size:0.82rem;" onclick="document.getElementById(\'unifiedUploadArea\').style.display=\'none\'">Cancel</button>' +
+      '</div>' +
+    '</div>';
+}
+
+function processUnifiedPaste(cat) {
+  var txt = (document.getElementById("unifiedPasteTextarea") || {}).value || "";
+  if (cat === "diary") parseAndImportCustomerDiary(txt);
+  else parseAndApplyBulkProductLines(txt);
+}
 
 function loadTesseractOCR(cb) {
   if (window.Tesseract) { cb(); return; }
@@ -5570,52 +5666,46 @@ function loadTesseractOCR(cb) {
   s.src = "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
   s.onload = cb;
   s.onerror = function() {
-    var st = document.getElementById("prodScanStatus");
-    if (st) st.innerHTML = '⚠️ OCR engine load nahi ho paya. <strong>📋 Paste Table / Text</strong> button use karein.';
+    var st = document.getElementById("unifiedUploadStatus");
+    if (st) {
+      st.style.display = "block";
+      st.innerHTML = '⚠️ OCR engine load nahi ho paya. <strong>📋 Copy-Paste</strong> button use karein.';
+    }
   };
   document.head.appendChild(s);
 }
 
-function handleProductSheetFile(file) {
+function handleUnifiedUploadFile(file, cat) {
   if (!file) return;
-  var st = document.getElementById("prodScanStatus");
+  window._activeUploadMode = cat;
+  var st = document.getElementById("unifiedUploadStatus");
   if (st) {
     st.style.display = "block";
-    st.innerHTML = '⏳ <strong>Scanning photo/list...</strong> Please wait 3–5 seconds while AI reads product names, prices, quantities & expiry dates...';
+    st.innerHTML = '⏳ <strong>Scanning ' + (cat === "diary" ? "Customer Diary" : "Products") + ' photo/file...</strong> Please wait 3–5 seconds...';
   }
 
   if (file.type && file.type.indexOf("image") === -1) {
     var reader = new FileReader();
-    reader.onload = function(ev) { parseAndApplyBulkProductLines(ev.target.result || ""); };
+    reader.onload = function(ev) {
+      if (cat === "diary") parseAndImportCustomerDiary(ev.target.result || "");
+      else parseAndApplyBulkProductLines(ev.target.result || "");
+    };
     reader.readAsText(file);
     return;
   }
 
   loadTesseractOCR(function() {
     Tesseract.recognize(file, "eng", { logger: function() {} }).then(function(res) {
-      var extractedText = (res && res.data && res.data.text) ? res.data.text : "";
-      parseAndApplyBulkProductLines(extractedText);
+      var text = (res && res.data && res.data.text) ? res.data.text : "";
+      if (cat === "diary") parseAndImportCustomerDiary(text);
+      else parseAndApplyBulkProductLines(text);
     }).catch(function() {
-      if (st) st.innerHTML = '⚠️ Photo clear read nahi ho payi. Saaf roshni mein photo lein ya <strong>📋 Paste Table / Text</strong> use karein.';
+      if (st) st.innerHTML = '⚠️ Photo clear read nahi ho payi. Saaf photo lein ya <strong>📋 Copy-Paste</strong> use karein.';
     });
   });
 }
 
-function openPasteProductTextModal() {
-  var st = document.getElementById("prodScanStatus");
-  if (!st) return;
-  st.style.display = "block";
-  st.innerHTML =
-    '<div style="background:#fff;border:1px solid #cbd5e1;border-radius:8px;padding:8px;margin-top:6px;">' +
-      '<div style="font-size:0.8rem;font-weight:600;margin-bottom:4px;">Yahan apna Product List table ya text paste karein (Name | Cost | Qty | Expiry):</div>' +
-      '<textarea id="bulkPasteTextarea" rows="5" style="width:100%;font-size:0.82rem;padding:6px;" placeholder="Madhur Pure Sugar | 40 | 50 kg | 2027-08-15"></textarea>' +
-      '<div style="display:flex;gap:8px;margin-top:6px;">' +
-        '<button type="button" class="btn-success" style="padding:5px 12px;font-size:0.82rem;" onclick="parseAndApplyBulkProductLines(document.getElementById(\'bulkPasteTextarea\').value)">✅ Update All Products</button>' +
-        '<button type="button" class="btn-outline" style="padding:5px 10px;font-size:0.82rem;" onclick="document.getElementById(\'prodScanStatus\').style.display=\'none\'">Cancel</button>' +
-      '</div>' +
-    '</div>';
-}
-
+// Parser 1: Products Stock & Rate Sheet
 function parseAndApplyBulkProductLines(rawText) {
   var bd = getActiveBranchData();
   var lines = String(rawText || "").split(/\r?\n/);
@@ -5626,7 +5716,6 @@ function parseAndApplyBulkProductLines(rawText) {
     if (!cleanLine || cleanLine.length < 4) return;
     if (/^(product\s*name|purchasing|quantity|expiry|---|:---)/i.test(cleanLine)) return;
 
-    // Extract Expiry Date (YYYY-MM-DD or DD/MM/YYYY)
     var expDate = addDaysISO(180);
     var isoM = cleanLine.match(/\b(20\d{2}[-\/]\d{1,2}[-\/]\d{1,2})\b/);
     var dmyM = cleanLine.match(/\b(\d{1,2}[-\/]\d{1,2}[-\/]20\d{2})\b/);
@@ -5639,7 +5728,6 @@ function parseAndApplyBulkProductLines(rawText) {
       cleanLine = cleanLine.replace(dmyM[0], " ");
     }
 
-    // Extract Quantity + Unit (e.g., "50 kg", "36 L", "60 pack", "50 pcs")
     var qty = 10, unit = "pack";
     var qtyM = cleanLine.match(/\b(\d+(?:\.\d+)?)\s*(kg|kilo|l|litre|pack|packet|pcs|pieces|dozen|bori|peti|bundle)\b/i);
     if (qtyM) {
@@ -5652,7 +5740,6 @@ function parseAndApplyBulkProductLines(rawText) {
       cleanLine = cleanLine.replace(qtyM[0], " ");
     }
 
-    // Extract Purchasing Cost (remaining number on the line)
     var cost = 0;
     var numM = cleanLine.match(/(?:₹|rs\.?)?\s*(\d+(?:\.\d+)?)/i);
     if (numM) {
@@ -5660,7 +5747,6 @@ function parseAndApplyBulkProductLines(rawText) {
       cleanLine = cleanLine.replace(numM[0], " ");
     }
 
-    // Remaining text = Product Name
     var prodName = toCleanEnglish(cleanLine.replace(/[^a-zA-Z0-9\s\(\)\/\-\.&']/g, " ").replace(/\s+/g, " ").trim());
     if (!prodName || prodName.length < 2) return;
 
@@ -5669,7 +5755,6 @@ function parseAndApplyBulkProductLines(rawText) {
       var catMatch = (typeof INDIAN_MARKET_CATALOG !== "undefined")
         ? INDIAN_MARKET_CATALOG.filter(function(c) { return c.name.toLowerCase() === prodName.toLowerCase(); })[0]
         : null;
-
       var defaultSell = catMatch ? catMatch.price : (cost > 0 ? Math.round(cost * 1.2) : 0);
       existing = {
         id: Date.now() + Math.floor(Math.random() * 100000),
@@ -5708,12 +5793,156 @@ function parseAndApplyBulkProductLines(rawText) {
 
   saveState();
   renderAll();
-  var st = document.getElementById("prodScanStatus");
+  var st = document.getElementById("unifiedUploadStatus");
   if (st) {
     st.style.display = "block";
     st.innerHTML = updatedCount > 0
-      ? '✅ <strong>' + updatedCount + ' Products Updated!</strong> Purchasing price, stock quantity & expiry dates have been added to your inventory.'
-      : '⚠️ Koi valid product row nahi mili. Check karein ki photo/text mein Product Name, Price, aur Quantity saaf dikh rahi ho.';
+      ? '✅ <strong>' + updatedCount + ' Products Updated!</strong> Purchasing price, stock quantity & expiry dates synced.'
+      : '⚠️ Koi valid product row nahi mili. Check karein ki Name, Cost, aur Quantity saaf likhi ho.';
+  }
+}
+
+// Parser 2: Customer Diary Register (Date, Customer Name, Phone, Items Bought, Amount, Cash/Udhari)
+function parseAndImportCustomerDiary(rawText) {
+  var bd = getActiveBranchData();
+  var lines = String(rawText || "").split(/\r?\n/);
+  var importedCount = 0;
+
+  lines.forEach(function(line, lineIdx) {
+    var trimmed = line.trim();
+    if (!trimmed || trimmed.length < 4) return;
+    if (/^(date|customer|phone|items|amount|type|---|:---)/i.test(trimmed)) return;
+
+    var parts = trimmed.indexOf("|") !== -1
+      ? trimmed.split("|").map(function(p) { return p.trim(); })
+      : (trimmed.indexOf("\t") !== -1 ? trimmed.split("\t").map(function(p) { return p.trim(); }) : null);
+
+    var entryDate = todayISO();
+    var customerName = "Walk-in Customer";
+    var phoneNum = "";
+    var itemsStr = "";
+    var totalAmt = 0;
+    var txType = "Cash";
+    var lineItems = [];
+    var costTotal = 0;
+
+    if (parts && parts.length >= 3) {
+      // Structured register columns: Date | Customer | Phone | Items | Amount | Cash/Udhari
+      parts.forEach(function(col) {
+        if (!col) return;
+        var cleanCol = toCleanEnglish(col);
+        if (/^20\d{2}[-\/]\d{1,2}[-\/]\d{1,2}$/.test(col)) {
+          entryDate = col.replace(/\//g, "-");
+        } else if (/^\d{1,2}[-\/]\d{1,2}[-\/]20\d{2}$/.test(col)) {
+          var dPts = col.split(/[-\/]/);
+          entryDate = dPts[2] + "-" + dPts[1].padStart(2, "0") + "-" + dPts[0].padStart(2, "0");
+        } else if (/^(?:\+91[\-\s]?)?\d{10}$/.test(col.replace(/\s+/g, ""))) {
+          phoneNum = col.replace(/\s+/g, "");
+        } else if (/^(udhari|udhar|credit|baaki|baki|pending)$/i.test(cleanCol)) {
+          txType = "Udhari";
+        } else if (/^(cash|paid|upi|online|clear)$/i.test(cleanCol)) {
+          txType = "Cash";
+        } else if (/^(?:₹|rs\.?)?\s*\d+(?:\.\d+)?$/i.test(col)) {
+          totalAmt = parseFloat(col.replace(/[^\d\.]/g, "")) || 0;
+        } else if (!itemsStr && (/\d/.test(cleanCol) || /,/.test(cleanCol) || parseMultiItemOrder(col, bd).rows.length > 0)) {
+          itemsStr = cleanCol;
+        } else if (customerName === "Walk-in Customer" && /^[a-zA-Z\s\.]{2,40}$/.test(cleanCol)) {
+          customerName = toTitleCase(cleanCol);
+        } else if (!itemsStr) {
+          itemsStr = cleanCol;
+        }
+      });
+    } else {
+      // Free-form register line (e.g. "2026-11-25 Rahul 9876543210 2 kg sugar 1 L oil 251 udhari")
+      var work = toCleanEnglish(trimmed);
+      var isoD = work.match(/\b(20\d{2}[-\/]\d{1,2}[-\/]\d{1,2})\b/);
+      var dmyD = work.match(/\b(\d{1,2}[-\/]\d{1,2}[-\/]20\d{2})\b/);
+      if (isoD) { entryDate = isoD[1].replace(/\//g, "-"); work = work.replace(isoD[0], " "); }
+      else if (dmyD) {
+        var dp = dmyD[1].split(/[-\/]/);
+        entryDate = dp[2] + "-" + dp[1].padStart(2, "0") + "-" + dp[0].padStart(2, "0");
+        work = work.replace(dmyD[0], " ");
+      }
+
+      var phM = work.match(/\b(\d{10})\b/);
+      if (phM) { phoneNum = phM[1]; work = work.replace(phM[0], " "); }
+
+      if (/(udhari|udhar|credit|baaki|baki)/i.test(work)) txType = "Udhari";
+
+      var parsedOrder = parseMultiItemOrder(work, bd);
+      if (parsedOrder.customer && parsedOrder.customer !== "Walk-in Customer") customerName = parsedOrder.customer;
+      if (parsedOrder.rows.length > 0) {
+        itemsStr = parsedOrder.rows.map(function(r) {
+          return (r.weightDisplay !== "0" ? r.weightDisplay : r.packDisplay) + " " + r.name;
+        }).join(", ");
+        totalAmt = parsedOrder.rows.reduce(function(s, r) { return s + r.sellPrice; }, 0);
+        costTotal = parsedOrder.rows.reduce(function(s, r) { return s + r.costTotal; }, 0);
+        lineItems = parsedOrder.rows.map(function(r) {
+          return { prodId: r.prodId, name: r.name, qty: r.qty, unit: r.unit, rate: r.rate, cost: Math.round(r.costTotal / Math.max(1, r.qty)) };
+        });
+      }
+      var endAmtM = work.match(/(?:₹|rs\.?)?\s*(\d+(?:\.\d+)?)\s*(?:udhari|udhar|cash|paid)?\s*$/i);
+      if (endAmtM && parseFloat(endAmtM[1]) > 0) totalAmt = parseFloat(endAmtM[1]);
+    }
+
+    if (!itemsStr) itemsStr = txType === "Udhari" ? "Register Udhari Entry" : "Register Sale Entry";
+    if (totalAmt <= 0) return;
+
+    var txId = Date.now() + lineIdx + Math.floor(Math.random() * 10000);
+    var txRecord = {
+      id: txId,
+      date: entryDate,
+      time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+      customer: customerName,
+      phone: phoneNum,
+      items: itemsStr,
+      type: txType,
+      amount: totalAmt,
+      baseAmount: totalAmt,
+      discount: 0,
+      lineItems: lineItems,
+      costTotal: costTotal || Math.round(totalAmt * 0.8),
+      source: "Customer Diary Import"
+    };
+
+    bd.transactions = bd.transactions || [];
+    bd.transactions.unshift(txRecord);
+
+    // Sync Udhari entries directly to Customer Udhari Book
+    if (txType === "Udhari") {
+      bd.udhari = bd.udhari || [];
+      bd.udhari.unshift({
+        id: txId + 1,
+        customer: customerName,
+        phone: phoneNum,
+        amount: totalAmt,
+        items: itemsStr,
+        date: entryDate,
+        dueDate: "",
+        status: "Pending"
+      });
+    }
+
+    // Save customer phone in customer directory if available
+    if (phoneNum && customerName !== "Walk-in Customer") {
+      bd.customers = bd.customers || {};
+      bd.customers[customerName] = bd.customers[customerName] || {};
+      bd.customers[customerName].phone = phoneNum;
+    }
+
+    importedCount++;
+  });
+
+  saveState();
+  renderAll();
+  if (typeof syncKhataToWhatsAppBox === "function") syncKhataToWhatsAppBox();
+
+  var st = document.getElementById("unifiedUploadStatus");
+  if (st) {
+    st.style.display = "block";
+    st.innerHTML = importedCount > 0
+      ? '✅ <strong>' + importedCount + ' Customer Diary Entries Imported!</strong> Date, Customer Name, Phone, Items & Udhari synced to Khata, Udhari Book & Reports.'
+      : '⚠️ Koi valid customer diary entry nahi mili. Format check karein: <code>Date | Customer | Phone | Items | Amount | Cash/Udhari</code>';
   }
 }
   
