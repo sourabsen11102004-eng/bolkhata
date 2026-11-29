@@ -5523,6 +5523,199 @@ tryHandleOwnerStockPurchase = function(rawText, bd) {
   setAIResponse("📦 <strong>Owner Stock & Rates Updated:</strong> " + updatedSummary.join(" | "), []);
   return true;
 };
+// === PRODUCTS TAB: CAMERA / PHOTO UPLOAD / CTRL+V PASTE BULK STOCK UPDATER ===
+(function initProductPhotoUploadFeature() {
+  var productsCard = document.querySelector("#tab-products .card");
+  if (!productsCard || document.getElementById("prodPhotoUploadBar")) return;
+
+  var topRow = productsCard.querySelector("div");
+  var bar = document.createElement("div");
+  bar.id = "prodPhotoUploadBar";
+  bar.style.cssText = "display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:#f0fdf4;border:1px solid #bbf7d0;padding:10px 12px;border-radius:10px;margin:10px 0;";
+
+  bar.innerHTML =
+    '<strong style="color:#166534;font-size:0.86rem;">📸 Bulk Stock Sheet Scanner:</strong>' +
+    '<button type="button" class="btn-primary" style="padding:6px 11px;font-size:0.82rem;" onclick="document.getElementById(\'prodCamInput\').click()">📷 Camera Photo</button>' +
+    '<button type="button" class="btn-outline" style="padding:6px 11px;font-size:0.82rem;background:#fff;" onclick="document.getElementById(\'prodFileInput\').click()">🖼️ Upload Image / List</button>' +
+    '<button type="button" class="btn-outline" style="padding:6px 11px;font-size:0.82rem;background:#fff;" onclick="openPasteProductTextModal()">📋 Paste Table / Text</button>' +
+    '<span style="font-size:0.78rem;color:#15803d;">(Ya is page par direct <strong>Ctrl + V</strong> se photo paste karein)</span>' +
+    '<input type="file" id="prodCamInput" accept="image/*" capture="environment" style="display:none;" onchange="handleProductSheetFile(this.files[0])" />' +
+    '<input type="file" id="prodFileInput" accept="image/*,.csv,.txt" style="display:none;" onchange="handleProductSheetFile(this.files[0])" />' +
+    '<div id="prodScanStatus" style="width:100%;font-size:0.82rem;color:#0f172a;display:none;margin-top:4px;"></div>';
+
+  if (topRow && topRow.nextSibling) {
+    productsCard.insertBefore(bar, topRow.nextSibling);
+  } else {
+    productsCard.appendChild(bar);
+  }
+
+  // Listen for Ctrl+V image paste anywhere when Products tab is active
+  document.addEventListener("paste", function(e) {
+    var prodTab = document.getElementById("tab-products");
+    if (!prodTab || prodTab.style.display === "none") return;
+    var items = (e.clipboardData || e.originalEvent.clipboardData || {}).items || [];
+    for (var i = 0; i < items.length; i++) {
+      if (items[i].type && items[i].type.indexOf("image") !== -1) {
+        e.preventDefault();
+        handleProductSheetFile(items[i].getAsFile());
+        return;
+      }
+    }
+  });
+})();
+
+function loadTesseractOCR(cb) {
+  if (window.Tesseract) { cb(); return; }
+  var s = document.createElement("script");
+  s.src = "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
+  s.onload = cb;
+  s.onerror = function() {
+    var st = document.getElementById("prodScanStatus");
+    if (st) st.innerHTML = '⚠️ OCR engine load nahi ho paya. <strong>📋 Paste Table / Text</strong> button use karein.';
+  };
+  document.head.appendChild(s);
+}
+
+function handleProductSheetFile(file) {
+  if (!file) return;
+  var st = document.getElementById("prodScanStatus");
+  if (st) {
+    st.style.display = "block";
+    st.innerHTML = '⏳ <strong>Scanning photo/list...</strong> Please wait 3–5 seconds while AI reads product names, prices, quantities & expiry dates...';
+  }
+
+  if (file.type && file.type.indexOf("image") === -1) {
+    var reader = new FileReader();
+    reader.onload = function(ev) { parseAndApplyBulkProductLines(ev.target.result || ""); };
+    reader.readAsText(file);
+    return;
+  }
+
+  loadTesseractOCR(function() {
+    Tesseract.recognize(file, "eng", { logger: function() {} }).then(function(res) {
+      var extractedText = (res && res.data && res.data.text) ? res.data.text : "";
+      parseAndApplyBulkProductLines(extractedText);
+    }).catch(function() {
+      if (st) st.innerHTML = '⚠️ Photo clear read nahi ho payi. Saaf roshni mein photo lein ya <strong>📋 Paste Table / Text</strong> use karein.';
+    });
+  });
+}
+
+function openPasteProductTextModal() {
+  var st = document.getElementById("prodScanStatus");
+  if (!st) return;
+  st.style.display = "block";
+  st.innerHTML =
+    '<div style="background:#fff;border:1px solid #cbd5e1;border-radius:8px;padding:8px;margin-top:6px;">' +
+      '<div style="font-size:0.8rem;font-weight:600;margin-bottom:4px;">Yahan apna Product List table ya text paste karein (Name | Cost | Qty | Expiry):</div>' +
+      '<textarea id="bulkPasteTextarea" rows="5" style="width:100%;font-size:0.82rem;padding:6px;" placeholder="Madhur Pure Sugar | 40 | 50 kg | 2027-08-15"></textarea>' +
+      '<div style="display:flex;gap:8px;margin-top:6px;">' +
+        '<button type="button" class="btn-success" style="padding:5px 12px;font-size:0.82rem;" onclick="parseAndApplyBulkProductLines(document.getElementById(\'bulkPasteTextarea\').value)">✅ Update All Products</button>' +
+        '<button type="button" class="btn-outline" style="padding:5px 10px;font-size:0.82rem;" onclick="document.getElementById(\'prodScanStatus\').style.display=\'none\'">Cancel</button>' +
+      '</div>' +
+    '</div>';
+}
+
+function parseAndApplyBulkProductLines(rawText) {
+  var bd = getActiveBranchData();
+  var lines = String(rawText || "").split(/\r?\n/);
+  var updatedCount = 0;
+
+  lines.forEach(function(line) {
+    var cleanLine = line.replace(/\|/g, " ").replace(/\t/g, " ").trim();
+    if (!cleanLine || cleanLine.length < 4) return;
+    if (/^(product\s*name|purchasing|quantity|expiry|---|:---)/i.test(cleanLine)) return;
+
+    // Extract Expiry Date (YYYY-MM-DD or DD/MM/YYYY)
+    var expDate = addDaysISO(180);
+    var isoM = cleanLine.match(/\b(20\d{2}[-\/]\d{1,2}[-\/]\d{1,2})\b/);
+    var dmyM = cleanLine.match(/\b(\d{1,2}[-\/]\d{1,2}[-\/]20\d{2})\b/);
+    if (isoM) {
+      expDate = isoM[1].replace(/\//g, "-");
+      cleanLine = cleanLine.replace(isoM[0], " ");
+    } else if (dmyM) {
+      var pts = dmyM[1].split(/[-\/]/);
+      expDate = pts[2] + "-" + pts[1].padStart(2, "0") + "-" + pts[0].padStart(2, "0");
+      cleanLine = cleanLine.replace(dmyM[0], " ");
+    }
+
+    // Extract Quantity + Unit (e.g., "50 kg", "36 L", "60 pack", "50 pcs")
+    var qty = 10, unit = "pack";
+    var qtyM = cleanLine.match(/\b(\d+(?:\.\d+)?)\s*(kg|kilo|l|litre|pack|packet|pcs|pieces|dozen|bori|peti|bundle)\b/i);
+    if (qtyM) {
+      qty = parseFloat(qtyM[1]) || 10;
+      unit = qtyM[2].toLowerCase();
+      if (unit === "kilo") unit = "kg";
+      if (unit === "litre") unit = "L";
+      if (unit === "packet") unit = "pack";
+      if (unit === "pieces") unit = "pcs";
+      cleanLine = cleanLine.replace(qtyM[0], " ");
+    }
+
+    // Extract Purchasing Cost (remaining number on the line)
+    var cost = 0;
+    var numM = cleanLine.match(/(?:₹|rs\.?)?\s*(\d+(?:\.\d+)?)/i);
+    if (numM) {
+      cost = parseFloat(numM[1]) || 0;
+      cleanLine = cleanLine.replace(numM[0], " ");
+    }
+
+    // Remaining text = Product Name
+    var prodName = toCleanEnglish(cleanLine.replace(/[^a-zA-Z0-9\s\(\)\/\-\.&']/g, " ").replace(/\s+/g, " ").trim());
+    if (!prodName || prodName.length < 2) return;
+
+    var existing = bd.inventory.filter(function(x) { return x.name.toLowerCase() === prodName.toLowerCase(); })[0];
+    if (!existing) {
+      var catMatch = (typeof INDIAN_MARKET_CATALOG !== "undefined")
+        ? INDIAN_MARKET_CATALOG.filter(function(c) { return c.name.toLowerCase() === prodName.toLowerCase(); })[0]
+        : null;
+
+      var defaultSell = catMatch ? catMatch.price : (cost > 0 ? Math.round(cost * 1.2) : 0);
+      existing = {
+        id: Date.now() + Math.floor(Math.random() * 100000),
+        name: catMatch ? catMatch.name : toTitleCase(prodName),
+        brand: catMatch ? catMatch.brand : "General",
+        family: prodName.toLowerCase(),
+        category: catMatch ? catMatch.category : "Grocery",
+        unit: unit,
+        marketPrice: defaultSell,
+        price: defaultSell,
+        cost: cost,
+        aliases: catMatch ? catMatch.aliases.slice() : [prodName.toLowerCase()],
+        batches: [],
+        soldQty: 0
+      };
+      bd.inventory.push(existing);
+    } else if (cost > 0) {
+      existing.cost = cost;
+      if (!existing.price || existing.price <= 0) {
+        existing.price = Math.round(cost * 1.2);
+        existing.marketPrice = existing.price;
+      }
+    }
+
+    existing.batches = existing.batches || [];
+    existing.batches.push({
+      batchId: "B" + (existing.batches.length + 1),
+      qty: qty,
+      cost: cost > 0 ? cost : Number(existing.cost || 0),
+      price: Number(existing.price || 0),
+      expiryDate: expDate,
+      addedDate: todayISO()
+    });
+    updatedCount++;
+  });
+
+  saveState();
+  renderAll();
+  var st = document.getElementById("prodScanStatus");
+  if (st) {
+    st.style.display = "block";
+    st.innerHTML = updatedCount > 0
+      ? '✅ <strong>' + updatedCount + ' Products Updated!</strong> Purchasing price, stock quantity & expiry dates have been added to your inventory.'
+      : '⚠️ Koi valid product row nahi mili. Check karein ki photo/text mein Product Name, Price, aur Quantity saaf dikh rahi ho.';
+  }
+}
   
 </script>
 </body>
