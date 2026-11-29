@@ -4427,8 +4427,21 @@ renderAll();
   enforceSingleMasterUpdateSwitch();
   syncKhataToWhatsAppBox();
 
-  // === BOLKHATA AI: COMPLETE UPGRADE PACK (SAFE & CLEAN) ===
+ // === BOLKHATA AI: FINAL UNIFIED ENGINE (DYNAMIC NAMES + 80+ INDIAN CATALOG + UDHARI + ENGLISH UI) ===
 
+// 1. Force "Confirm Before Save" ON by default so the clean multi-item preview always opens
+(function ensureConfirmDefaultOn() {
+  var cb = document.getElementById("confirmBeforeSaveToggle");
+  if (cb && !cb.checked) {
+    cb.checked = true;
+    if (typeof accountState === "object" && accountState) {
+      accountState.confirmBeforeSave = true;
+      if (typeof saveState === "function") saveState();
+    }
+  }
+})();
+
+// 2. Trained Indian Market Knowledge Base (80+ Products + Hindi/Bengali/English Aliases)
 var INDIAN_MARKET_CATALOG = [
   // Staples, Grains & Pulses
   { name: "Madhur Pure Sugar", brand: "Madhur", family: "sugar", category: "Grocery", unit: "kg", marketPrice: 48, price: 48, cost: 40, aliases: ["sugar", "chini", "cheeni", "shakkar", "misri"] },
@@ -4501,18 +4514,57 @@ var INDIAN_MARKET_CATALOG = [
   { name: "Reynolds Ball Pen", brand: "Reynolds", family: "pen", category: "Stationery", unit: "pcs", marketPrice: 10, price: 10, cost: 7, aliases: ["pen", "ball pen", "kalam", "kolom", "eraser", "rubber", "sharpener"] }
 ];
 
-// 1. Convert Hindi / Bengali Script & Digits into Clean English
+// 3. Phonetic Transliterator for Any Unknown Spoken Name (Yadav, Chatterjee, Sharma, etc.)
+function transliterateIndicWord(word) {
+  var cons = {
+    "क":"k","ख":"kh","ग":"g","घ":"gh","ङ":"ng","च":"ch","छ":"chh","ज":"j","झ":"jh","ञ":"ny",
+    "ट":"t","ठ":"th","ड":"d","ढ":"dh","ण":"n","त":"t","थ":"th","द":"d","ध":"dh","न":"n",
+    "प":"p","फ":"ph","ब":"b","भ":"bh","म":"m","य":"y","र":"r","ल":"l","व":"v","श":"sh","ष":"sh","स":"s","ह":"h",
+    "ड़":"r","ढ़":"rh","ज़":"z","फ़":"f",
+    "ক":"k","খ":"kh","গ":"g","ঘ":"gh","ঙ":"ng","চ":"ch","ছ":"chh","জ":"j","ঝ":"jh","ঞ":"ny",
+    "ট":"t","ঠ":"th","ড":"d","ঢ":"dh","ণ":"n","ত":"t","থ":"th","দ":"d","ধ":"dh","ন":"n",
+    "প":"p","ফ":"ph","ব":"b","ভ":"bh","ম":"m","য":"j","র":"r","ল":"l","শ":"sh","ষ":"sh","স":"s","হ":"h",
+    "ড়":"r","ঢ়":"rh","য়":"y","ৎ":"t"
+  };
+  var vowels = {
+    "अ":"a","आ":"aa","इ":"i","ई":"ee","उ":"u","ऊ":"u","ए":"e","ऐ":"ai","ओ":"o","औ":"au",
+    "অ":"a","আ":"a","ই":"i","ঈ":"ee","উ":"u","ঊ":"u","এ":"e","ঐ":"oi","ও":"o","ঔ":"ou"
+  };
+  var matras = {
+    "ा":"a","ि":"i","ी":"ee","ु":"u","ू":"u","े":"e","ै":"ai","ो":"o","ौ":"ou","ं":"n","ँ":"n","ः":"h","्":"",
+    "া":"a","ি":"i","ী":"ee","ু":"u","ূ":"u","ে":"e","ৈ":"oi","ো":"o","ৌ":"ou","ং":"ng","ঃ":"h","ঁ":"","্":""
+  };
+
+  var out = "";
+  for (var i = 0; i < word.length; i++) {
+    var ch = word[i], next = word[i + 1] || "";
+    if (cons[ch]) {
+      out += cons[ch];
+      if (matras[next] !== undefined) { out += matras[next]; i++; }
+      else if (cons[next] && i < word.length - 1) out += "a";
+    } else if (vowels[ch]) out += vowels[ch];
+    else if (matras[ch] !== undefined) out += matras[ch];
+    else out += ch;
+  }
+  return out;
+}
+
+// 4. Safe Token-by-Token Hindi/Bengali-to-English Converter
 function toCleanEnglish(text) {
   var s = String(text || "");
-
-  var dictionary = {
+  var exactWords = {
+    "केजी": "kg", "किलो": "kg", "किलोग्राम": "kg", "কেজি": "kg",
+    "ग्राम": "gm", "গ্রাম": "gm",
+    "लीटर": "litre", "ली": "litre", "লিটার": "litre",
+    "पैकेट": "pack", "প্যাকেট": "pack",
+    "दर्जन": "dozen", "ডজন": "dozen",
     "चीनी": "sugar", "शक्कर": "sugar", "চিনি": "sugar",
     "आलू": "potato", "আলু": "potato",
     "प्याज": "onion", "प्याज़": "onion", "পেঁয়াজ": "onion",
     "टमाटर": "tomato", "টমেটো": "tomato",
     "लहसुन": "garlic", "রসুন": "garlic",
     "अदरक": "ginger", "আদা": "ginger",
-    "आटा": "atta", "আটা": "atta",
+    "आटा": "atta", "अता": "atta", "আটা": "atta",
     "चावल": "rice", "চাল": "rice",
     "नमक": "salt", "লবণ": "salt", "নুন": "salt",
     "दाल": "dal", "ডাল": "dal",
@@ -4551,97 +4603,103 @@ function toCleanEnglish(text) {
     "पेंसिल": "pencil", "পেন্সিল": "pencil",
     "कॉपी": "notebook", "খাতা": "notebook",
     "पेन": "pen", "কলম": "pen",
-    "उधार": "udhari", "उधारी": "udhari", "बाकी": "udhari", "बकाया": "udhari", "ধার": "udhari", "বাকি": "udhari",
+    "उधार": "udhari", "उधर": "udhari", "उधारी": "udhari", "बाकी": "udhari", "बकाया": "udhari", "ধার": "udhari", "বাকি": "udhari",
     "नकद": "cash", "कैश": "cash", "নগদ": "cash",
     "जमा": "paid", "दिया": "paid", "दिए": "paid", "জমা": "paid",
-    "किलो": "kg", "কেজি": "kg",
-    "ग्राम": "gm", "গ্রাম": "gm",
-    "लीटर": "litre", "লিটার": "litre",
-    "पैकेट": "pack", "প্যাকেট": "pack",
-    "दर्जन": "dozen", "ডজন": "dozen",
+    "रुपये": "rupees", "रुपए": "rupees", "रस": "rupees", "টাকা": "rupees",
+    "लिया": "bought", "लिए": "bought", "ली": "bought", "है": " ", "हैं": " ", "उसका": " ", "उसकी": " ",
     "और": " and ", "तथा": " and ", "এবং": " and ", "আর": " and ",
     "को": " ko ", "কে": " ko ", "ने": " ne ", "का": " ka ", "की": " ki ", "के": " ke "
   };
 
-  Object.keys(dictionary).forEach(function(k) {
-    s = s.split(k).join(dictionary[k]);
-  });
-
-  var devDigits = "०१२३४५६७८९";
-  var benDigits = "০১২৩৪৫৬৭৮৯";
+  var devDigits = "०१२३४५६७८९", benDigits = "০১২৩৪৫৬৭৮৯";
   for (var d = 0; d < 10; d++) {
     s = s.split(devDigits[d]).join(String(d));
     s = s.split(benDigits[d]).join(String(d));
   }
 
-  var cons = {
-    "क":"k","ख":"kh","ग":"g","घ":"gh","ङ":"ng","च":"ch","छ":"chh","ज":"j","झ":"jh","ञ":"ny",
-    "ट":"t","ठ":"th","ड":"d","ढ":"dh","ण":"n","त":"t","थ":"th","द":"d","ध":"dh","न":"n",
-    "प":"p","फ":"ph","ब":"b","भ":"bh","म":"m","य":"y","र":"r","ल":"l","व":"v","श":"sh","ष":"sh","स":"s","ह":"h",
-    "ड़":"r","ढ़":"rh","ज़":"z","फ़":"f",
-    "ক":"k","খ":"kh","গ":"g","ঘ":"gh","ঙ":"ng","চ":"ch","ছ":"chh","জ":"j","ঝ":"jh","ঞ":"ny",
-    "ট":"t","ঠ":"th","ড":"d","ঢ":"dh","ণ":"n","ত":"t","থ":"th","দ":"d","ধ":"dh","ন":"n",
-    "প":"p","ফ":"ph","ব":"b","ভ":"bh","ম":"m","য":"j","র":"r","ল":"l","শ":"sh","ষ":"sh","স":"s","হ":"h",
-    "ড়":"r","ঢ়":"rh","য়":"y","ৎ":"t"
-  };
-  var vowels = {
-    "अ":"a","आ":"aa","इ":"i","ई":"ee","उ":"u","ऊ":"u","ए":"e","ऐ":"ai","ओ":"o","औ":"au",
-    "অ":"a","আ":"a","ই":"i","ঈ":"ee","উ":"u","ঊ":"u","এ":"e","ঐ":"oi","ও":"o","ঔ":"ou"
-  };
-  var matras = {
-    "ा":"a","ि":"i","ी":"ee","ु":"u","ू":"u","े":"e","ै":"ai","ो":"o","ौ":"ou","ं":"n","ँ":"n","ः":"h","्":"",
-    "া":"a","ি":"i","ী":"ee","ু":"u","ূ":"u","ে":"e","ৈ":"oi","ো":"o","ৌ":"ou","ং":"ng","ঃ":"h","ঁ":"","্":""
-  };
-
-  var out = "";
-  for (var i = 0; i < s.length; i++) {
-    var ch = s[i];
-    var next = s[i + 1] || "";
-    if (cons[ch]) {
-      out += cons[ch];
-      if (matras[next] !== undefined) {
-        out += matras[next];
-        i++;
-      } else if (cons[next]) {
-        out += "a";
-      }
-    } else if (vowels[ch]) {
-      out += vowels[ch];
-    } else if (matras[ch] !== undefined) {
-      out += matras[ch];
-    } else {
-      out += ch;
+  var tokens = s.split(/(\s+|[,\.\?\!₹]+)/);
+  for (var t = 0; t < tokens.length; t++) {
+    var tok = tokens[t].trim();
+    if (!tok) continue;
+    if (exactWords[tok] !== undefined) {
+      tokens[t] = " " + exactWords[tok] + " ";
+    } else if (/[^\x00-\x7F]/.test(tok)) {
+      tokens[t] = transliterateIndicWord(tok);
     }
   }
+  s = tokens.join("");
 
   var englishPolish = [
-    [/\bchini\b|\bcheeni\b/gi, "Sugar"],
-    [/\baata\b|\bata\b/gi, "Atta"],
-    [/\baalu\b|\baloo\b|\balu\b/gi, "Potato"],
-    [/\bpyaz\b|\bpiyaj\b/gi, "Onion"],
-    [/\btamatar\b/gi, "Tomato"],
-    [/\bchawal\b|\bchal\b/gi, "Rice"],
-    [/\bnamak\b|\bnoon\b/gi, "Salt"],
-    [/\bsarso\s*tel\b|\bshorsher\s*tel\b/gi, "Mustard Oil"],
-    [/\btel\b/gi, "Oil"],
-    [/\bdoodh\b|\bdudh\b/gi, "Milk"],
-    [/\bkela\b|\bkola\b/gi, "Banana"],
-    [/\bsabun\b|\bsaban\b/gi, "Soap"],
+    [/\bchini\b|\bcheeni\b/gi, "Sugar"], [/\baata\b|\bata\b/gi, "Atta"],
+    [/\baalu\b|\baloo\b|\balu\b/gi, "Potato"], [/\bpyaz\b|\bpiyaj\b/gi, "Onion"],
+    [/\btamatar\b/gi, "Tomato"], [/\bchawal\b|\bchal\b/gi, "Rice"],
+    [/\bnamak\b|\bnoon\b/gi, "Salt"], [/\bsarso\s*tel\b|\bshorsher\s*tel\b/gi, "Mustard Oil"],
+    [/\btel\b/gi, "Oil"], [/\bdoodh\b|\bdudh\b/gi, "Milk"],
+    [/\bkela\b|\bkola\b/gi, "Banana"], [/\bsabun\b|\bsaban\b/gi, "Soap"],
     [/\bpauruti\b/gi, "Bread"]
   ];
-  englishPolish.forEach(function(pair) { out = out.replace(pair[0], pair[1]); });
+  englishPolish.forEach(function(pair) { out = s.replace(pair[0], pair[1]); s = out; });
 
-  return out.replace(/[^\x00-\x7F₹]/g, " ").replace(/\s+/g, " ").trim();
+  return s.replace(/[^\x00-\x7F₹]/g, " ").replace(/\s+/g, " ").trim();
 }
 
-// 2. Lookup Product in Shop Inventory OR Trained Indian Market Knowledge Base
+// 5. Dynamic Grammar-Based Customer Name Extractor (Any Name: Yadav, Sharma, Chatterjee, etc.)
+function extractDynamicCustomerName(rawText, bd) {
+  var clean = toCleanEnglish(rawText);
+
+  // Build strict blocklist of all 80+ products, units, and action/grammar words
+  var blocklist = {};
+  (INTENT_NOISE_WORDS || []).forEach(function(w) { blocklist[w.toLowerCase()] = true; });
+  ["udhari", "udhar", "baki", "baaki", "credit", "cash", "paid", "jama", "diya", "diye",
+   "khata", "khate", "bill", "sale", "add", "likho", "likh", "karo", "do", "de", "dena",
+   "bought", "rupees", "customer", "walk", "in", "hai", "ka", "ke", "ki", "ko", "ne", "se",
+   "aur", "and", "kg", "kilo", "gm", "gram", "l", "litre", "pack", "packet", "pcs", "dozen",
+   "for", "to", "from", "of", "the", "a", "an"
+  ].forEach(function(w) { blocklist[w] = true; });
+
+  ((bd && bd.inventory) || []).concat(INDIAN_MARKET_CATALOG || []).forEach(function(item) {
+    item.name.toLowerCase().split(/[\s\(\)\/\-]+/).forEach(function(w) { if (w) blocklist[w] = true; });
+    (item.aliases || []).forEach(function(a) {
+      a.toLowerCase().split(/[\s\(\)\/\-]+/).forEach(function(w) { if (w) blocklist[w] = true; });
+    });
+  });
+
+  function validPersonName(phrase) {
+    var words = String(phrase || "").replace(/[^a-zA-Z\s]/g, " ").trim().split(/\s+/).filter(function(w) {
+      return w.length >= 2 && !blocklist[w.toLowerCase()];
+    });
+    return words.length ? toTitleCase(words.slice(0, 2).join(" ")) : "";
+  }
+
+  // Rule 1: Explicit Hindi/Hinglish postpositions ("Yadav ne...", "Yadav ko...", "Yadav ka/ki/ke...")
+  var mPost = clean.match(/\b([a-zA-Z]+(?:\s+[a-zA-Z]+)?)\s+(?:ne|ko|ka|ki|ke)\b/i);
+  if (mPost && validPersonName(mPost[1])) return validPersonName(mPost[1]);
+
+  // Rule 2: Explicit Udhari / Payment word right after name ("Yadav udhari", "Yadav jama")
+  var mUdh = clean.match(/\b([a-zA-Z]+(?:\s+[a-zA-Z]+)?)\s+(?:udhari|udhar|baki|baaki|credit|khata|paid|jama)\b/i);
+  if (mUdh && validPersonName(mUdh[1])) return validPersonName(mUdh[1]);
+
+  // Rule 3: Preposition before name ("for Yadav", "to Yadav", "udhari Yadav", "naam Yadav")
+  var mPre = clean.match(/\b(?:for|to|udhari|udhar|baki|baaki|naam|name|customer)\s+([a-zA-Z]+(?:\s+[a-zA-Z]+)?)/i);
+  if (mPre && validPersonName(mPre[1])) return validPersonName(mPre[1]);
+
+  // Rule 4: Residual Non-Product Word Deduction (Since AI knows 80+ products, remaining word = Customer Name)
+  var cleanedForScan = clean
+    .replace(/\b\d+(?:\.\d+)?\b/g, " ")
+    .replace(/\b(?:sugar|atta|potato|onion|tomato|rice|salt|dal|besan|suji|maida|poha|muri|mustard|refined|oil|ghee|haldi|mirchi|jeera|masala|milk|dahi|paneer|butter|bread|egg|banana|biscuit|maggi|chips|chocolate|tea|coffee|water|soap|shampoo|toothpaste|surf|vim|harpic|agarbatti|pencil|notebook|pen)\b/gi, " ");
+  var deduced = validPersonName(cleanedForScan);
+  return deduced || "";
+}
+
+// 6. Resolve Product from Shop Inventory OR Trained 80+ Indian Market Catalog (Never adds junk sentences)
 function resolveIndianProduct(termLower, bd) {
   for (var i = 0; i < bd.inventory.length; i++) {
     var inv = bd.inventory[i];
+    // Skip any old corrupted Hindi entries if still present
+    if (/[^\x00-\x7F]/.test(inv.name)) continue;
     var allInvTerms = [inv.name.toLowerCase()].concat(inv.aliases || []);
-    if (allInvTerms.some(function(a) { return a === termLower; })) {
-      return inv;
-    }
+    if (allInvTerms.some(function(a) { return a === termLower; })) return inv;
   }
   for (var j = 0; j < INDIAN_MARKET_CATALOG.length; j++) {
     var catItem = INDIAN_MARKET_CATALOG[j];
@@ -4671,7 +4729,7 @@ function resolveIndianProduct(termLower, bd) {
   return null;
 }
 
-// 3. Build Multi-Item List with Weight (Kg/L or 0) & Quantity (Pack/Pcs)
+// 7. Parse Multi-Item Orders + Dynamic Customer + Weight (0 for packs) + Selling Price Only
 function parseMultiItemOrder(rawText, bd) {
   var engText = toCleanEnglish(rawText);
   var norm = normalizeRegionalNumbers(engText.toLowerCase());
@@ -4679,10 +4737,12 @@ function parseMultiItemOrder(rawText, bd) {
   var isUdhari = /(udhari|udhar|credit|baaki|baki|khata|dega|degi)/i.test(norm);
   var dueDate = parseDueDateFromText(norm);
 
+  var customerName = extractDynamicCustomerName(rawText, bd) || "Walk-in Customer";
+
   var termMap = [];
   var seenTerms = {};
-  var combinedList = (bd.inventory || []).concat(INDIAN_MARKET_CATALOG);
-  combinedList.forEach(function(item) {
+  var cleanInv = (bd.inventory || []).filter(function(x) { return !/[^\x00-\x7F]/.test(x.name); });
+  cleanInv.concat(INDIAN_MARKET_CATALOG).forEach(function(item) {
     var terms = [item.name.toLowerCase()].concat(item.aliases || []);
     terms.forEach(function(t) {
       var cleanT = String(t || "").trim().toLowerCase();
@@ -4694,22 +4754,11 @@ function parseMultiItemOrder(rawText, bd) {
   });
   termMap.sort(function(a, b) { return b.term.length - a.term.length; });
 
-  var customerName = extractCustomerName(engText, bd.inventory);
-  if (!customerName) {
-    var leadM = engText.match(/^([a-zA-Z]+)\s+\d+/);
-    if (leadM) {
-      var cand = leadM[1].toLowerCase();
-      if (INTENT_NOISE_WORDS.indexOf(cand) === -1 && !seenTerms[cand]) {
-        customerName = toTitleCase(leadM[1]);
-      }
-    }
-  }
-  if (!customerName) customerName = "Walk-in Customer";
-
   var workText = norm
     .replace(/\b\d{1,2}\s*(?:jan|january|feb|february|mar|march|apr|april|may|jun|june|jul|july|aug|august|sep|sept|september|oct|october|nov|november|dec|december)\b/gi, " ")
     .replace(/\b\d+\s*(?:din|day|days)\s*(?:baad|later|mein|me)?\b/gi, " ")
-    .replace(/(?:₹|rs\.?\s*)\d+(?:\.\d+)?/gi, " ")
+    .replace(/(?:₹|rupees|rs\.?)\s*\d+(?:\.\d+)?/gi, " ")
+    .replace(/\b\d+(?:\.\d+)?\s*(?:rupees|rs\.?)\b/gi, " ")
     .replace(/\b\d{10}\b/g, " ");
 
   var chunks = workText.split(/,|\+|\.|\b(?:aur|and|ar|phir|fir|with)\b/i);
@@ -4738,10 +4787,7 @@ function parseMultiItemOrder(rawText, bd) {
         var prod = resolveIndianProduct(term, bd);
         if (!prod) continue;
 
-        var rawQty = 1;
-        var spokenUnit = "";
-        var packCountOverride = null;
-
+        var rawQty = 1, spokenUnit = "", packCountOverride = null;
         if (m1) {
           if (m1[1]) packCountOverride = parseFloat(m1[1]);
           rawQty = parseFloat(m1[2]) || 1;
@@ -4759,10 +4805,7 @@ function parseMultiItemOrder(rawText, bd) {
         var prodUnit = String(prod.unit || "pack").toLowerCase();
         var isWeightUnit = (prodUnit === "kg" || prodUnit === "l" || spokenUnit === "kg" || spokenUnit === "kilo" || spokenUnit === "g" || spokenUnit === "gm" || spokenUnit === "gram" || spokenUnit === "l" || spokenUnit === "litre" || spokenUnit === "liter" || spokenUnit === "ml");
 
-        var weightVal = "0";
-        var packQtyVal = 1;
-        var billableUnits = rawQty;
-
+        var weightVal = "0", packQtyVal = 1, billableUnits = rawQty;
         if (isWeightUnit) {
           var normWt = rawQty;
           var displayU = (prodUnit === "l" || spokenUnit === "l" || spokenUnit === "litre" || spokenUnit === "liter" || spokenUnit === "ml") ? "L" : "kg";
@@ -4793,21 +4836,22 @@ function parseMultiItemOrder(rawText, bd) {
           sellPrice: sellTotal,
           costTotal: costTotal
         });
-
         i = -1;
       }
     }
   });
 
-  return {
-    customer: customerName,
-    type: isUdhari ? "Udhari" : "Cash",
-    dueDate: dueDate,
-    rows: parsedRows
-  };
+  // Apply explicit spoken total rupees if provided on a single-item order (e.g. "rupees 200 udhari")
+  var explicitRupees = norm.match(/(?:₹|rupees|rs\.?)\s*(\d+(?:\.\d+)?)/i) || norm.match(/(\d+(?:\.\d+)?)\s*(?:rupees|rs\.?)\b/i);
+  if (explicitRupees && parsedRows.length === 1) {
+    var customAmt = parseFloat(explicitRupees[1]);
+    if (customAmt > 0) parsedRows[0].sellPrice = customAmt;
+  }
+
+  return { customer: customerName, type: isUdhari ? "Udhari" : "Cash", dueDate: dueDate, rows: parsedRows };
 }
 
-// 4. Render & Manage the Dynamic Multi-Item Confirmation List
+// 8. Dynamic Multi-Item Confirmation Table UI
 var activeConfirmRows = [];
 
 function renderConfirmItemsTable() {
@@ -4868,29 +4912,20 @@ function updateConfirmRowPrice(idx, val) {
 
 function removeConfirmRow(idx) {
   activeConfirmRows.splice(idx, 1);
-  if (!activeConfirmRows.length) {
-    cancelPendingEntry();
-    return;
-  }
+  if (!activeConfirmRows.length) { cancelPendingEntry(); return; }
   renderConfirmItemsTable();
 }
 
-// Setup Clean Confirmation Box Layout
 (function initCleanConfirmationLayout() {
   var billBody = document.getElementById("confirmBillBody");
   if (!billBody) return;
 
-  var phoneEl = document.getElementById("cfPhone");
-  if (phoneEl && phoneEl.parentElement) phoneEl.parentElement.style.display = "none";
-
-  var discEl = document.getElementById("cfDiscount");
-  if (discEl && discEl.parentElement) discEl.parentElement.style.display = "none";
-
+  ["cfPhone", "cfDiscount", "cfItems"].forEach(function(id) {
+    var el = document.getElementById(id);
+    if (el && el.parentElement) el.parentElement.style.display = "none";
+  });
   var dueEl = document.getElementById("cfDueDateWrap");
   if (dueEl) dueEl.style.display = "none";
-
-  var itemsEl = document.getElementById("cfItems");
-  if (itemsEl && itemsEl.parentElement) itemsEl.parentElement.style.display = "none";
 
   var baseEl = document.getElementById("cfBaseAmount");
   if (baseEl && baseEl.parentElement) {
@@ -4904,8 +4939,7 @@ function removeConfirmRow(idx) {
     gridEl.parentElement.insertBefore(tableWrap, gridEl.nextSibling);
   }
 
-  var btns = billBody.querySelectorAll("button");
-  btns.forEach(function(b) {
+  billBody.querySelectorAll("button").forEach(function(b) {
     var t = b.textContent || "";
     if (t.indexOf("Bill PDF") !== -1) b.style.display = "none";
     else if (t.indexOf("Confirm") !== -1) {
@@ -4917,31 +4951,33 @@ function removeConfirmRow(idx) {
   });
 })();
 
-// 5. Hook Voice/Text Command Pipeline
-var _prevProcessCmdAllInOne = processCommand;
+// 9. Master Voice/Text Pipeline (Blocks Junk Product Creation & Routes Udhari + Names Cleanly)
+var _baseProcessEngine = processCommand;
 processCommand = function(rawText) {
-  var lower = String(rawText || "").toLowerCase().trim();
-  if (!lower) return;
+  var lowerRaw = String(rawText || "").toLowerCase().trim();
+  if (!lowerRaw) return;
 
   if (pendingEntry || pendingAIAction) {
-    if (/^(yes|haan|ha|confirm|ok|theek hai|save karo|kar do|sahi hai)\b/i.test(lower)) {
+    if (/^(yes|haan|ha|confirm|ok|theek hai|save karo|kar do|sahi hai)\b/i.test(lowerRaw)) {
       if (pendingAIAction) executePendingAIAction();
       else commitPendingEntry(false);
       return;
     }
-    if (/^(no|nahi|cancel|mat karo|hatao|galat hai)\b/i.test(lower)) {
+    if (/^(no|nahi|cancel|mat karo|hatao|galat hai)\b/i.test(lowerRaw)) {
       cancelPendingEntry();
       return;
     }
   }
 
   var engCommand = toCleanEnglish(rawText);
+  var engLower = engCommand.toLowerCase();
+
   if (tryHandleQuestion(engCommand)) return;
-  if (/(^|\s)(undo|wapas|cancel last)(\s|$)/i.test(engCommand)) { undoLastEntry(); return; }
-  if (/([a-zA-Z0-9\-\s]+?)\s+(?:ka\s+)?(?:price|rate|daam|dam)\s+(?:rs\.?|rupees)?\s*(\d+)/i.test(engCommand) ||
-      /(?:add\s+)?(?:expense|kharcha|spent)\s+/i.test(engCommand) ||
-      /\b(paid|gave|jama|diya|diye|vasool|wapas|chukta|received)\b/i.test(engCommand)) {
-    return _prevProcessCmdAllInOne(engCommand);
+  if (/(^|\s)(undo|wapas|cancel last)(\s|$)/i.test(engLower)) { undoLastEntry(); return; }
+  if (/([a-zA-Z0-9\-\s]+?)\s+(?:ka\s+)?(?:price|rate|daam|dam)\s+(?:rs\.?|rupees)?\s*(\d+)/i.test(engLower) ||
+      /(?:add\s+)?(?:expense|kharcha|spent)\s+/i.test(engLower) ||
+      /\b(paid|gave|jama|diya|diye|vasool|wapas|chukta|received)\b/i.test(engLower)) {
+    return _baseProcessEngine(engCommand);
   }
 
   if (isOverallView()) {
@@ -4951,26 +4987,29 @@ processCommand = function(rawText) {
 
   var bd = getActiveBranchData();
   var parsed = parseMultiItemOrder(rawText, bd);
+  var isUdhari = parsed.type === "Udhari";
+  var cust = parsed.customer !== "Walk-in Customer" ? parsed.customer : extractDynamicCustomerName(rawText, bd);
 
+  // Case A: Matched 1 or more products from 80+ Indian Market Catalog
   if (parsed.rows.length > 0) {
-    var confirmCardOpen = document.getElementById("confirmCard").style.display === "block" &&
-                          document.getElementById("confirmBillBody").style.display !== "none" &&
-                          pendingEntry !== null;
+    var confirmOpen = document.getElementById("confirmCard").style.display === "block" &&
+                      document.getElementById("confirmBillBody").style.display !== "none" &&
+                      pendingEntry !== null;
 
-    if (confirmCardOpen) {
+    if (confirmOpen) {
       parsed.rows.forEach(function(nr) { activeConfirmRows.push(nr); });
-      if (parsed.customer && parsed.customer !== "Walk-in Customer") {
-        document.getElementById("cfCustomer").value = parsed.customer;
-        pendingEntry.customer = parsed.customer;
+      if (cust) {
+        document.getElementById("cfCustomer").value = cust;
+        pendingEntry.customer = cust;
       }
-      if (parsed.type === "Udhari") {
+      if (isUdhari) {
         document.getElementById("cfType").value = "Udhari";
         pendingEntry.type = "Udhari";
       }
       renderConfirmItemsTable();
       saveState();
       renderProductsTab();
-      setAIResponse("➕ List updated! Check the products above and click <strong>Confirm & Add to Khata</strong>.", []);
+      setAIResponse("➕ List updated! Check the items above and click <strong>Confirm & Add to Khata</strong>.", []);
       return;
     }
 
@@ -4982,12 +5021,12 @@ processCommand = function(rawText) {
     }).join(", ");
 
     var entryObj = {
-      kind: parsed.type === "Udhari" ? "Udhari (Credit)" : "Customer Sale",
-      customer: parsed.customer,
+      kind: isUdhari ? "Udhari (Credit)" : "Customer Sale",
+      customer: cust || "Walk-in Customer",
       phone: "",
       dueDate: parsed.dueDate || "",
       items: summaryStr,
-      type: parsed.type,
+      type: isUdhari ? "Udhari" : "Cash",
       baseAmount: totalSell,
       discount: 0,
       lineItems: activeConfirmRows.map(function(r) {
@@ -5009,18 +5048,61 @@ processCommand = function(rawText) {
     return;
   }
 
-  return _prevProcessCmdAllInOne(engCommand);
+  // Case B: Udhari spoken without catalog item (e.g., "Yadav udhar 500" or "Yadav udhar")
+  if (isUdhari && !pendingClarification) {
+    var normNum = normalizeRegionalNumbers(engLower);
+    var amtMatch = normNum.match(/(\d+(?:\.\d+)?)/);
+    var amt = amtMatch ? parseFloat(amtMatch[1]) : 0;
+
+    if (cust && amt > 0) {
+      activeConfirmRows = [{
+        prodId: null, name: "Udhari Khata Entry", unit: "bill", qty: 1,
+        weightDisplay: "0", packDisplay: "1 entry", rate: amt, sellPrice: amt, costTotal: Math.round(amt * 0.85)
+      }];
+      prepareOrCommit({
+        kind: "Udhari (Credit)", customer: cust, phone: "", dueDate: parsed.dueDate || "",
+        items: "Udhari Khata Entry", type: "Udhari", baseAmount: amt, discount: 0,
+        lineItems: [{ prodId: null, name: "Udhari Khata Entry", qty: 1, unit: "bill", rate: amt, cost: Math.round(amt * 0.85) }],
+        costTotal: Math.round(amt * 0.85)
+      });
+      if (document.getElementById("confirmCard").style.display === "block") {
+        document.getElementById("cfCustomer").value = cust;
+        document.getElementById("cfType").value = "Udhari";
+        renderConfirmItemsTable();
+      }
+      return;
+    }
+
+    if (cust && amt === 0) {
+      pendingClarification = {
+        missing: "amount_or_items",
+        data: { kind: "Udhari (Credit)", customer: cust, phone: "", dueDate: "", items: "", type: "Udhari", baseAmount: 0, discount: 0, lineItems: [], costTotal: 0 }
+      };
+      var q1 = "❓ <strong>" + esc(cust) + "</strong> ke udhari khate mein kitna amount (₹) ya kaun se items likhne hain?";
+      setAIResponse(q1, []); speak(q1);
+      return;
+    }
+
+    if (!cust && amt > 0) {
+      pendingClarification = {
+        missing: "customer",
+        data: {
+          kind: "Udhari (Credit)", customer: "", phone: "", dueDate: "", items: "Udhari Khata Entry", type: "Udhari", baseAmount: amt, discount: 0,
+          lineItems: [{ prodId: null, name: "Udhari Khata Entry", qty: 1, unit: "bill", rate: amt, cost: Math.round(amt * 0.85) }],
+          costTotal: Math.round(amt * 0.85)
+        }
+      };
+      var q2 = "❓ <strong>Kis customer</strong> ke naam par ₹" + amt + " ka udhari likhna hai?";
+      setAIResponse(q2, []); speak(q2);
+      return;
+    }
+  }
+
+  // Case C: Never auto-create junk products from misunderstood speech — ask politely instead
+  setAIResponse('Samajh nahi aaya: <em>"' + esc(engCommand) + '"</em>. Example bolein: <em>"Yadav ne 2 kg chini aur 2 biscuit liya"</em> ya <em>"Yadav 500 udhar"</em>.', []);
 };
 
-var _prevActionConfirmClean = openAIActionConfirm;
-openAIActionConfirm = function(kind, descHtml, fields, onConfirmFn) {
-  var filtered = (fields || []).filter(function(f) {
-    return f.id !== "npCost" && f.id !== "npExp" && f.id !== "actBatchExp";
-  });
-  _prevActionConfirmClean(kind, toCleanEnglish(descHtml), filtered, onConfirmFn);
-};
-
-var _prevCommitClean = commitPendingEntry;
+var _prevCommitFinal = commitPendingEntry;
 commitPendingEntry = function(openBillAfter) {
   var cInput = document.getElementById("cfCustomer");
   if (cInput) {
@@ -5034,7 +5116,7 @@ commitPendingEntry = function(openBillAfter) {
     }).join(", ");
   }
   activeConfirmRows = [];
-  _prevCommitClean(openBillAfter);
+  _prevCommitFinal(openBillAfter);
 };
   
 </script>
