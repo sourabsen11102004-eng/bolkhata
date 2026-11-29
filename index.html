@@ -4427,10 +4427,12 @@ renderAll();
   enforceSingleMasterUpdateSwitch();
   syncKhataToWhatsAppBox();
 
- // === BOLKHATA AI: FINAL UNIFIED ENGINE (DYNAMIC NAMES + 80+ INDIAN CATALOG + UDHARI + ENGLISH UI) ===
+ // === BOLKHATA AI: FINAL UNIFIED MASTER ENGINE ===
+// Includes: Centralized Brain (Live + Wispr + Always-On), Offline Audio As-Is,
+// Dynamic Customer Name Detection, 80+ Indian Products, Silent Bulk/Bundle Pricing,
+// Owner Stock Purchase (Bori/Peti/Bundle/Packet), Udhari Routing, & 100% English Output.
 
-// 1. Force "Confirm Before Save" ON by default so the clean multi-item preview always opens
-(function ensureConfirmDefaultOn() {
+(function forceConfirmDefaultOn() {
   var cb = document.getElementById("confirmBeforeSaveToggle");
   if (cb && !cb.checked) {
     cb.checked = true;
@@ -4441,80 +4443,63 @@ renderAll();
   }
 })();
 
-// 2. Trained Indian Market Knowledge Base (80+ Products + Hindi/Bengali/English Aliases)
+// 1. 80+ Indian Market Products & Regional Aliases
 var INDIAN_MARKET_CATALOG = [
-  // Staples, Grains & Pulses
   { name: "Madhur Pure Sugar", brand: "Madhur", family: "sugar", category: "Grocery", unit: "kg", marketPrice: 48, price: 48, cost: 40, aliases: ["sugar", "chini", "cheeni", "shakkar", "misri"] },
   { name: "Aashirvaad Shudh Chakki Atta", brand: "Aashirvaad", family: "atta", category: "Grocery", unit: "kg", marketPrice: 49, price: 49, cost: 42, aliases: ["atta", "aata", "flour", "gehu atta", "chakki atta"] },
   { name: "India Gate Basmati Rice", brand: "India Gate", family: "rice", category: "Grocery", unit: "kg", marketPrice: 95, price: 95, cost: 78, aliases: ["rice", "basmati", "chawal", "chal", "bhat"] },
   { name: "Miniket Boiled Rice", brand: "Local", family: "miniket rice", category: "Grocery", unit: "kg", marketPrice: 58, price: 58, cost: 48, aliases: ["miniket", "miniket rice", "boiled rice", "usna chawal"] },
-  { name: "Tata Salt", brand: "Tata", family: "salt", category: "Grocery", unit: "kg", marketPrice: 28, price: 28, cost: 22, aliases: ["salt", "namak", "noon", "tata salt", "iodized salt"] },
+  { name: "Tata Salt", brand: "Tata", family: "salt", category: "Grocery", unit: "kg", marketPrice: 28, price: 28, cost: 22, aliases: ["salt", "namak", "noon", "tata salt"] },
   { name: "Toor / Arhar Dal", brand: "Tata Sampann", family: "toor dal", category: "Grocery", unit: "kg", marketPrice: 165, price: 165, cost: 142, aliases: ["toor dal", "arhar dal", "dal", "daal", "arhar"] },
   { name: "Moong Dal", brand: "Tata Sampann", family: "moong dal", category: "Grocery", unit: "kg", marketPrice: 135, price: 135, cost: 114, aliases: ["moong dal", "mung dal", "mug dal"] },
   { name: "Masoor Dal", brand: "Local", family: "masoor dal", category: "Grocery", unit: "kg", marketPrice: 110, price: 110, cost: 92, aliases: ["masoor dal", "musur dal", "red dal"] },
   { name: "Chana Dal", brand: "Local", family: "chana dal", category: "Grocery", unit: "kg", marketPrice: 98, price: 98, cost: 82, aliases: ["chana dal", "chola dal"] },
-  { name: "Besan (Gram Flour)", brand: "Fortune", family: "besan", category: "Grocery", unit: "kg", marketPrice: 95, price: 95, cost: 78, aliases: ["besan", "gram flour", "chana besan"] },
-  { name: "Suji / Rava", brand: "Fortune", family: "suji", category: "Grocery", unit: "kg", marketPrice: 56, price: 56, cost: 45, aliases: ["suji", "sooji", "rava", "semolina"] },
-  { name: "Maida (Refined Flour)", brand: "Local", family: "maida", category: "Grocery", unit: "kg", marketPrice: 46, price: 46, cost: 37, aliases: ["maida", "moyda", "refined flour"] },
-  { name: "Poha (Flattened Rice)", brand: "Local", family: "poha", category: "Grocery", unit: "kg", marketPrice: 60, price: 60, cost: 48, aliases: ["poha", "chire", "chira", "flattened rice"] },
-  { name: "Muri (Puffed Rice)", brand: "Local", family: "muri", category: "Grocery", unit: "kg", marketPrice: 65, price: 65, cost: 52, aliases: ["muri", "murmura", "puffed rice"] },
-
-  // Cooking Oils & Ghee
+  { name: "Besan (Gram Flour)", brand: "Fortune", family: "besan", category: "Grocery", unit: "kg", marketPrice: 95, price: 95, cost: 78, aliases: ["besan", "gram flour"] },
+  { name: "Suji / Rava", brand: "Fortune", family: "suji", category: "Grocery", unit: "kg", marketPrice: 56, price: 56, cost: 45, aliases: ["suji", "sooji", "rava"] },
+  { name: "Maida (Refined Flour)", brand: "Local", family: "maida", category: "Grocery", unit: "kg", marketPrice: 46, price: 46, cost: 37, aliases: ["maida", "moyda"] },
+  { name: "Poha (Flattened Rice)", brand: "Local", family: "poha", category: "Grocery", unit: "kg", marketPrice: 60, price: 60, cost: 48, aliases: ["poha", "chire", "chira"] },
+  { name: "Muri (Puffed Rice)", brand: "Local", family: "muri", category: "Grocery", unit: "kg", marketPrice: 65, price: 65, cost: 52, aliases: ["muri", "murmura"] },
   { name: "Fortune Mustard Oil", brand: "Fortune", family: "mustard oil", category: "Grocery", unit: "L", marketPrice: 155, price: 155, cost: 132, aliases: ["mustard oil", "sarso tel", "sarson tel", "shorsher tel", "tel", "oil", "fortune oil"] },
-  { name: "Fortune Refined Soyabean Oil", brand: "Fortune", family: "refined oil", category: "Grocery", unit: "L", marketPrice: 138, price: 138, cost: 118, aliases: ["refined oil", "soyabean oil", "sada tel", "sunflower oil", "cooking oil"] },
-  { name: "Amul Pure Cow Ghee", brand: "Amul", family: "ghee", category: "Dairy & Fresh", unit: "L", marketPrice: 620, price: 620, cost: 550, aliases: ["ghee", "desi ghee", "cow ghee", "amul ghee"] },
-
-  // Spices & Masala
-  { name: "Everest Turmeric (Haldi) Powder", brand: "Everest", family: "haldi", category: "Grocery", unit: "pack", marketPrice: 38, price: 38, cost: 30, aliases: ["haldi", "turmeric", "holud", "haldi powder"] },
-  { name: "Everest Red Chilli (Mirchi) Powder", brand: "Everest", family: "mirchi", category: "Grocery", unit: "pack", marketPrice: 45, price: 45, cost: 36, aliases: ["mirchi", "red chilli", "lal mirch", "lonka", "chilli powder"] },
-  { name: "Cumin Seeds (Jeera)", brand: "Everest", family: "jeera", category: "Grocery", unit: "pack", marketPrice: 55, price: 55, cost: 44, aliases: ["jeera", "jira", "cumin", "cumin seeds"] },
-  { name: "Everest Garam Masala", brand: "Everest", family: "garam masala", category: "Grocery", unit: "pack", marketPrice: 42, price: 42, cost: 34, aliases: ["garam masala", "masala", "sabji masala", "chicken masala"] },
-
-  // Fresh Vegetables & Eggs
+  { name: "Fortune Refined Soyabean Oil", brand: "Fortune", family: "refined oil", category: "Grocery", unit: "L", marketPrice: 138, price: 138, cost: 118, aliases: ["refined oil", "soyabean oil", "sada tel", "sunflower oil"] },
+  { name: "Amul Pure Cow Ghee", brand: "Amul", family: "ghee", category: "Dairy & Fresh", unit: "L", marketPrice: 620, price: 620, cost: 550, aliases: ["ghee", "desi ghee", "cow ghee"] },
+  { name: "Everest Turmeric (Haldi) Powder", brand: "Everest", family: "haldi", category: "Grocery", unit: "pack", marketPrice: 38, price: 38, cost: 30, aliases: ["haldi", "turmeric", "holud"] },
+  { name: "Everest Red Chilli (Mirchi) Powder", brand: "Everest", family: "mirchi", category: "Grocery", unit: "pack", marketPrice: 45, price: 45, cost: 36, aliases: ["mirchi", "red chilli", "lal mirch", "lonka"] },
+  { name: "Cumin Seeds (Jeera)", brand: "Everest", family: "jeera", category: "Grocery", unit: "pack", marketPrice: 55, price: 55, cost: 44, aliases: ["jeera", "jira", "cumin"] },
+  { name: "Everest Garam Masala", brand: "Everest", family: "garam masala", category: "Grocery", unit: "pack", marketPrice: 42, price: 42, cost: 34, aliases: ["garam masala", "masala"] },
   { name: "Fresh Potato (Aloo)", brand: "Farm Fresh", family: "potato", category: "Dairy & Fresh", unit: "kg", marketPrice: 30, price: 30, cost: 22, aliases: ["potato", "aloo", "aalu", "alu"] },
-  { name: "Fresh Onion (Pyaz)", brand: "Farm Fresh", family: "onion", category: "Dairy & Fresh", unit: "kg", marketPrice: 40, price: 40, cost: 30, aliases: ["onion", "pyaz", "piyaj", "peyaj", "kanda"] },
-  { name: "Fresh Tomato (Tamatar)", brand: "Farm Fresh", family: "tomato", category: "Dairy & Fresh", unit: "kg", marketPrice: 45, price: 45, cost: 32, aliases: ["tomato", "tamatar", "tometo"] },
+  { name: "Fresh Onion (Pyaz)", brand: "Farm Fresh", family: "onion", category: "Dairy & Fresh", unit: "kg", marketPrice: 40, price: 40, cost: 30, aliases: ["onion", "pyaz", "piyaj", "peyaj"] },
+  { name: "Fresh Tomato (Tamatar)", brand: "Farm Fresh", family: "tomato", category: "Dairy & Fresh", unit: "kg", marketPrice: 45, price: 45, cost: 32, aliases: ["tomato", "tamatar"] },
   { name: "Fresh Garlic (Lahsun)", brand: "Farm Fresh", family: "garlic", category: "Dairy & Fresh", unit: "kg", marketPrice: 180, price: 180, cost: 145, aliases: ["garlic", "lahsun", "roshun"] },
   { name: "Fresh Ginger (Adrak)", brand: "Farm Fresh", family: "ginger", category: "Dairy & Fresh", unit: "kg", marketPrice: 140, price: 140, cost: 110, aliases: ["ginger", "adrak", "ada"] },
   { name: "Farm Fresh Eggs", brand: "Farm Fresh", family: "egg", category: "Dairy & Fresh", unit: "pcs", marketPrice: 7, price: 7, cost: 5.5, aliases: ["egg", "eggs", "anda", "ande", "dim"] },
   { name: "Fresh Banana", brand: "Farm Fresh", family: "banana", category: "Dairy & Fresh", unit: "dozen", marketPrice: 55, price: 55, cost: 38, aliases: ["banana", "kela", "kola"] },
-
-  // Dairy & Bakery
-  { name: "Amul Taaza Milk", brand: "Amul", family: "milk", category: "Dairy & Fresh", unit: "L", marketPrice: 68, price: 68, cost: 59, aliases: ["milk", "doodh", "dudh", "amul milk", "taaza"] },
-  { name: "Amul Fresh Paneer", brand: "Amul", family: "paneer", category: "Dairy & Fresh", unit: "pack", marketPrice: 92, price: 92, cost: 74, aliases: ["paneer", "ponir", "cottage cheese"] },
-  { name: "Amul Masti Dahi (Curd)", brand: "Amul", family: "dahi", category: "Dairy & Fresh", unit: "pack", marketPrice: 35, price: 35, cost: 28, aliases: ["dahi", "doi", "curd", "yogurt"] },
-  { name: "Amul Pasteurised Butter", brand: "Amul", family: "butter", category: "Dairy & Fresh", unit: "pack", marketPrice: 58, price: 58, cost: 50, aliases: ["butter", "makhan", "makhon", "amul butter"] },
-  { name: "Harvest Gold Brown Bread", brand: "Harvest Gold", family: "bread", category: "Dairy & Fresh", unit: "pack", marketPrice: 50, price: 50, cost: 39, aliases: ["bread", "pauruti", "roti", "slice bread", "white bread"] },
-
-  // Biscuits, Snacks & Noodles
-  { name: "Parle-G Gold Biscuit", brand: "Parle", family: "biscuit", category: "Snacks & Beverages", unit: "pack", marketPrice: 20, price: 20, cost: 15, aliases: ["biscuit", "biscuits", "biskut", "parle g", "parle-g", "marie", "cream biscuit"] },
-  { name: "Britannia Good Day Biscuit", brand: "Britannia", family: "good day", category: "Snacks & Beverages", unit: "pack", marketPrice: 30, price: 30, cost: 23, aliases: ["good day", "britannia", "butter biscuit", "cookies"] },
-  { name: "Maggi 2-Minute Noodles", brand: "Nestle", family: "noodles", category: "Snacks & Beverages", unit: "pack", marketPrice: 14, price: 14, cost: 11, aliases: ["maggi", "maggie", "noodles", "yippee", "chowmein"] },
-  { name: "Lay's Classic Salted Chips", brand: "PepsiCo", family: "chips", category: "Snacks & Beverages", unit: "pack", marketPrice: 20, price: 20, cost: 16, aliases: ["chips", "lays", "lay's", "kurkure", "namkeen", "bhujia", "mixture", "chanachur"] },
-  { name: "Cadbury Dairy Milk Chocolate", brand: "Cadbury", family: "chocolate", category: "Snacks & Beverages", unit: "pcs", marketPrice: 20, price: 20, cost: 16, aliases: ["chocolate", "dairy milk", "cadbury", "toffee", "candy"] },
-
-  // Tea, Coffee & Beverages
-  { name: "Brooke Bond Red Label Tea", brand: "Brooke Bond", family: "tea", category: "Snacks & Beverages", unit: "pack", marketPrice: 140, price: 140, cost: 116, aliases: ["tea", "chai", "cha", "red label", "tata tea", "tea leaves"] },
+  { name: "Amul Taaza Milk", brand: "Amul", family: "milk", category: "Dairy & Fresh", unit: "L", marketPrice: 68, price: 68, cost: 59, aliases: ["milk", "doodh", "dudh", "amul milk"] },
+  { name: "Amul Fresh Paneer", brand: "Amul", family: "paneer", category: "Dairy & Fresh", unit: "pack", marketPrice: 92, price: 92, cost: 74, aliases: ["paneer", "ponir"] },
+  { name: "Amul Masti Dahi (Curd)", brand: "Amul", family: "dahi", category: "Dairy & Fresh", unit: "pack", marketPrice: 35, price: 35, cost: 28, aliases: ["dahi", "doi", "curd"] },
+  { name: "Amul Pasteurised Butter", brand: "Amul", family: "butter", category: "Dairy & Fresh", unit: "pack", marketPrice: 58, price: 58, cost: 50, aliases: ["butter", "makhan", "makhon"] },
+  { name: "Harvest Gold Brown Bread", brand: "Harvest Gold", family: "bread", category: "Dairy & Fresh", unit: "pack", marketPrice: 50, price: 50, cost: 39, aliases: ["bread", "pauruti", "roti"] },
+  { name: "Britannia Good Day Biscuit", brand: "Britannia", family: "britannia biscuit", category: "Snacks & Beverages", unit: "pack", marketPrice: 30, price: 30, cost: 23, aliases: ["britannia biscuit", "britannia", "good day", "butter biscuit"] },
+  { name: "Parle-G Gold Biscuit", brand: "Parle", family: "biscuit", category: "Snacks & Beverages", unit: "pack", marketPrice: 20, price: 20, cost: 15, aliases: ["biscuit", "biscuits", "biskut", "parle g", "parle-g"] },
+  { name: "Maggi 2-Minute Noodles", brand: "Nestle", family: "noodles", category: "Snacks & Beverages", unit: "pack", marketPrice: 14, price: 14, cost: 11, aliases: ["maggi", "maggie", "noodles"] },
+  { name: "Lay's Classic Salted Chips", brand: "PepsiCo", family: "chips", category: "Snacks & Beverages", unit: "pack", marketPrice: 20, price: 20, cost: 16, aliases: ["chips", "lays", "kurkure", "namkeen", "bhujia"] },
+  { name: "Cadbury Dairy Milk Chocolate", brand: "Cadbury", family: "chocolate", category: "Snacks & Beverages", unit: "pcs", marketPrice: 20, price: 20, cost: 16, aliases: ["chocolate", "dairy milk", "cadbury"] },
+  { name: "Brooke Bond Red Label Tea", brand: "Brooke Bond", family: "tea", category: "Snacks & Beverages", unit: "pack", marketPrice: 140, price: 140, cost: 116, aliases: ["tea", "chai", "cha", "red label"] },
   { name: "Nescafe Classic Coffee", brand: "Nestle", family: "coffee", category: "Snacks & Beverages", unit: "pack", marketPrice: 50, price: 50, cost: 41, aliases: ["coffee", "nescafe", "bru"] },
-  { name: "Coca-Cola / Cold Drink 750ml", brand: "Coca-Cola", family: "cold drink", category: "Snacks & Beverages", unit: "pcs", marketPrice: 40, price: 40, cost: 33, aliases: ["cold drink", "coke", "coca cola", "pepsi", "sprite", "thums up", "maaza", "frooti", "juice"] },
-  { name: "Bisleri Packaged Water 1L", brand: "Bisleri", family: "water", category: "Snacks & Beverages", unit: "pcs", marketPrice: 20, price: 20, cost: 14, aliases: ["water", "water bottle", "bisleri", "pani", "mineral water"] },
-
-  // Personal & Home Care
-  { name: "Lifebuoy Total Bath Soap", brand: "HUL", family: "soap", category: "Personal & Home Care", unit: "pcs", marketPrice: 36, price: 36, cost: 28, aliases: ["soap", "sabun", "saban", "lifebuoy", "lux", "dettol", "dove", "bath soap"] },
-  { name: "Clinic Plus Shampoo Bottle", brand: "HUL", family: "shampoo", category: "Personal & Home Care", unit: "pcs", marketPrice: 95, price: 95, cost: 76, aliases: ["shampoo", "clinic plus", "sunsilk", "head and shoulders"] },
-  { name: "Colgate Strong Teeth Toothpaste", brand: "Colgate", family: "toothpaste", category: "Personal & Home Care", unit: "pack", marketPrice: 65, price: 65, cost: 52, aliases: ["toothpaste", "paste", "colgate", "pepsodent", "dant manjan", "brush", "toothbrush"] },
-  { name: "Surf Excel Easy Wash Detergent", brand: "HUL", family: "detergent", category: "Personal & Home Care", unit: "kg", marketPrice: 135, price: 135, cost: 112, aliases: ["surf", "surf excel", "detergent", "washing powder", "rin", "tide", "wheel", "kapda sabun"] },
-  { name: "Vim Dishwash Bar / Gel", brand: "HUL", family: "dishwash", category: "Personal & Home Care", unit: "pcs", marketPrice: 25, price: 25, cost: 19, aliases: ["vim", "vim bar", "dishwash", "bartan sabun"] },
-  { name: "Harpic Toilet Cleaner", brand: "Reckitt", family: "cleaner", category: "Personal & Home Care", unit: "pcs", marketPrice: 98, price: 98, cost: 80, aliases: ["harpic", "toilet cleaner", "lizol", "phenyl", "floor cleaner"] },
-  { name: "Mangaldeep Agarbatti Pack", brand: "ITC", family: "agarbatti", category: "Personal & Home Care", unit: "pack", marketPrice: 20, price: 20, cost: 14, aliases: ["agarbatti", "dhup", "dhoop", "incense", "matchbox", "machis", "candle", "mombatti"] },
-
-  // Stationery
-  { name: "Apsara Platinum Pencil Pack", brand: "Apsara", family: "pencil", category: "Stationery", unit: "pack", marketPrice: 60, price: 60, cost: 44, aliases: ["pencil", "pensil", "apsara", "natraj"] },
-  { name: "Classmate Notebook", brand: "Classmate", family: "notebook", category: "Stationery", unit: "pcs", marketPrice: 55, price: 55, cost: 40, aliases: ["notebook", "copy", "khata", "register", "classmate"] },
-  { name: "Reynolds Ball Pen", brand: "Reynolds", family: "pen", category: "Stationery", unit: "pcs", marketPrice: 10, price: 10, cost: 7, aliases: ["pen", "ball pen", "kalam", "kolom", "eraser", "rubber", "sharpener"] }
+  { name: "Coca-Cola / Cold Drink 750ml", brand: "Coca-Cola", family: "cold drink", category: "Snacks & Beverages", unit: "pcs", marketPrice: 40, price: 40, cost: 33, aliases: ["cold drink", "coke", "pepsi", "sprite", "thums up", "maaza", "frooti"] },
+  { name: "Bisleri Packaged Water 1L", brand: "Bisleri", family: "water", category: "Snacks & Beverages", unit: "pcs", marketPrice: 20, price: 20, cost: 14, aliases: ["water", "water bottle", "bisleri", "pani"] },
+  { name: "Lifebuoy Total Bath Soap", brand: "HUL", family: "soap", category: "Personal & Home Care", unit: "pcs", marketPrice: 36, price: 36, cost: 28, aliases: ["soap", "sabun", "saban", "lifebuoy", "lux", "dettol"] },
+  { name: "Clinic Plus Shampoo Bottle", brand: "HUL", family: "shampoo", category: "Personal & Home Care", unit: "pcs", marketPrice: 95, price: 95, cost: 76, aliases: ["shampoo", "clinic plus", "sunsilk"] },
+  { name: "Colgate Strong Teeth Toothpaste", brand: "Colgate", family: "toothpaste", category: "Personal & Home Care", unit: "pack", marketPrice: 65, price: 65, cost: 52, aliases: ["toothpaste", "paste", "colgate", "pepsodent"] },
+  { name: "Surf Excel Easy Wash Detergent", brand: "HUL", family: "detergent", category: "Personal & Home Care", unit: "kg", marketPrice: 135, price: 135, cost: 112, aliases: ["surf", "surf excel", "detergent", "washing powder", "rin", "tide"] },
+  { name: "Vim Dishwash Bar / Gel", brand: "HUL", family: "dishwash", category: "Personal & Home Care", unit: "pcs", marketPrice: 25, price: 25, cost: 19, aliases: ["vim", "dishwash"] },
+  { name: "Harpic Toilet Cleaner", brand: "Reckitt", family: "cleaner", category: "Personal & Home Care", unit: "pcs", marketPrice: 98, price: 98, cost: 80, aliases: ["harpic", "lizol", "phenyl"] },
+  { name: "Mangaldeep Agarbatti Pack", brand: "ITC", family: "agarbatti", category: "Personal & Home Care", unit: "pack", marketPrice: 20, price: 20, cost: 14, aliases: ["agarbatti", "dhup", "matchbox", "machis", "candle"] },
+  { name: "Apsara Platinum Pencil Pack", brand: "Apsara", family: "pencil", category: "Stationery", unit: "pack", marketPrice: 60, price: 60, cost: 44, aliases: ["pencil", "pensil", "apsara"] },
+  { name: "Classmate Notebook", brand: "Classmate", family: "notebook", category: "Stationery", unit: "pcs", marketPrice: 55, price: 55, cost: 40, aliases: ["notebook", "copy", "register", "classmate"] },
+  { name: "Reynolds Ball Pen", brand: "Reynolds", family: "pen", category: "Stationery", unit: "pcs", marketPrice: 10, price: 10, cost: 7, aliases: ["pen", "ball pen", "kalam", "kolom"] }
 ];
 
-// 3. Phonetic Transliterator for Any Unknown Spoken Name (Yadav, Chatterjee, Sharma, etc.)
+// 2. Phonetic Transliterator (Converts ANY Hindi/Bengali Name like यादव -> Yadav into English)
 function transliterateIndicWord(word) {
   var cons = {
     "क":"k","ख":"kh","ग":"g","घ":"gh","ङ":"ng","च":"ch","छ":"chh","ज":"j","झ":"jh","ञ":"ny",
@@ -4534,7 +4519,6 @@ function transliterateIndicWord(word) {
     "ा":"a","ि":"i","ी":"ee","ु":"u","ू":"u","े":"e","ै":"ai","ो":"o","ौ":"ou","ं":"n","ँ":"n","ः":"h","्":"",
     "া":"a","ি":"i","ী":"ee","ু":"u","ূ":"u","ে":"e","ৈ":"oi","ো":"o","ৌ":"ou","ং":"ng","ঃ":"h","ঁ":"","্":""
   };
-
   var out = "";
   for (var i = 0; i < word.length; i++) {
     var ch = word[i], next = word[i + 1] || "";
@@ -4549,7 +4533,7 @@ function transliterateIndicWord(word) {
   return out;
 }
 
-// 4. Safe Token-by-Token Hindi/Bengali-to-English Converter
+// 3. Universal Hindi/Bengali-to-English Normalizer (Including Bulk Units: Bori, Peti, Bundle, Packet, Carton)
 function toCleanEnglish(text) {
   var s = String(text || "");
   var exactWords = {
@@ -4557,59 +4541,48 @@ function toCleanEnglish(text) {
     "ग्राम": "gm", "গ্রাম": "gm",
     "लीटर": "litre", "ली": "litre", "লিটার": "litre",
     "पैकेट": "pack", "প্যাকেট": "pack",
+    "बंडल": "bundle", "বান্ডিল": "bundle",
+    "पेटी": "peti", "পেটি": "peti",
+    "बोरी": "bori", "বস্তা": "bori", "बोरा": "bori",
+    "कार्टन": "carton", "कार्टून": "carton",
     "दर्जन": "dozen", "ডজন": "dozen",
+    "एक": "1", "दो": "2", "तीन": "3", "चार": "4", "पांच": "5", "पाँच": "5",
+    "दस": "10", "बीस": "20", "पचास": "50", "सौ": "100",
+    "आधा": "0.5", "अधा": "0.5", "পাও": "0.25", "पाव": "0.25",
     "चीनी": "sugar", "शक्कर": "sugar", "চিনি": "sugar",
     "आलू": "potato", "আলু": "potato",
     "प्याज": "onion", "प्याज़": "onion", "পেঁয়াজ": "onion",
     "टमाटर": "tomato", "টমেটো": "tomato",
-    "लहसुन": "garlic", "রসুন": "garlic",
-    "अदरक": "ginger", "আদা": "ginger",
-    "आटा": "atta", "अता": "atta", "আটা": "atta",
+    "आटा": "atta", "अता": "atta", "आता": "atta", "আটা": "atta",
     "चावल": "rice", "চাল": "rice",
     "नमक": "salt", "লবণ": "salt", "নুন": "salt",
     "दाल": "dal", "ডাল": "dal",
-    "बेसन": "besan", "বেসন": "besan",
-    "सूजी": "suji", "সুজি": "suji",
-    "मैदा": "maida", "ময়দা": "maida",
-    "पोहा": "poha", "চিঁড়ে": "poha",
-    "मुरमुरा": "muri", "মুড়ি": "muri",
     "तेल": "oil", "তেল": "oil",
     "सरसों": "mustard", "সর্ষে": "mustard",
     "घी": "ghee", "ঘি": "ghee",
-    "हल्दी": "haldi", "হলুদ": "haldi",
-    "मिर्च": "mirchi", "मिर्ची": "mirchi", "লঙ্কা": "mirchi",
-    "जीरा": "jeera", "জিরে": "jeera",
-    "मसाला": "masala", "মশলা": "masala",
     "दूध": "milk", "দুধ": "milk",
     "दही": "dahi", "দই": "dahi",
     "पनीर": "paneer", "পনির": "paneer",
-    "मक्खन": "butter", "মাখন": "butter",
     "ब्रेड": "bread", "পাউরুটি": "bread",
     "अंडा": "egg", "अंडे": "egg", "ডিম": "egg",
     "केला": "banana", "কলা": "banana",
-    "बिस्कुट": "biscuit", "বিস্কুট": "biscuit",
+    "ब्रिटानिया": "britannia", "बितानिया": "britannia",
+    "बिस्किट": "biscuit", "बिस्कुट": "biscuit", "বিস্কুট": "biscuit",
     "मैगी": "maggi", "ম্যাগি": "maggi",
     "चिप्स": "chips", "চিপস": "chips",
-    "चॉकलेट": "chocolate", "চকলেট": "chocolate",
     "चाय": "tea", "চা": "tea",
-    "कॉफी": "coffee", "কফি": "coffee",
-    "पानी": "water", "জল": "water",
     "साबुन": "soap", "সাবান": "soap",
     "शैंपू": "shampoo", "শ্যাম্পু": "shampoo",
-    "पेस्ट": "toothpaste", "कोलगेट": "colgate",
     "सर्फ": "surf", "সার্ফ": "surf",
-    "अगरबत्ती": "agarbatti", "ধূপ": "agarbatti",
-    "माचिस": "matchbox", "দেশলাই": "matchbox",
-    "पेंसिल": "pencil", "পেন্সিল": "pencil",
-    "कॉपी": "notebook", "খাতা": "notebook",
-    "पेन": "pen", "কলম": "pen",
+    "खरीदा": "purchased", "खरीदी": "purchased", "खरीदे": "purchased", "কিনেছি": "purchased",
+    "ओनर": "owner", "मालिक": "owner",
     "उधार": "udhari", "उधर": "udhari", "उधारी": "udhari", "बाकी": "udhari", "बकाया": "udhari", "ধার": "udhari", "বাকি": "udhari",
     "नकद": "cash", "कैश": "cash", "নগদ": "cash",
-    "जमा": "paid", "दिया": "paid", "दिए": "paid", "জমা": "paid",
-    "रुपये": "rupees", "रुपए": "rupees", "रस": "rupees", "টাকা": "rupees",
+    "जमा": "paid", "दिया": "paid", "दिए": "paid", "दे": "give", "रहा": " ", "हूं": " ", "हूँ": " ", "मैंने": "maine", "मेरा": "mera",
+    "रुपये": "rupees", "रुपए": "rupees", "रस": "rupees", "पैसा": "rupees", "টাকা": "rupees",
     "लिया": "bought", "लिए": "bought", "ली": "bought", "है": " ", "हैं": " ", "उसका": " ", "उसकी": " ",
     "और": " and ", "तथा": " and ", "এবং": " and ", "আর": " and ",
-    "को": " ko ", "কে": " ko ", "ने": " ne ", "का": " ka ", "की": " ki ", "के": " ke "
+    "को": " ko ", "কে": " ko ", "ने": " ne ", "का": " ka ", "की": " ki ", "के": " ke ", "क": " ka "
   };
 
   var devDigits = "०१२३४५६७८९", benDigits = "০১২৩৪৫৬৭৮৯";
@@ -4630,73 +4603,65 @@ function toCleanEnglish(text) {
   }
   s = tokens.join("");
 
-  var englishPolish = [
-    [/\bchini\b|\bcheeni\b/gi, "Sugar"], [/\baata\b|\bata\b/gi, "Atta"],
-    [/\baalu\b|\baloo\b|\balu\b/gi, "Potato"], [/\bpyaz\b|\bpiyaj\b/gi, "Onion"],
-    [/\btamatar\b/gi, "Tomato"], [/\bchawal\b|\bchal\b/gi, "Rice"],
-    [/\bnamak\b|\bnoon\b/gi, "Salt"], [/\bsarso\s*tel\b|\bshorsher\s*tel\b/gi, "Mustard Oil"],
-    [/\btel\b/gi, "Oil"], [/\bdoodh\b|\bdudh\b/gi, "Milk"],
-    [/\bkela\b|\bkola\b/gi, "Banana"], [/\bsabun\b|\bsaban\b/gi, "Soap"],
-    [/\bpauruti\b/gi, "Bread"]
+  var polish = [
+    [/\bchini\b|\bcheeni\b/gi, "sugar"], [/\baata\b|\bata\b/gi, "atta"],
+    [/\baalu\b|\baloo\b|\balu\b/gi, "potato"], [/\bpyaz\b|\bpiyaj\b/gi, "onion"],
+    [/\bchawal\b|\bchal\b/gi, "rice"], [/\bnamak\b|\bnoon\b/gi, "salt"],
+    [/\btel\b/gi, "oil"], [/\bdoodh\b|\bdudh\b/gi, "milk"],
+    [/\bbritania\b|\bbitaniya\b/gi, "britannia"], [/\bbiskut\b/gi, "biscuit"],
+    [/\bkhareeda\b|\bkharida\b/gi, "purchased"]
   ];
-  englishPolish.forEach(function(pair) { out = s.replace(pair[0], pair[1]); s = out; });
+  polish.forEach(function(p) { s = s.replace(p[0], p[1]); });
 
   return s.replace(/[^\x00-\x7F₹]/g, " ").replace(/\s+/g, " ").trim();
 }
 
-// 5. Dynamic Grammar-Based Customer Name Extractor (Any Name: Yadav, Sharma, Chatterjee, etc.)
+// 4. Dynamic Customer Name Extractor
 function extractDynamicCustomerName(rawText, bd) {
   var clean = toCleanEnglish(rawText);
 
-  // Build strict blocklist of all 80+ products, units, and action/grammar words
   var blocklist = {};
   (INTENT_NOISE_WORDS || []).forEach(function(w) { blocklist[w.toLowerCase()] = true; });
-  ["udhari", "udhar", "baki", "baaki", "credit", "cash", "paid", "jama", "diya", "diye",
+  ["udhari", "udhar", "baki", "baaki", "credit", "cash", "paid", "jama", "diya", "diye", "give",
    "khata", "khate", "bill", "sale", "add", "likho", "likh", "karo", "do", "de", "dena",
-   "bought", "rupees", "customer", "walk", "in", "hai", "ka", "ke", "ki", "ko", "ne", "se",
+   "bought", "purchased", "owner", "maine", "mera", "main", "stock",
+   "rupees", "paisa", "customer", "walk", "in", "hai", "ka", "ke", "ki", "ko", "ne", "se",
    "aur", "and", "kg", "kilo", "gm", "gram", "l", "litre", "pack", "packet", "pcs", "dozen",
-   "for", "to", "from", "of", "the", "a", "an"
+   "bundle", "peti", "bori", "carton", "box", "for", "to", "from", "of", "the", "a", "an", "britannia", "bitaniya"
   ].forEach(function(w) { blocklist[w] = true; });
 
   ((bd && bd.inventory) || []).concat(INDIAN_MARKET_CATALOG || []).forEach(function(item) {
+    if (/[^\x00-\x7F]/.test(item.name)) return;
     item.name.toLowerCase().split(/[\s\(\)\/\-]+/).forEach(function(w) { if (w) blocklist[w] = true; });
     (item.aliases || []).forEach(function(a) {
       a.toLowerCase().split(/[\s\(\)\/\-]+/).forEach(function(w) { if (w) blocklist[w] = true; });
     });
   });
 
-  function validPersonName(phrase) {
+  function validName(phrase) {
     var words = String(phrase || "").replace(/[^a-zA-Z\s]/g, " ").trim().split(/\s+/).filter(function(w) {
       return w.length >= 2 && !blocklist[w.toLowerCase()];
     });
     return words.length ? toTitleCase(words.slice(0, 2).join(" ")) : "";
   }
 
-  // Rule 1: Explicit Hindi/Hinglish postpositions ("Yadav ne...", "Yadav ko...", "Yadav ka/ki/ke...")
-  var mPost = clean.match(/\b([a-zA-Z]+(?:\s+[a-zA-Z]+)?)\s+(?:ne|ko|ka|ki|ke)\b/i);
-  if (mPost && validPersonName(mPost[1])) return validPersonName(mPost[1]);
+  var m1 = clean.match(/\b([a-zA-Z]+(?:\s+[a-zA-Z]+)?)\s+(?:ne|ko|ka|ki|ke)\b/i);
+  if (m1 && validName(m1[1])) return validName(m1[1]);
 
-  // Rule 2: Explicit Udhari / Payment word right after name ("Yadav udhari", "Yadav jama")
-  var mUdh = clean.match(/\b([a-zA-Z]+(?:\s+[a-zA-Z]+)?)\s+(?:udhari|udhar|baki|baaki|credit|khata|paid|jama)\b/i);
-  if (mUdh && validPersonName(mUdh[1])) return validPersonName(mUdh[1]);
+  var m2 = clean.match(/\b([a-zA-Z]+(?:\s+[a-zA-Z]+)?)\s+(?:udhari|udhar|baki|baaki|credit|khata|paid|jama)\b/i);
+  if (m2 && validName(m2[1])) return validName(m2[1]);
 
-  // Rule 3: Preposition before name ("for Yadav", "to Yadav", "udhari Yadav", "naam Yadav")
-  var mPre = clean.match(/\b(?:for|to|udhari|udhar|baki|baaki|naam|name|customer)\s+([a-zA-Z]+(?:\s+[a-zA-Z]+)?)/i);
-  if (mPre && validPersonName(mPre[1])) return validPersonName(mPre[1]);
+  var m3 = clean.match(/\b(?:for|to|udhari|udhar|baki|baaki|naam|name|customer)\s+([a-zA-Z]+(?:\s+[a-zA-Z]+)?)/i);
+  if (m3 && validName(m3[1])) return validName(m3[1]);
 
-  // Rule 4: Residual Non-Product Word Deduction (Since AI knows 80+ products, remaining word = Customer Name)
-  var cleanedForScan = clean
-    .replace(/\b\d+(?:\.\d+)?\b/g, " ")
-    .replace(/\b(?:sugar|atta|potato|onion|tomato|rice|salt|dal|besan|suji|maida|poha|muri|mustard|refined|oil|ghee|haldi|mirchi|jeera|masala|milk|dahi|paneer|butter|bread|egg|banana|biscuit|maggi|chips|chocolate|tea|coffee|water|soap|shampoo|toothpaste|surf|vim|harpic|agarbatti|pencil|notebook|pen)\b/gi, " ");
-  var deduced = validPersonName(cleanedForScan);
-  return deduced || "";
+  var residual = clean.replace(/\b\d+(?:\.\d+)?\b/g, " ");
+  return validName(residual) || "";
 }
 
-// 6. Resolve Product from Shop Inventory OR Trained 80+ Indian Market Catalog (Never adds junk sentences)
+// 5. Resolve Product from Clean English Catalog
 function resolveIndianProduct(termLower, bd) {
   for (var i = 0; i < bd.inventory.length; i++) {
     var inv = bd.inventory[i];
-    // Skip any old corrupted Hindi entries if still present
     if (/[^\x00-\x7F]/.test(inv.name)) continue;
     var allInvTerms = [inv.name.toLowerCase()].concat(inv.aliases || []);
     if (allInvTerms.some(function(a) { return a === termLower; })) return inv;
@@ -4729,14 +4694,145 @@ function resolveIndianProduct(termLower, bd) {
   return null;
 }
 
-// 7. Parse Multi-Item Orders + Dynamic Customer + Weight (0 for packs) + Selling Price Only
+// 6. Owner Bulk Stock Purchase Handler (Bori, Peti, Bundle, Packet, Carton)
+function tryHandleOwnerStockPurchase(rawText, bd) {
+  var eng = toCleanEnglish(rawText);
+  var lower = eng.toLowerCase();
+
+  var isOwnerBuy = /\b(purchased|owner|stock\s*add|add\s*stock|maine\s+.*?\b(?:bori|peti|bundle|carton|pack|packet|kg|litre)\b|mera\s+.*?\b(?:bori|peti|bundle|carton)\b)\b/i.test(lower);
+  if (!isOwnerBuy) return false;
+
+  var qtyM = lower.match(/(\d+(?:\.\d+)?)\s*(bori|peti|bundle|carton|pack|packet|kg|kilo|l|litre|pcs)?\s+([a-zA-Z\s]{2,35})/i);
+  if (!qtyM) return false;
+
+  var qty = parseFloat(qtyM[1]) || 1;
+  var bulkUnit = (qtyM[2] || "pack").toLowerCase();
+  var rawItemPhrase = qtyM[3]
+    .replace(/\b(purchased|khareeda|hai|tha|stock|add|karo|mein|ka|ke|ki)\b/gi, " ")
+    .replace(/\s+/g, " ").trim();
+
+  if (!rawItemPhrase || rawItemPhrase.length < 2) return false;
+
+  // Check if matches existing catalog item or create new unlisted item cleanly
+  var prod = resolveIndianProduct(rawItemPhrase.toLowerCase(), bd);
+  if (!prod) {
+    var cleanTitle = toTitleCase(rawItemPhrase);
+    prod = bd.inventory.filter(function(x) { return x.name.toLowerCase() === cleanTitle.toLowerCase(); })[0];
+    if (!prod) {
+      prod = {
+        id: Date.now() + Math.floor(Math.random() * 10000),
+        name: cleanTitle,
+        brand: "General",
+        family: cleanTitle.toLowerCase(),
+        category: "Grocery",
+        unit: bulkUnit,
+        marketPrice: 0,
+        price: 0,
+        cost: 0, // Buying cost stays 0 until owner types it manually in Products tab
+        aliases: [cleanTitle.toLowerCase()],
+        batches: [],
+        soldQty: 0
+      };
+      bd.inventory.push(prod);
+    }
+  }
+
+  prod.batches = prod.batches || [];
+  prod.batches.push({
+    batchId: "B" + (prod.batches.length + 1),
+    qty: qty,
+    cost: Number(prod.cost || 0),
+    price: Number(prod.price || 0),
+    expiryDate: addDaysISO(180),
+    addedDate: todayISO()
+  });
+
+  saveState();
+  renderAll();
+  setAIResponse("📦 <strong>Owner Stock Updated:</strong> Added <strong>" + qty + " " + esc(bulkUnit) + "</strong> of <strong>" + esc(prod.name) + "</strong> to Products inventory. (Buying cost remains manual in Products tab).", []);
+  return true;
+}
+
+// 7. Silent Unlisted Product + Bulk Bundle Auto-Calculator (e.g. "Soum ko 100 bundle chips packet diya 5000")
+function tryHandleUnlistedBulkSale(rawText, bd) {
+  var eng = toCleanEnglish(rawText);
+  var lower = eng.toLowerCase();
+
+  var bulkM = lower.match(/(\d+(?:\.\d+)?)\s*(bundle|peti|bori|carton|pack|packet|pcs)\s+([a-zA-Z\s]{2,35})/i);
+  var priceM = lower.match(/(?:₹|rupees|rs\.?)\s*(\d+(?:\.\d+)?)/i) || lower.match(/\b(\d+(?:\.\d+)?)\s*(?:rupees|rs\.?)?\s*$/i);
+
+  if (!bulkM || !priceM) return null;
+
+  var qty = parseFloat(bulkM[1]) || 1;
+  var unitWord = bulkM[2].toLowerCase();
+  var totalRupees = parseFloat(priceM[1]) || 0;
+  if (qty <= 0 || totalRupees <= 0 || totalRupees === qty) return null;
+
+  var itemWords = bulkM[3]
+    .replace(/\b(diya|diye|give|sold|udhari|udhar|cash|paid|rupees|rs|ka|ke|ki|ko|ne|hai|price|rate)\b/gi, " ")
+    .replace(/\d+/g, " ")
+    .replace(/\s+/g, " ").trim();
+
+  if (!itemWords || itemWords.length < 2) return null;
+
+  // Check if already in catalog; if so, standard parser handles it
+  if (resolveIndianProduct(itemWords.toLowerCase(), bd)) return null;
+
+  var cleanName = toTitleCase(itemWords);
+  var existingCustom = bd.inventory.filter(function(x) { return x.name.toLowerCase() === cleanName.toLowerCase(); })[0];
+
+  // Silent background per-unit selling price calculation (5000 / 100 = 50)
+  var perUnitSellPrice = +(totalRupees / qty).toFixed(2);
+
+  if (!existingCustom) {
+    existingCustom = {
+      id: Date.now() + Math.floor(Math.random() * 10000),
+      name: cleanName,
+      brand: "General",
+      family: cleanName.toLowerCase(),
+      category: "Grocery",
+      unit: unitWord,
+      marketPrice: perUnitSellPrice,
+      price: perUnitSellPrice,
+      cost: 0, // Buying cost stays manual-only
+      aliases: [cleanName.toLowerCase()],
+      batches: [{ batchId: "B1", qty: Math.max(100, qty + 20), cost: 0, price: perUnitSellPrice, expiryDate: addDaysISO(180), addedDate: todayISO() }],
+      soldQty: 0
+    };
+    bd.inventory.push(existingCustom);
+  } else {
+    existingCustom.price = perUnitSellPrice;
+    existingCustom.marketPrice = perUnitSellPrice;
+  }
+
+  var cust = extractDynamicCustomerName(rawText, bd) || "Walk-in Customer";
+  var isUdhari = /(udhari|udhar|credit|baaki|baki|khata)/i.test(lower);
+
+  return {
+    customer: cust,
+    type: isUdhari ? "Udhari" : "Cash",
+    dueDate: parseDueDateFromText(lower) || "",
+    rows: [{
+      prodId: existingCustom.id,
+      name: existingCustom.name,
+      unit: existingCustom.unit,
+      qty: qty,
+      weightDisplay: "0",
+      packDisplay: qty + " " + unitWord,
+      rate: perUnitSellPrice,
+      sellPrice: Math.round(totalRupees),
+      costTotal: 0
+    }]
+  };
+}
+
+// 8. Multi-Item Parser (Uses existing catalog OR silent per-unit bulk price automatically)
 function parseMultiItemOrder(rawText, bd) {
   var engText = toCleanEnglish(rawText);
   var norm = normalizeRegionalNumbers(engText.toLowerCase());
 
   var isUdhari = /(udhari|udhar|credit|baaki|baki|khata|dega|degi)/i.test(norm);
   var dueDate = parseDueDateFromText(norm);
-
   var customerName = extractDynamicCustomerName(rawText, bd) || "Walk-in Customer";
 
   var termMap = [];
@@ -4762,96 +4858,111 @@ function parseMultiItemOrder(rawText, bd) {
     .replace(/\b\d{10}\b/g, " ");
 
   var chunks = workText.split(/,|\+|\.|\b(?:aur|and|ar|phir|fir|with)\b/i);
-  var unitRx = "(kg|kilo|kilos|g|gm|gram|grams|l|ltr|litre|liter|litres|ml|dozen|darjan|pack|packet|packets|pkt|pcs|pc|piece|pieces|bottle|botal)";
-
+  var unitRx = "(kg|kilo|kilos|g|gm|gram|grams|l|ltr|litre|liter|litres|ml|dozen|darjan|pack|packet|packets|pkt|bundle|peti|bori|carton|pcs|pc|piece|pieces|bottle|botal)";
   var parsedRows = [];
 
   chunks.forEach(function(rawChunk) {
     var chunk = " " + rawChunk.trim() + " ";
     if (!chunk.trim()) return;
 
-    for (var i = 0; i < termMap.length; i++) {
-      var term = termMap[i].term;
-      var escTerm = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    var foundInPass = true;
+    while (foundInPass) {
+      foundInPass = false;
+      for (var i = 0; i < termMap.length; i++) {
+        var term = termMap[i].term;
+        var escTerm = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-      var rxBefore = new RegExp("(?:(\\d+(?:\\.\\d+)?)\\s*(?:pack|packet|packets|pkt)\\s+)?(\\d+(?:\\.\\d+)?)\\s*" + unitRx + "?\\s*(?:of\\s+)?\\b" + escTerm + "\\b", "i");
-      var m1 = chunk.match(rxBefore);
+        var rxBefore = new RegExp("(?:(\\d+(?:\\.\\d+)?)\\s*(?:pack|packet|packets|pkt|bundle|peti|bori)\\s+)?(\\d+(?:\\.\\d+)?)\\s*" + unitRx + "?\\s*(?:of\\s+)?\\b" + escTerm + "\\b", "i");
+        var m1 = chunk.match(rxBefore);
+        var rxAfter = !m1 ? chunk.match(new RegExp("\\b" + escTerm + "\\b\\s*(\\d+(?:\\.\\d+)?)\\s*" + unitRx + "?", "i")) : null;
+        var rxBare = (!m1 && !rxAfter) ? chunk.match(new RegExp("\\b" + escTerm + "\\b", "i")) : null;
 
-      var rxAfter = new RegExp("\\b" + escTerm + "\\b\\s*(\\d+(?:\\.\\d+)?)\\s*" + unitRx + "?", "i");
-      var m2 = !m1 ? chunk.match(rxAfter) : null;
+        if (m1 || rxAfter || rxBare) {
+          var prod = resolveIndianProduct(term, bd);
+          if (!prod) continue;
 
-      var rxBare = new RegExp("\\b" + escTerm + "\\b", "i");
-      var m3 = (!m1 && !m2) ? chunk.match(rxBare) : null;
-
-      if (m1 || m2 || m3) {
-        var prod = resolveIndianProduct(term, bd);
-        if (!prod) continue;
-
-        var rawQty = 1, spokenUnit = "", packCountOverride = null;
-        if (m1) {
-          if (m1[1]) packCountOverride = parseFloat(m1[1]);
-          rawQty = parseFloat(m1[2]) || 1;
-          spokenUnit = (m1[3] || "").toLowerCase();
-          chunk = chunk.replace(m1[0], " ");
-        } else if (m2) {
-          rawQty = parseFloat(m2[1]) || 1;
-          spokenUnit = (m2[2] || "").toLowerCase();
-          chunk = chunk.replace(m2[0], " ");
-        } else if (m3) {
-          rawQty = 1;
-          chunk = chunk.replace(m3[0], " ");
-        }
-
-        var prodUnit = String(prod.unit || "pack").toLowerCase();
-        var isWeightUnit = (prodUnit === "kg" || prodUnit === "l" || spokenUnit === "kg" || spokenUnit === "kilo" || spokenUnit === "g" || spokenUnit === "gm" || spokenUnit === "gram" || spokenUnit === "l" || spokenUnit === "litre" || spokenUnit === "liter" || spokenUnit === "ml");
-
-        var weightVal = "0", packQtyVal = 1, billableUnits = rawQty;
-        if (isWeightUnit) {
-          var normWt = rawQty;
-          var displayU = (prodUnit === "l" || spokenUnit === "l" || spokenUnit === "litre" || spokenUnit === "liter" || spokenUnit === "ml") ? "L" : "kg";
-          if (spokenUnit === "g" || spokenUnit === "gm" || spokenUnit === "gram" || spokenUnit === "ml") {
-            normWt = +(rawQty / 1000).toFixed(2);
+          var rawQty = 1, spokenUnit = "", packCountOverride = null;
+          if (m1) {
+            if (m1[1]) packCountOverride = parseFloat(m1[1]);
+            rawQty = parseFloat(m1[2]) || 1;
+            spokenUnit = (m1[3] || "").toLowerCase();
+            chunk = chunk.replace(m1[0], " ");
+          } else if (rxAfter) {
+            rawQty = parseFloat(rxAfter[1]) || 1;
+            spokenUnit = (rxAfter[2] || "").toLowerCase();
+            chunk = chunk.replace(rxAfter[0], " ");
+          } else if (rxBare) {
+            rawQty = 1;
+            chunk = chunk.replace(rxBare[0], " ");
           }
-          packQtyVal = packCountOverride || 1;
-          var totalWt = +(normWt * packQtyVal).toFixed(2);
-          weightVal = totalWt + " " + displayU;
-          billableUnits = totalWt;
-        } else {
-          weightVal = "0";
-          packQtyVal = rawQty;
-          billableUnits = rawQty;
+
+          var prodUnit = String(prod.unit || "pack").toLowerCase();
+          var isWeightUnit = (prodUnit === "kg" || prodUnit === "l" || spokenUnit === "kg" || spokenUnit === "kilo" || spokenUnit === "g" || spokenUnit === "gm" || spokenUnit === "gram" || spokenUnit === "l" || spokenUnit === "litre" || spokenUnit === "liter" || spokenUnit === "ml");
+
+          var weightVal = "0", packQtyVal = 1, billableUnits = rawQty;
+          if (isWeightUnit) {
+            var normWt = rawQty;
+            var displayU = (prodUnit === "l" || spokenUnit === "l" || spokenUnit === "litre" || spokenUnit === "liter" || spokenUnit === "ml") ? "L" : "kg";
+            if (spokenUnit === "g" || spokenUnit === "gm" || spokenUnit === "gram" || spokenUnit === "ml") {
+              normWt = +(rawQty / 1000).toFixed(2);
+            }
+            packQtyVal = packCountOverride || 1;
+            var totalWt = +(normWt * packQtyVal).toFixed(2);
+            weightVal = totalWt + " " + displayU;
+            billableUnits = totalWt;
+          } else {
+            weightVal = "0";
+            packQtyVal = rawQty;
+            billableUnits = rawQty;
+          }
+
+          var displayUnitLabel = spokenUnit || prodUnit || "pack";
+          var sellTotal = Math.round(billableUnits * Number(prod.price || 0));
+          var costTotal = Math.round(billableUnits * Number(prod.cost || 0));
+
+          parsedRows.push({
+            prodId: prod.id,
+            name: prod.name,
+            unit: prod.unit,
+            qty: billableUnits,
+            weightDisplay: weightVal,
+            packDisplay: packQtyVal + " " + displayUnitLabel,
+            rate: Number(prod.price || 0),
+            sellPrice: sellTotal,
+            costTotal: costTotal
+          });
+
+          foundInPass = true;
+          break;
         }
-
-        var sellTotal = Math.round(billableUnits * Number(prod.price || 0));
-        var costTotal = Math.round(billableUnits * Number(prod.cost || Math.round(prod.price * 0.8)));
-
-        parsedRows.push({
-          prodId: prod.id,
-          name: prod.name,
-          unit: prod.unit,
-          qty: billableUnits,
-          weightDisplay: weightVal,
-          packDisplay: packQtyVal + (prodUnit === "pcs" ? " pcs" : " pack"),
-          rate: Number(prod.price || 0),
-          sellPrice: sellTotal,
-          costTotal: costTotal
-        });
-        i = -1;
       }
     }
   });
 
-  // Apply explicit spoken total rupees if provided on a single-item order (e.g. "rupees 200 udhari")
+  // Fallback to Unlisted Bulk Sale if no existing catalog product matched
+  if (parsedRows.length === 0) {
+    var unlistedBulk = tryHandleUnlistedBulkSale(rawText, bd);
+    if (unlistedBulk) return unlistedBulk;
+  }
+
   var explicitRupees = norm.match(/(?:₹|rupees|rs\.?)\s*(\d+(?:\.\d+)?)/i) || norm.match(/(\d+(?:\.\d+)?)\s*(?:rupees|rs\.?)\b/i);
   if (explicitRupees && parsedRows.length === 1) {
     var customAmt = parseFloat(explicitRupees[1]);
-    if (customAmt > 0) parsedRows[0].sellPrice = customAmt;
+    if (customAmt > 0) {
+      parsedRows[0].sellPrice = customAmt;
+      // Silently update background unit price for future bulk sales
+      var matchedProd = bd.inventory.filter(function(x) { return x.id === parsedRows[0].prodId; })[0];
+      if (matchedProd && parsedRows[0].qty > 0) {
+        matchedProd.price = +(customAmt / parsedRows[0].qty).toFixed(2);
+        matchedProd.marketPrice = matchedProd.price;
+      }
+    }
   }
 
   return { customer: customerName, type: isUdhari ? "Udhari" : "Cash", dueDate: dueDate, rows: parsedRows };
 }
 
-// 8. Dynamic Multi-Item Confirmation Table UI
+// 9. Clean Confirmation Box Table UI
 var activeConfirmRows = [];
 
 function renderConfirmItemsTable() {
@@ -4870,7 +4981,7 @@ function renderConfirmItemsTable() {
     '<thead><tr style="background:#fef3c7;">' +
       '<th style="color:#92400e;">Product Name</th>' +
       '<th style="color:#92400e;">Weight (Kg/L)</th>' +
-      '<th style="color:#92400e;">Quantity (Pack/Pcs)</th>' +
+      '<th style="color:#92400e;">Quantity (Pack/Bundle/Pcs)</th>' +
       '<th style="color:#92400e;">Selling Price (₹)</th>' +
       '<th style="color:#92400e;width:36px;"></th>' +
     '</tr></thead><tbody>';
@@ -4951,8 +5062,158 @@ function removeConfirmRow(idx) {
   });
 })();
 
-// 9. Master Voice/Text Pipeline (Blocks Junk Product Creation & Routes Udhari + Names Cleanly)
-var _baseProcessEngine = processCommand;
+// 10. Centralized Voice Brain (Connects Live Push-to-Talk, Wispr Flow & Always-On Counter; Offline Audio left as-is)
+function runUnifiedVoiceBrain(rawTranscript, sourceMode) {
+  var engText = toCleanEnglish(rawTranscript);
+  var lower = engText.toLowerCase().trim();
+  if (!lower) return;
+
+  var bd = getActiveBranchData();
+
+  if (sourceMode === "always_on") {
+    var parsed = parseMultiItemOrder(rawTranscript, bd);
+    var isUdhariOrPay = /(udhari|udhar|credit|baaki|baki|khata|paid|jama|diya|vasool)/i.test(lower);
+    var hasAmount = /\d+/.test(lower);
+
+    if (parsed.rows.length === 0 && !(isUdhariOrPay && hasAmount)) {
+      var feed = document.getElementById("counterFeedBox");
+      if (feed) {
+        feed.innerHTML = '<div style="color:var(--muted);padding:7px;background:#fff;border-radius:8px;border:1px solid var(--border);">🔇 <strong>Noise Ignored:</strong> "' + esc(engText) + '"</div>';
+      }
+      return;
+    }
+
+    if (parsed.rows.length > 0) {
+      var tot = parsed.rows.reduce(function(s, r) { return s + r.sellPrice; }, 0);
+      var costT = parsed.rows.reduce(function(s, r) { return s + r.costTotal; }, 0);
+      var summary = parsed.rows.map(function(r) {
+        return (r.weightDisplay !== "0" ? r.weightDisplay : r.packDisplay) + " " + r.name;
+      }).join(", ");
+
+      bd.reviewQueue.unshift({
+        id: Date.now(),
+        kind: "sale",
+        raw: engText,
+        customer: parsed.customer || "Walk-in Customer",
+        txType: parsed.type || "Cash",
+        dueDate: parsed.dueDate || "",
+        suggested: (parsed.customer || "Walk-in Customer") + " • " + summary + " [" + (parsed.type || "Cash") + "]",
+        amount: tot,
+        lineItems: parsed.rows.map(function(r) {
+          return { prodId: r.prodId, name: r.name, qty: r.qty, unit: r.unit, rate: r.rate, cost: Math.round(r.costTotal / Math.max(1, r.qty)) };
+        }),
+        costTotal: costT
+      });
+    } else {
+      var cust = extractDynamicCustomerName(rawTranscript, bd) || "Customer";
+      var amt = parseFloat((normalizeRegionalNumbers(lower).match(/(\d+(?:\.\d+)?)/) || ["0"])[0]);
+      var type = /(paid|jama|diya|vasool)/i.test(lower) ? "Paid" : "Udhari";
+      bd.reviewQueue.unshift({
+        id: Date.now(),
+        kind: "sale",
+        raw: engText,
+        customer: cust,
+        txType: type,
+        dueDate: parseDueDateFromText(lower) || "",
+        suggested: cust + " • Udhari Khata Entry [" + type + "]",
+        amount: amt,
+        lineItems: [{ prodId: null, name: "Udhari Khata Entry", qty: 1, unit: "bill", rate: amt, cost: 0 }],
+        costTotal: 0
+      });
+    }
+
+    saveState();
+    renderQueues();
+    renderAlwaysOnPanel();
+    return;
+  }
+
+  processCommand(engText);
+}
+
+handleCounterCapture = function(transcript) {
+  runUnifiedVoiceBrain(transcript, "always_on");
+};
+
+startAlwaysOnMic = function() {
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) return;
+  stopAlwaysOnMic();
+  try {
+    alwaysOnRecognition = new SR();
+    alwaysOnRecognition.lang = getSelectedLang();
+    alwaysOnRecognition.continuous = true;
+    alwaysOnRecognition.interimResults = false;
+    alwaysOnRecognition.onresult = function(e) {
+      var last = e.results[e.results.length - 1];
+      if (last && last.isFinal) runUnifiedVoiceBrain(last[0].transcript, "always_on");
+    };
+    alwaysOnRecognition.onend = function() {
+      if (accountState && accountState.alwaysOnConsent) {
+        try { alwaysOnRecognition.start(); } catch (err) {}
+      }
+    };
+    alwaysOnRecognition.start();
+  } catch (e) {}
+};
+
+parseWisprNow = function() {
+  clearTimeout(wisprTimer);
+  var inp = document.getElementById("wisprInput");
+  if (!inp) return;
+  var rawTxt = inp.value.trim();
+  if (!rawTxt) return;
+
+  var cleanEng = toCleanEnglish(rawTxt);
+  var status = document.getElementById("wisprStatus");
+  if (status) status.textContent = '✅ Processed: "' + cleanEng + '"';
+  inp.value = "";
+  runUnifiedVoiceBrain(rawTxt, "wispr");
+  setTimeout(function() {
+    if (accountState && accountState.mode === "wispr") inp.focus();
+  }, 100);
+};
+
+var _baseApproveReviewFinal = approveReview;
+approveReview = function(id) {
+  var bd = getActiveBranchData();
+  var idx = -1;
+  for (var i = 0; i < bd.reviewQueue.length; i++) {
+    if (bd.reviewQueue[i].id === id) { idx = i; break; }
+  }
+  if (idx === -1) return;
+  var item = bd.reviewQueue[idx];
+
+  if (item.kind === "sale") {
+    var prevConfirm = accountState.confirmBeforeSave;
+    accountState.confirmBeforeSave = false;
+    var cleanCust = toTitleCase(toCleanEnglish(item.customer || "Walk-in Customer")) || "Walk-in Customer";
+    var cleanItems = toCleanEnglish(item.suggested.replace(/^.*?•\s*/, "").replace(/\s*\[(Cash|Udhari|Paid)\]$/i, ""));
+
+    prepareOrCommit({
+      kind: item.txType === "Udhari" ? "Udhari (Credit)" : "Counter Sale",
+      customer: cleanCust,
+      phone: "",
+      dueDate: item.dueDate || "",
+      items: cleanItems,
+      type: item.txType || "Cash",
+      baseAmount: item.amount,
+      discount: 0,
+      lineItems: item.lineItems || [],
+      costTotal: item.costTotal || 0
+    });
+
+    bd.reviewQueue.splice(idx, 1);
+    accountState.confirmBeforeSave = prevConfirm;
+    saveState();
+    renderAll();
+    return;
+  }
+  _baseApproveReviewFinal(id);
+};
+
+// 11. Master Command Processor
+var _baseProcessFinal = processCommand;
 processCommand = function(rawText) {
   var lowerRaw = String(rawText || "").toLowerCase().trim();
   if (!lowerRaw) return;
@@ -4974,23 +5235,27 @@ processCommand = function(rawText) {
 
   if (tryHandleQuestion(engCommand)) return;
   if (/(^|\s)(undo|wapas|cancel last)(\s|$)/i.test(engLower)) { undoLastEntry(); return; }
-  if (/([a-zA-Z0-9\-\s]+?)\s+(?:ka\s+)?(?:price|rate|daam|dam)\s+(?:rs\.?|rupees)?\s*(\d+)/i.test(engLower) ||
-      /(?:add\s+)?(?:expense|kharcha|spent)\s+/i.test(engLower) ||
-      /\b(paid|gave|jama|diya|diye|vasool|wapas|chukta|received)\b/i.test(engLower)) {
-    return _baseProcessEngine(engCommand);
-  }
 
   if (isOverallView()) {
-    setAIResponse("🔒 You are in <strong>Overall (All Stores)</strong> view. Switch to a specific branch to log bills.", []);
+    setAIResponse("🔒 You are in <strong>Overall (All Stores)</strong> view. Switch to a specific branch first.", []);
     return;
   }
 
   var bd = getActiveBranchData();
+
+  // Check Owner Bulk Stock Purchase (Bori / Peti / Bundle / Packet / Carton)
+  if (tryHandleOwnerStockPurchase(rawText, bd)) return;
+
+  if (/([a-zA-Z0-9\-\s]+?)\s+(?:ka\s+)?(?:price|rate|daam|dam)\s+(?:rs\.?|rupees)?\s*(\d+)/i.test(engLower) ||
+      /(?:add\s+)?(?:expense|kharcha|spent)\s+/i.test(engLower) ||
+      /\b(paid|gave|jama|diya|diye|vasool|wapas|chukta|received)\b/i.test(engLower)) {
+    return _baseProcessFinal(engCommand);
+  }
+
   var parsed = parseMultiItemOrder(rawText, bd);
   var isUdhari = parsed.type === "Udhari";
   var cust = parsed.customer !== "Walk-in Customer" ? parsed.customer : extractDynamicCustomerName(rawText, bd);
 
-  // Case A: Matched 1 or more products from 80+ Indian Market Catalog
   if (parsed.rows.length > 0) {
     var confirmOpen = document.getElementById("confirmCard").style.display === "block" &&
                       document.getElementById("confirmBillBody").style.display !== "none" &&
@@ -5009,7 +5274,7 @@ processCommand = function(rawText) {
       renderConfirmItemsTable();
       saveState();
       renderProductsTab();
-      setAIResponse("➕ List updated! Check the items above and click <strong>Confirm & Add to Khata</strong>.", []);
+      setAIResponse("➕ List updated! Check items above and click <strong>Confirm & Add to Khata</strong>.", []);
       return;
     }
 
@@ -5048,7 +5313,6 @@ processCommand = function(rawText) {
     return;
   }
 
-  // Case B: Udhari spoken without catalog item (e.g., "Yadav udhar 500" or "Yadav udhar")
   if (isUdhari && !pendingClarification) {
     var normNum = normalizeRegionalNumbers(engLower);
     var amtMatch = normNum.match(/(\d+(?:\.\d+)?)/);
@@ -5057,13 +5321,13 @@ processCommand = function(rawText) {
     if (cust && amt > 0) {
       activeConfirmRows = [{
         prodId: null, name: "Udhari Khata Entry", unit: "bill", qty: 1,
-        weightDisplay: "0", packDisplay: "1 entry", rate: amt, sellPrice: amt, costTotal: Math.round(amt * 0.85)
+        weightDisplay: "0", packDisplay: "1 entry", rate: amt, sellPrice: amt, costTotal: 0
       }];
       prepareOrCommit({
         kind: "Udhari (Credit)", customer: cust, phone: "", dueDate: parsed.dueDate || "",
         items: "Udhari Khata Entry", type: "Udhari", baseAmount: amt, discount: 0,
-        lineItems: [{ prodId: null, name: "Udhari Khata Entry", qty: 1, unit: "bill", rate: amt, cost: Math.round(amt * 0.85) }],
-        costTotal: Math.round(amt * 0.85)
+        lineItems: [{ prodId: null, name: "Udhari Khata Entry", qty: 1, unit: "bill", rate: amt, cost: 0 }],
+        costTotal: 0
       });
       if (document.getElementById("confirmCard").style.display === "block") {
         document.getElementById("cfCustomer").value = cust;
@@ -5078,7 +5342,7 @@ processCommand = function(rawText) {
         missing: "amount_or_items",
         data: { kind: "Udhari (Credit)", customer: cust, phone: "", dueDate: "", items: "", type: "Udhari", baseAmount: 0, discount: 0, lineItems: [], costTotal: 0 }
       };
-      var q1 = "❓ <strong>" + esc(cust) + "</strong> ke udhari khate mein kitna amount (₹) ya kaun se items likhne hain?";
+      var q1 = "❓ How much amount (₹) or which items should I add to <strong>" + esc(cust) + "</strong>'s Udhari?";
       setAIResponse(q1, []); speak(q1);
       return;
     }
@@ -5088,21 +5352,20 @@ processCommand = function(rawText) {
         missing: "customer",
         data: {
           kind: "Udhari (Credit)", customer: "", phone: "", dueDate: "", items: "Udhari Khata Entry", type: "Udhari", baseAmount: amt, discount: 0,
-          lineItems: [{ prodId: null, name: "Udhari Khata Entry", qty: 1, unit: "bill", rate: amt, cost: Math.round(amt * 0.85) }],
-          costTotal: Math.round(amt * 0.85)
+          lineItems: [{ prodId: null, name: "Udhari Khata Entry", qty: 1, unit: "bill", rate: amt, cost: 0 }],
+          costTotal: 0
         }
       };
-      var q2 = "❓ <strong>Kis customer</strong> ke naam par ₹" + amt + " ka udhari likhna hai?";
+      var q2 = "❓ Which customer's name should I record this ₹" + amt + " Udhari under?";
       setAIResponse(q2, []); speak(q2);
       return;
     }
   }
 
-  // Case C: Never auto-create junk products from misunderstood speech — ask politely instead
-  setAIResponse('Samajh nahi aaya: <em>"' + esc(engCommand) + '"</em>. Example bolein: <em>"Yadav ne 2 kg chini aur 2 biscuit liya"</em> ya <em>"Yadav 500 udhar"</em>.', []);
+  setAIResponse('Could not match command: <em>"' + esc(engCommand) + '"</em>. Try: <em>"Soum ko 100 bundle chips packet diya 5000"</em> or <em>"Maine 20 bori atta khareeda"</em>.', []);
 };
 
-var _prevCommitFinal = commitPendingEntry;
+var _prevCommitUnified = commitPendingEntry;
 commitPendingEntry = function(openBillAfter) {
   var cInput = document.getElementById("cfCustomer");
   if (cInput) {
@@ -5116,191 +5379,7 @@ commitPendingEntry = function(openBillAfter) {
     }).join(", ");
   }
   activeConfirmRows = [];
-  _prevCommitFinal(openBillAfter);
-};
-  // === PATCH: UNIFIED ENGLISH + NAME + UDHARI FOR ALWAYS-ON, OFFLINE AUDIO & WISPR FLOW ===
-
-// 1. Always-On Counter: Rebind live mic + parse with Dynamic Name, English Output & Udhari
-handleCounterCapture = function(transcript) {
-  var engText = toCleanEnglish(transcript);
-  var lower = engText.toLowerCase().trim();
-  var bd = getActiveBranchData();
-
-  var hasNumber = /\d+|half|quarter/i.test(lower);
-  var hasBillWord = /(oil|sugar|rice|milk|atta|salt|biscuit|britannia|maggi|bread|paneer|banana|pencil|notebook|soap|surf|udhari|cash|pack|kg|litre|dal|potato|onion|tea)/i.test(lower);
-  if (!hasNumber && !hasBillWord) {
-    var feed = document.getElementById("counterFeedBox");
-    if (feed) {
-      feed.innerHTML = '<div style="color:var(--muted);padding:7px;background:#fff;border-radius:8px;border:1px solid var(--border);">🔇 <strong>Noise Ignored:</strong> "' + esc(engText) + '"</div>';
-    }
-    return;
-  }
-
-  var parsed = parseMultiItemOrder(transcript, bd);
-  if (parsed.rows.length > 0) {
-    var tot = parsed.rows.reduce(function(s, r) { return s + r.sellPrice; }, 0);
-    var costT = parsed.rows.reduce(function(s, r) { return s + r.costTotal; }, 0);
-    var summary = parsed.rows.map(function(r) {
-      return (r.weightDisplay !== "0" ? r.weightDisplay : r.packDisplay) + " " + r.name;
-    }).join(", ");
-
-    bd.reviewQueue.unshift({
-      id: Date.now(),
-      kind: "sale",
-      raw: engText,
-      customer: parsed.customer || "Walk-in Customer",
-      txType: parsed.type || "Cash",
-      dueDate: parsed.dueDate || "",
-      suggested: (parsed.customer || "Walk-in Customer") + " • " + summary + " [" + (parsed.type || "Cash") + "]",
-      amount: tot,
-      lineItems: parsed.rows.map(function(r) {
-        return { prodId: r.prodId, name: r.name, qty: r.qty, unit: r.unit, rate: r.rate, cost: Math.round(r.costTotal / Math.max(1, r.qty)) };
-      }),
-      costTotal: costT
-    });
-    saveState();
-    renderQueues();
-    renderAlwaysOnPanel();
-  }
-};
-
-// Re-bind Always-On Mic so it strictly calls the upgraded handleCounterCapture
-startAlwaysOnMic = function() {
-  var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SR) return;
-  stopAlwaysOnMic();
-  try {
-    alwaysOnRecognition = new SR();
-    alwaysOnRecognition.lang = getSelectedLang();
-    alwaysOnRecognition.continuous = true;
-    alwaysOnRecognition.interimResults = false;
-    alwaysOnRecognition.onresult = function(e) {
-      var last = e.results[e.results.length - 1];
-      if (last && last.isFinal) {
-        handleCounterCapture(last[0].transcript);
-      }
-    };
-    alwaysOnRecognition.onend = function() {
-      if (accountState && accountState.alwaysOnConsent) {
-        try { alwaysOnRecognition.start(); } catch (err) {}
-      }
-    };
-    alwaysOnRecognition.start();
-  } catch (e) {}
-};
-
-// Upgrade Review Queue Approval (✓ Save) to preserve Customer Name & Udhari Type in 100% English
-var _origApproveReview = approveReview;
-approveReview = function(id) {
-  var bd = getActiveBranchData();
-  var idx = -1;
-  for (var i = 0; i < bd.reviewQueue.length; i++) {
-    if (bd.reviewQueue[i].id === id) { idx = i; break; }
-  }
-  if (idx === -1) return;
-  var item = bd.reviewQueue[idx];
-
-  if (item.kind === "sale") {
-    var prevConfirm = accountState.confirmBeforeSave;
-    accountState.confirmBeforeSave = false;
-    var cleanCust = toTitleCase(toCleanEnglish(item.customer || "Walk-in Customer")) || "Walk-in Customer";
-    var cleanItems = toCleanEnglish(item.suggested.replace(/^.*?•\s*/, "").replace(/\s*\[(Cash|Udhari)\]$/i, ""));
-
-    prepareOrCommit({
-      kind: item.txType === "Udhari" ? "Udhari (Credit)" : "Counter Sale",
-      customer: cleanCust,
-      phone: "",
-      dueDate: item.dueDate || "",
-      items: cleanItems,
-      type: item.txType || "Cash",
-      baseAmount: item.amount,
-      discount: 0,
-      lineItems: item.lineItems || [],
-      costTotal: item.costTotal || Math.round(item.amount * 0.82)
-    });
-
-    bd.reviewQueue.splice(idx, 1);
-    accountState.confirmBeforeSave = prevConfirm;
-    saveState();
-    renderAll();
-    return;
-  }
-  _origApproveReview(id);
-};
-
-// 2. Offline Audio Mode: Convert Hindi/Regional Speech to Clean English & Sync Properly
-var _origQueueTrimmed = queueTrimmedAudio;
-queueTrimmedAudio = function() {
-  var inp = document.getElementById("offlineTrimmedText");
-  if (inp && inp.value.trim()) {
-    inp.value = toCleanEnglish(inp.value.trim());
-  }
-  _origQueueTrimmed();
-};
-
-syncOfflineBatch = function() {
-  var bd = getActiveBranchData();
-  if (!bd.offlineQueue.length) return;
-  var prevConfirm = accountState.confirmBeforeSave;
-  accountState.confirmBeforeSave = false;
-  var items = bd.offlineQueue.slice();
-  bd.offlineQueue = [];
-  setMode("live");
-
-  items.forEach(function(q) {
-    var parsed = parseMultiItemOrder(q.text, bd);
-    if (parsed.rows.length > 0) {
-      var tot = parsed.rows.reduce(function(s, r) { return s + r.sellPrice; }, 0);
-      var costT = parsed.rows.reduce(function(s, r) { return s + r.costTotal; }, 0);
-      var summary = parsed.rows.map(function(r) {
-        return (r.weightDisplay !== "0" ? r.weightDisplay : r.packDisplay) + " " + r.name;
-      }).join(", ");
-
-      prepareOrCommit({
-        kind: parsed.type === "Udhari" ? "Udhari (Credit)" : "Offline Sale",
-        customer: parsed.customer || "Walk-in Customer",
-        phone: "",
-        dueDate: parsed.dueDate || "",
-        items: summary,
-        type: parsed.type || "Cash",
-        baseAmount: tot,
-        discount: 0,
-        lineItems: parsed.rows.map(function(r) {
-          return { prodId: r.prodId, name: r.name, qty: r.qty, unit: r.unit, rate: r.rate, cost: Math.round(r.costTotal / Math.max(1, r.qty)) };
-        }),
-        costTotal: costT
-      });
-    } else {
-      processCommand(toCleanEnglish(q.text));
-    }
-  });
-
-  accountState.confirmBeforeSave = prevConfirm;
-  var cb = document.getElementById("confirmBeforeSaveToggle");
-  if (cb) cb.checked = prevConfirm;
-  saveState();
-  renderAll();
-  setAIResponse("✅ All Offline Audio entries synced in clean English to Khata & Udhari Book!", []);
-};
-
-// 3. Wispr Flow Direct Mode: Auto-translate Hindi/Bengali dictation into English before parsing
-parseWisprNow = function() {
-  clearTimeout(wisprTimer);
-  var inp = document.getElementById("wisprInput");
-  if (!inp) return;
-  var rawTxt = inp.value.trim();
-  if (!rawTxt) return;
-
-  var cleanEng = toCleanEnglish(rawTxt);
-  var status = document.getElementById("wisprStatus");
-  if (status) {
-    status.textContent = '✅ English Parsed: "' + cleanEng + '" — ready for next dictation.';
-  }
-  inp.value = "";
-  processCommand(cleanEng);
-  setTimeout(function() {
-    if (accountState && accountState.mode === "wispr") inp.focus();
-  }, 100);
+  _prevCommitUnified(openBillAfter);
 };
   
 </script>
