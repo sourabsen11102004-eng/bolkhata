@@ -4427,7 +4427,7 @@ renderAll();
   enforceSingleMasterUpdateSwitch();
   syncKhataToWhatsAppBox();
 
-  // === BOLKHATA AI: COMPLETE UPGRADE PACK ===
+  // === BOLKHATA AI: COMPLETE UPGRADE PACK (SAFE & CLEAN) ===
 
 var INDIAN_MARKET_CATALOG = [
   // Staples, Grains & Pulses
@@ -4501,7 +4501,7 @@ var INDIAN_MARKET_CATALOG = [
   { name: "Reynolds Ball Pen", brand: "Reynolds", family: "pen", category: "Stationery", unit: "pcs", marketPrice: 10, price: 10, cost: 7, aliases: ["pen", "ball pen", "kalam", "kolom", "eraser", "rubber", "sharpener"] }
 ];
 
-/* 1. Convert Hindi / Bengali Script & Digits into Clean English */
+// 1. Convert Hindi / Bengali Script & Digits into Clean English
 function toCleanEnglish(text) {
   var s = String(text || "");
 
@@ -4574,7 +4574,6 @@ function toCleanEnglish(text) {
     s = s.split(benDigits[d]).join(String(d));
   }
 
-  // Phonetic transliteration for any spoken Hindi/Bengali person name (e.g. राजू -> Raju)
   var cons = {
     "क":"k","ख":"kh","ग":"g","घ":"gh","ङ":"ng","च":"ch","छ":"chh","ज":"j","झ":"jh","ञ":"ny",
     "ट":"t","ठ":"th","ड":"d","ढ":"dh","ण":"n","त":"t","थ":"th","द":"d","ध":"dh","न":"n",
@@ -4615,7 +4614,6 @@ function toCleanEnglish(text) {
     }
   }
 
-  // Normalize Hinglish product words to clean English
   var englishPolish = [
     [/\bchini\b|\bcheeni\b/gi, "Sugar"],
     [/\baata\b|\bata\b/gi, "Atta"],
@@ -4636,9 +4634,8 @@ function toCleanEnglish(text) {
   return out.replace(/[^\x00-\x7F₹]/g, " ").replace(/\s+/g, " ").trim();
 }
 
-/* 2. Lookup Product in Shop Inventory OR Trained Indian Market Knowledge Base */
+// 2. Lookup Product in Shop Inventory OR Trained Indian Market Knowledge Base
 function resolveIndianProduct(termLower, bd) {
-  // First check shop's existing inventory
   for (var i = 0; i < bd.inventory.length; i++) {
     var inv = bd.inventory[i];
     var allInvTerms = [inv.name.toLowerCase()].concat(inv.aliases || []);
@@ -4646,7 +4643,6 @@ function resolveIndianProduct(termLower, bd) {
       return inv;
     }
   }
-  // Next check Trained Indian Market Catalog & auto-add to shop's product list!
   for (var j = 0; j < INDIAN_MARKET_CATALOG.length; j++) {
     var catItem = INDIAN_MARKET_CATALOG[j];
     var allCatTerms = [catItem.name.toLowerCase()].concat(catItem.aliases || []);
@@ -4675,7 +4671,7 @@ function resolveIndianProduct(termLower, bd) {
   return null;
 }
 
-/* 3. Build Multi-Item List with Weight (Kg/L or 0) & Quantity (Pack/Pcs) */
+// 3. Build Multi-Item List with Weight (Kg/L or 0) & Quantity (Pack/Pcs)
 function parseMultiItemOrder(rawText, bd) {
   var engText = toCleanEnglish(rawText);
   var norm = normalizeRegionalNumbers(engText.toLowerCase());
@@ -4683,7 +4679,6 @@ function parseMultiItemOrder(rawText, bd) {
   var isUdhari = /(udhari|udhar|credit|baaki|baki|khata|dega|degi)/i.test(norm);
   var dueDate = parseDueDateFromText(norm);
 
-  // Build master list of all known Indian market & inventory terms (longest first)
   var termMap = [];
   var seenTerms = {};
   var combinedList = (bd.inventory || []).concat(INDIAN_MARKET_CATALOG);
@@ -4699,7 +4694,6 @@ function parseMultiItemOrder(rawText, bd) {
   });
   termMap.sort(function(a, b) { return b.term.length - a.term.length; });
 
-  // Extract Customer Name (default: "Walk-in Customer")
   var customerName = extractCustomerName(engText, bd.inventory);
   if (!customerName) {
     var leadM = engText.match(/^([a-zA-Z]+)\s+\d+/);
@@ -4712,7 +4706,6 @@ function parseMultiItemOrder(rawText, bd) {
   }
   if (!customerName) customerName = "Walk-in Customer";
 
-  // Clean dates & rupees before matching product quantities
   var workText = norm
     .replace(/\b\d{1,2}\s*(?:jan|january|feb|february|mar|march|apr|april|may|jun|june|jul|july|aug|august|sep|sept|september|oct|october|nov|november|dec|december)\b/gi, " ")
     .replace(/\b\d+\s*(?:din|day|days)\s*(?:baad|later|mein|me)?\b/gi, " ")
@@ -4732,15 +4725,12 @@ function parseMultiItemOrder(rawText, bd) {
       var term = termMap[i].term;
       var escTerm = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-      // Pattern 1: "2 packet 5 kg atta" or "2 kg sugar" or "2 biscuit"
       var rxBefore = new RegExp("(?:(\\d+(?:\\.\\d+)?)\\s*(?:pack|packet|packets|pkt)\\s+)?(\\d+(?:\\.\\d+)?)\\s*" + unitRx + "?\\s*(?:of\\s+)?\\b" + escTerm + "\\b", "i");
       var m1 = chunk.match(rxBefore);
 
-      // Pattern 2: "atta 1 kg" or "biscuit 2 pack"
       var rxAfter = new RegExp("\\b" + escTerm + "\\b\\s*(\\d+(?:\\.\\d+)?)\\s*" + unitRx + "?", "i");
       var m2 = !m1 ? chunk.match(rxAfter) : null;
 
-      // Pattern 3: Bare item name ("sugar", "biscuit") -> default qty 1
       var rxBare = new RegExp("\\b" + escTerm + "\\b", "i");
       var m3 = (!m1 && !m2) ? chunk.match(rxBare) : null;
 
@@ -4784,7 +4774,6 @@ function parseMultiItemOrder(rawText, bd) {
           weightVal = totalWt + " " + displayU;
           billableUnits = totalWt;
         } else {
-          // Packet / Piece / Dozen item (e.g., Biscuit -> Weight = 0, Quantity = 2 pack)
           weightVal = "0";
           packQtyVal = rawQty;
           billableUnits = rawQty;
@@ -4805,7 +4794,6 @@ function parseMultiItemOrder(rawText, bd) {
           costTotal: costTotal
         });
 
-        // Re-check same chunk in case multiple items were spoken without commas ("2 kg sugar 1 kg atta")
         i = -1;
       }
     }
@@ -4819,7 +4807,7 @@ function parseMultiItemOrder(rawText, bd) {
   };
 }
 
-/* 4. Render & Manage the Dynamic Multi-Item Confirmation List */
+// 4. Render & Manage the Dynamic Multi-Item Confirmation List
 var activeConfirmRows = [];
 
 function renderConfirmItemsTable() {
@@ -4844,12 +4832,13 @@ function renderConfirmItemsTable() {
     '</tr></thead><tbody>';
 
   activeConfirmRows.forEach(function(r, idx) {
-    totalSell += Number(r.sellPrice || 0);
+    var safePrice = Number(r.sellPrice) || 0;
+    totalSell += safePrice;
     html += '<tr>' +
       '<td><strong>' + esc(r.name) + '</strong></td>' +
       '<td><span class="badge ' + (r.weightDisplay === "0" ? "b-amber" : "b-blue") + '">' + esc(r.weightDisplay) + '</span></td>' +
       '<td><strong>' + esc(r.packDisplay) + '</strong></td>' +
-      '<td><input type="number" value="' + r.sellPrice + '" min="0" style="width:82px;padding:4px 7px;font-weight:700;" onchange="updateConfirmRowPrice(' + idx + ', this.value)" /></td>' +
+      '<td><input type="number" value="' + safePrice + '" min="0" style="width:82px;padding:4px 7px;font-weight:700;" onchange="updateConfirmRowPrice(' + idx + ', this.value)" /></td>' +
       '<td><button class="btn-danger-soft" style="padding:3px 7px;" onclick="removeConfirmRow(' + idx + ')">✕</button></td>' +
     '</tr>';
   });
@@ -4886,7 +4875,7 @@ function removeConfirmRow(idx) {
   renderConfirmItemsTable();
 }
 
-/* Setup Clean Confirmation Box Layout (Hide Buying Price, Expiry, Mobile, Discount clutter) */
+// Setup Clean Confirmation Box Layout
 (function initCleanConfirmationLayout() {
   var billBody = document.getElementById("confirmBillBody");
   if (!billBody) return;
@@ -4908,7 +4897,6 @@ function removeConfirmRow(idx) {
     baseEl.parentElement.querySelector("label").textContent = "Total Selling Price (₹)";
   }
 
-  // Insert the dynamic multi-item table container right below the top customer/type grid
   var gridEl = billBody.querySelector(".confirm-grid");
   if (gridEl && !document.getElementById("cfItemsTableWrap")) {
     var tableWrap = document.createElement("div");
@@ -4916,7 +4904,6 @@ function removeConfirmRow(idx) {
     gridEl.parentElement.insertBefore(tableWrap, gridEl.nextSibling);
   }
 
-  // Update action buttons to clean Confirm & Add / Cancel
   var btns = billBody.querySelectorAll("button");
   btns.forEach(function(b) {
     var t = b.textContent || "";
@@ -4930,13 +4917,12 @@ function removeConfirmRow(idx) {
   });
 })();
 
-/* 5. Hook Voice/Text Command Pipeline to Use Indian Market Training & List Builder */
+// 5. Hook Voice/Text Command Pipeline
 var _prevProcessCmdAllInOne = processCommand;
 processCommand = function(rawText) {
   var lower = String(rawText || "").toLowerCase().trim();
   if (!lower) return;
 
-  // Voice confirmation if Confirmation Box is already open
   if (pendingEntry || pendingAIAction) {
     if (/^(yes|haan|ha|confirm|ok|theek hai|save karo|kar do|sahi hai)\b/i.test(lower)) {
       if (pendingAIAction) executePendingAIAction();
@@ -4949,7 +4935,6 @@ processCommand = function(rawText) {
     }
   }
 
-  // Let Q&A, Undo, Price Change, Expense, and Paid-Udhari commands pass through in clean English
   var engCommand = toCleanEnglish(rawText);
   if (tryHandleQuestion(engCommand)) return;
   if (/(^|\s)(undo|wapas|cancel last)(\s|$)/i.test(engCommand)) { undoLastEntry(); return; }
@@ -4973,7 +4958,6 @@ processCommand = function(rawText) {
                           pendingEntry !== null;
 
     if (confirmCardOpen) {
-      // Append newly spoken products to the existing confirmation list!
       parsed.rows.forEach(function(nr) { activeConfirmRows.push(nr); });
       if (parsed.customer && parsed.customer !== "Walk-in Customer") {
         document.getElementById("cfCustomer").value = parsed.customer;
@@ -5028,7 +5012,6 @@ processCommand = function(rawText) {
   return _prevProcessCmdAllInOne(engCommand);
 };
 
-/* Clean Buying Cost & Expiry out of any AI Action Confirmation */
 var _prevActionConfirmClean = openAIActionConfirm;
 openAIActionConfirm = function(kind, descHtml, fields, onConfirmFn) {
   var filtered = (fields || []).filter(function(f) {
@@ -5037,7 +5020,6 @@ openAIActionConfirm = function(kind, descHtml, fields, onConfirmFn) {
   _prevActionConfirmClean(kind, toCleanEnglish(descHtml), filtered, onConfirmFn);
 };
 
-/* Ensure every committed entry saves in clean English & resets activeConfirmRows */
 var _prevCommitClean = commitPendingEntry;
 commitPendingEntry = function(openBillAfter) {
   var cInput = document.getElementById("cfCustomer");
