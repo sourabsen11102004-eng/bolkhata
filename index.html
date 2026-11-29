@@ -7568,6 +7568,87 @@ renderReportsTab = function() {
 };
 
 renderReportsTab();
+
+  // === VOICE PARSER FIX: HINDI "की" AS KG + GHEE/ATTA SPLIT + "5 TARIKH DECEMBER" DUE DATE ===
+(function patchVoiceCommandForIndicSpeech() {
+  var _origParseDue = typeof parseDueDateFromText === "function" ? parseDueDateFromText : null;
+  parseDueDateFromText = function(text) {
+    var s = String(text || "").toLowerCase();
+    var months = {
+      jan: 0, january: 0, feb: 1, february: 1, mar: 2, march: 2, apr: 3, april: 3,
+      may: 4, jun: 5, june: 5, jul: 6, july: 6, aug: 7, august: 7,
+      sep: 8, sept: 8, september: 8, oct: 9, october: 9, nov: 10, november: 10, dec: 11, december: 11,
+      january_hi: 0, december_hi: 11
+    };
+    var hiMonths = {
+      "जनवरी": 0, "फरवरी": 1, "फ़रवरी": 1, "मार्च": 2, "अप्रैल": 3, "मई": 4, "जून": 5,
+      "जुलाई": 6, "अगस्त": 7, "सितंबर": 8, "सितम्बर": 8, "अक्टूबर": 9, "नवंबर": 10, "नवम्बर": 10, "दिसंबर": 11, "दिसम्बर": 11
+    };
+
+    var mDateMonth = s.match(/(\d{1,2})\s*(?:tarikh|tariq|tareekh|date|\s)?\s*(?:ko|ke|ka|ki|of)?\s*(january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec)\b/i);
+    var mMonthDate = !mDateMonth ? s.match(/\b(january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec)\s*(?:ki|ke|ka|of)?\s*(\d{1,2})\s*(?:tarikh|tariq|tareekh|date)?/i) : null;
+
+    var dayNum = 0, mIdx = -1;
+    if (mDateMonth) {
+      dayNum = parseInt(mDateMonth[1], 10);
+      mIdx = months[mDateMonth[2].toLowerCase()];
+    } else if (mMonthDate) {
+      mIdx = months[mMonthDate[1].toLowerCase()];
+      dayNum = parseInt(mMonthDate[2], 10);
+    } else {
+      Object.keys(hiMonths).forEach(function(hk) {
+        if (mIdx !== -1) return;
+        var rx1 = new RegExp("(\\d{1,2})\\s*(?:तारीख|तारिख|को|के|का|\\s)*" + hk);
+        var rx2 = new RegExp(hk + "\\s*(?:की|के|का|\\s)*(\\d{1,2})");
+        var r1 = s.match(rx1), r2 = s.match(rx2);
+        if (r1) { dayNum = parseInt(r1[1], 10); mIdx = hiMonths[hk]; }
+        else if (r2) { dayNum = parseInt(r2[1], 10); mIdx = hiMonths[hk]; }
+      });
+    }
+
+    if (dayNum >= 1 && dayNum <= 31 && mIdx >= 0) {
+      var now = new Date();
+      var yr = now.getFullYear();
+      var target = new Date(yr, mIdx, dayNum);
+      var todayMid = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      if (target < todayMid) target.setFullYear(yr + 1);
+      var iso = target.getFullYear() + "-" + String(target.getMonth() + 1).padStart(2, "0") + "-" + String(target.getDate()).padStart(2, "0");
+      return iso;
+    }
+
+    return _origParseDue ? _origParseDue(text) : "";
+  };
+
+  function normalizeIndicSpokenUnits(raw) {
+    var out = String(raw || "");
+    // Hindi "घी आटा" or "की घी आटा" -> "kg ghee aur atta"
+    out = out.replace(/(\d+(?:\.\d+)?)\s*(?:की|कि)\s*घी\s*आटा/gi, "$1 kg ghee and atta");
+    out = out.replace(/(\d+(?:\.\d+)?)\s*(?:की|कि)\s*(?=(?:atta|aata|sugar|chini|rice|chawal|dal|daal|salt|namak|ghee|oil|tel|potato|aloo|onion|pyaz|tomato|tamatar|surf)\b)/gi, "$1 kg ");
+    out = out.replace(/(\d+(?:\.\d+)?)\s*(?:तारीख|तारिख)/gi, "$1 tarikh");
+    return out;
+  }
+
+  var _origProcess = processCommand;
+  processCommand = function(rawText) {
+    var patched = normalizeIndicSpokenUnits(rawText);
+    var parsedDue = parseDueDateFromText(rawText) || parseDueDateFromText(patched);
+    _origProcess(patched);
+    if (pendingEntry && parsedDue) {
+      pendingEntry.dueDate = parsedDue;
+      var dueInp = document.getElementById("cfDueDate");
+      var dueWrap = document.getElementById("cfDueDateWrap");
+      if (dueInp) dueInp.value = parsedDue;
+      if (dueWrap) dueWrap.style.display = "block";
+    }
+  };
+
+  if (typeof runUnifiedVoiceBrain === "function") {
+    var _origUnified = runUnifiedVoiceBrain;
+    runUnifiedVoiceBrain = function(rawTranscript, sourceMode) {
+      return _origUnified(normalizeIndicSpokenUnits(rawTranscript), sourceMode);
+    };
+  }
+})();
   
 </script>
 </body>
