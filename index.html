@@ -850,21 +850,15 @@
   <!-- Top 2x2 Grid: Expiring Soon, Low Margin, Retention, Combo Offers -->
   <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap:16px; margin-bottom:20px;">
     
-    <!-- 1. Expiring Soon - Clearance Priority -->
+  <!-- 1. Expiring Soon - Clearance Priority -->
     <div style="background:#fff; border:1px solid #fed7aa; border-radius:14px; padding:15px;">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-        <strong style="color:#9a3412; font-size:15px;">⏳ Expiring Soon — Clearance Priority</strong>
-        <button onclick="addExpiringItem()" title="Add More Expiring Items" style="background:#ea580c; color:#fff; border:none; width:28px; height:28px; border-radius:50%; font-size:18px; font-weight:700; cursor:pointer; line-height:1;">+</button>
-      </div>
+      <strong style="color:#9a3412; font-size:15px; display:block; margin-bottom:10px;">⏳ Expiring Soon — Clearance Priority</strong>
       <div id="expiring-scroll-list" style="max-height:175px; overflow-y:auto; display:flex; flex-direction:column; gap:8px; padding-right:4px;"></div>
     </div>
 
     <!-- 2. Low Margin Product Alert -->
     <div style="background:#fff; border:1px solid #fde68a; border-radius:14px; padding:15px;">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-        <strong style="color:#92400e; font-size:15px;">📉 Low Margin Product Alert</strong>
-        <button onclick="addLowMarginItem()" title="Add More Low Margin Products" style="background:#d97706; color:#fff; border:none; width:28px; height:28px; border-radius:50%; font-size:18px; font-weight:700; cursor:pointer; line-height:1;">+</button>
-      </div>
+      <strong style="color:#92400e; font-size:15px; display:block; margin-bottom:10px;">📉 Low Margin Product Alert</strong>
       <div id="low-margin-scroll-list" style="max-height:175px; overflow-y:auto; display:flex; flex-direction:column; gap:8px; padding-right:4px;"></div>
     </div>
 
