@@ -617,19 +617,18 @@
         </div>
       </div>
     </div>
-    <!-- Product-Wise Buyer & Date History (A-Z Sorted + Dedicated Search) -->
+   <!-- Buyer History -->
 <div class="card">
   <div class="card-header">
     <div>
-      <h3>📋 Product Name List & Buyer History (A–Z)</h3>
-      <p style="font-size:0.81rem;color:var(--muted);">Select any product (sorted A–Z) to see which customer bought it, quantity, and purchase date.</p>
+      <h3>📋 Buyer History</h3>
     </div>
     <span class="badge b-blue" id="prodHistoryCountBadge">0 records</span>
   </div>
   <div class="filter-row">
-    <input type="text" id="prodBuyerSearch" class="search-input" placeholder="🔍 Search Product or Buyer Name (A–Z)..." oninput="renderProductBuyerHistory()" />
+    <input type="text" id="prodBuyerSearch" class="search-input" placeholder="🔍 Search Product or Buyer Name..." oninput="renderProductBuyerHistory()" />
     <select id="prodHistorySelect" style="min-width:210px;background:#f8fafc;font-weight:700;" onchange="renderProductBuyerHistory()">
-      <option value="ALL">📦 All Products (A–Z)</option>
+      <option value="ALL">📦 All Products</option>
     </select>
   </div>
   <div style="overflow-x:auto;">
@@ -3602,7 +3601,7 @@ function renderProductBuyerHistory() {
 
   var prevVal = sel.value || "ALL";
   var sortedProds = bd.inventory.slice().sort(function(a, b) { return String(a.name || "").localeCompare(String(b.name || "")); });
-  sel.innerHTML = '<option value="ALL">📦 All Products (A–Z)</option>' + sortedProds.map(function(p) {
+  sel.innerHTML = '<option value="ALL">📦 All Products</option>' + sortedProds.map(function(p) {
     return '<option value="' + esc(p.name) + '">' + esc(p.name) + '</option>';
   }).join("");
   sel.value = prevVal;
