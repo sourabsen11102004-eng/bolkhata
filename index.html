@@ -6202,6 +6202,129 @@ parseAndImportCustomerDiary = function(rawText) {
     document.head.appendChild(lnk);
   }
 })();
+  // === UPGRADE: TIME COLUMN + UDHARI CLEARED (PAID) SYNC IN DIARY IMPORT ===
+parseAndImportCustomerDiary = function(rawText) {
+  var bd = getActiveBranchData();
+  var lines = String(rawText || "").split(/\r?\n/);
+  var importedCount = 0;
+
+  lines.forEach(function(line, lineIdx) {
+    var trimmed = line.trim();
+    if (!trimmed || trimmed.length < 4) return;
+    if (/^(date|customer|phone|items|amount|type|---|:---)/i.test(trimmed)) return;
+
+    var parts = trimmed.indexOf("|") !== -1
+      ? trimmed.split("|").map(function(p) { return p.trim(); })
+      : null;
+
+    var entryDate = todayISO();
+    var entryTime = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    var customerName = "Walk-in Customer";
+    var phoneNum = "";
+    var itemsStr = "";
+    var totalAmt = 0;
+    var txType = "Cash";
+    var lineItems = [];
+    var costTotal = 0;
+
+    if (parts && parts.length >= 3) {
+      parts.forEach(function(col) {
+        if (!col) return;
+        var cleanCol = toCleanEnglish(col);
+        if (/^20\d{2}[-\/]\d{1,2}[-\/]\d{1,2}$/.test(col)) {
+          entryDate = col.replace(/\//g, "-");
+        } else if (/^\d{1,2}:\d{2}\s*(?:AM|PM)?$/i.test(col)) {
+          entryTime = col.toUpperCase();
+        } else if (/^(?:\+91[\-\s]?)?\d{10}$/.test(col.replace(/\s+/g, ""))) {
+          phoneNum = col.replace(/\s+/g, "");
+        } else if (/^(udhari|udhar|credit|baaki|baki|pending)$/i.test(cleanCol)) {
+          txType = "Udhari";
+        } else if (/^(paid|cleared|jama|settled)$/i.test(cleanCol)) {
+          txType = "Paid";
+        } else if (/^(cash|upi|online)$/i.test(cleanCol)) {
+          txType = "Cash";
+        } else if (/^(?:₹|rs\.?)?\s*\d+(?:\.\d+)?$/i.test(col)) {
+          totalAmt = parseFloat(col.replace(/[^\d\.]/g, "")) || 0;
+        } else if (customerName === "Walk-in Customer" && /^[a-zA-Z\s\.]{2,40}$/.test(cleanCol) && !/cleared|paid|entry/i.test(cleanCol)) {
+          customerName = toTitleCase(cleanCol);
+        } else if (!itemsStr) {
+          itemsStr = cleanCol;
+        }
+      });
+    }
+
+    if (totalAmt <= 0) return;
+
+    // Calculate accurate cost from catalog items so Profit/Loss graph shows true margins
+    var parsedOrder = parseMultiItemOrder(itemsStr, bd);
+    if (parsedOrder.rows.length > 0) {
+      costTotal = parsedOrder.rows.reduce(function(s, r) { return s + r.costTotal; }, 0);
+      lineItems = parsedOrder.rows.map(function(r) {
+        return { prodId: r.prodId, name: r.name, qty: r.qty, unit: r.unit, rate: r.rate, cost: Math.round(r.costTotal / Math.max(1, r.qty)) };
+      });
+    } else {
+      costTotal = /cleared|paid/i.test(itemsStr) ? totalAmt : Math.round(totalAmt * 0.8);
+    }
+
+    var txId = Date.now() + lineIdx + Math.floor(Math.random() * 10000);
+    bd.transactions = bd.transactions || [];
+    bd.transactions.unshift({
+      id: txId,
+      date: entryDate,
+      time: entryTime,
+      customer: customerName,
+      phone: phoneNum,
+      items: itemsStr || "Register Entry",
+      type: txType === "Udhari" ? "Udhari" : "Paid",
+      amount: totalAmt,
+      baseAmount: totalAmt,
+      discount: 0,
+      lineItems: lineItems,
+      costTotal: costTotal,
+      source: "Customer Diary Import"
+    });
+
+    bd.udhari = bd.udhari || [];
+    if (txType === "Udhari") {
+      bd.udhari.unshift({
+        id: txId + 1,
+        customer: customerName,
+        phone: phoneNum,
+        amount: totalAmt,
+        items: itemsStr,
+        date: entryDate,
+        dueDate: "",
+        status: "Pending"
+      });
+    } else if (txType === "Paid" && /cleared|paid/i.test(itemsStr)) {
+      // Mark matching previous Udhari of this customer as Cleared
+      bd.udhari.forEach(function(u) {
+        if (u.customer.toLowerCase() === customerName.toLowerCase() && u.status === "Pending") {
+          u.status = "Cleared";
+          u.clearedDate = entryDate;
+        }
+      });
+    }
+
+    if (phoneNum && customerName !== "Walk-in Customer") {
+      bd.customers = bd.customers || {};
+      bd.customers[customerName] = bd.customers[customerName] || {};
+      bd.customers[customerName].phone = phoneNum;
+    }
+
+    importedCount++;
+  });
+
+  saveState();
+  renderAll();
+  if (typeof syncKhataToWhatsAppBox === "function") syncKhataToWhatsAppBox();
+
+  var st = document.getElementById("unifiedUploadStatus");
+  if (st) {
+    st.style.display = "block";
+    st.innerHTML = '✅ <strong>' + importedCount + ' Six-Month Diary Entries Imported!</strong> Dates, Times, Profit Margins, Paid & Pending Udhari synced across Khata, Udhari Book & Reports.';
+  }
+};
 </script>
 </body>
 </html>
