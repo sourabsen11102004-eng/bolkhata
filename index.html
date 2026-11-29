@@ -5118,6 +5118,190 @@ commitPendingEntry = function(openBillAfter) {
   activeConfirmRows = [];
   _prevCommitFinal(openBillAfter);
 };
+  // === PATCH: UNIFIED ENGLISH + NAME + UDHARI FOR ALWAYS-ON, OFFLINE AUDIO & WISPR FLOW ===
+
+// 1. Always-On Counter: Rebind live mic + parse with Dynamic Name, English Output & Udhari
+handleCounterCapture = function(transcript) {
+  var engText = toCleanEnglish(transcript);
+  var lower = engText.toLowerCase().trim();
+  var bd = getActiveBranchData();
+
+  var hasNumber = /\d+|half|quarter/i.test(lower);
+  var hasBillWord = /(oil|sugar|rice|milk|atta|salt|biscuit|britannia|maggi|bread|paneer|banana|pencil|notebook|soap|surf|udhari|cash|pack|kg|litre|dal|potato|onion|tea)/i.test(lower);
+  if (!hasNumber && !hasBillWord) {
+    var feed = document.getElementById("counterFeedBox");
+    if (feed) {
+      feed.innerHTML = '<div style="color:var(--muted);padding:7px;background:#fff;border-radius:8px;border:1px solid var(--border);">🔇 <strong>Noise Ignored:</strong> "' + esc(engText) + '"</div>';
+    }
+    return;
+  }
+
+  var parsed = parseMultiItemOrder(transcript, bd);
+  if (parsed.rows.length > 0) {
+    var tot = parsed.rows.reduce(function(s, r) { return s + r.sellPrice; }, 0);
+    var costT = parsed.rows.reduce(function(s, r) { return s + r.costTotal; }, 0);
+    var summary = parsed.rows.map(function(r) {
+      return (r.weightDisplay !== "0" ? r.weightDisplay : r.packDisplay) + " " + r.name;
+    }).join(", ");
+
+    bd.reviewQueue.unshift({
+      id: Date.now(),
+      kind: "sale",
+      raw: engText,
+      customer: parsed.customer || "Walk-in Customer",
+      txType: parsed.type || "Cash",
+      dueDate: parsed.dueDate || "",
+      suggested: (parsed.customer || "Walk-in Customer") + " • " + summary + " [" + (parsed.type || "Cash") + "]",
+      amount: tot,
+      lineItems: parsed.rows.map(function(r) {
+        return { prodId: r.prodId, name: r.name, qty: r.qty, unit: r.unit, rate: r.rate, cost: Math.round(r.costTotal / Math.max(1, r.qty)) };
+      }),
+      costTotal: costT
+    });
+    saveState();
+    renderQueues();
+    renderAlwaysOnPanel();
+  }
+};
+
+// Re-bind Always-On Mic so it strictly calls the upgraded handleCounterCapture
+startAlwaysOnMic = function() {
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) return;
+  stopAlwaysOnMic();
+  try {
+    alwaysOnRecognition = new SR();
+    alwaysOnRecognition.lang = getSelectedLang();
+    alwaysOnRecognition.continuous = true;
+    alwaysOnRecognition.interimResults = false;
+    alwaysOnRecognition.onresult = function(e) {
+      var last = e.results[e.results.length - 1];
+      if (last && last.isFinal) {
+        handleCounterCapture(last[0].transcript);
+      }
+    };
+    alwaysOnRecognition.onend = function() {
+      if (accountState && accountState.alwaysOnConsent) {
+        try { alwaysOnRecognition.start(); } catch (err) {}
+      }
+    };
+    alwaysOnRecognition.start();
+  } catch (e) {}
+};
+
+// Upgrade Review Queue Approval (✓ Save) to preserve Customer Name & Udhari Type in 100% English
+var _origApproveReview = approveReview;
+approveReview = function(id) {
+  var bd = getActiveBranchData();
+  var idx = -1;
+  for (var i = 0; i < bd.reviewQueue.length; i++) {
+    if (bd.reviewQueue[i].id === id) { idx = i; break; }
+  }
+  if (idx === -1) return;
+  var item = bd.reviewQueue[idx];
+
+  if (item.kind === "sale") {
+    var prevConfirm = accountState.confirmBeforeSave;
+    accountState.confirmBeforeSave = false;
+    var cleanCust = toTitleCase(toCleanEnglish(item.customer || "Walk-in Customer")) || "Walk-in Customer";
+    var cleanItems = toCleanEnglish(item.suggested.replace(/^.*?•\s*/, "").replace(/\s*\[(Cash|Udhari)\]$/i, ""));
+
+    prepareOrCommit({
+      kind: item.txType === "Udhari" ? "Udhari (Credit)" : "Counter Sale",
+      customer: cleanCust,
+      phone: "",
+      dueDate: item.dueDate || "",
+      items: cleanItems,
+      type: item.txType || "Cash",
+      baseAmount: item.amount,
+      discount: 0,
+      lineItems: item.lineItems || [],
+      costTotal: item.costTotal || Math.round(item.amount * 0.82)
+    });
+
+    bd.reviewQueue.splice(idx, 1);
+    accountState.confirmBeforeSave = prevConfirm;
+    saveState();
+    renderAll();
+    return;
+  }
+  _origApproveReview(id);
+};
+
+// 2. Offline Audio Mode: Convert Hindi/Regional Speech to Clean English & Sync Properly
+var _origQueueTrimmed = queueTrimmedAudio;
+queueTrimmedAudio = function() {
+  var inp = document.getElementById("offlineTrimmedText");
+  if (inp && inp.value.trim()) {
+    inp.value = toCleanEnglish(inp.value.trim());
+  }
+  _origQueueTrimmed();
+};
+
+syncOfflineBatch = function() {
+  var bd = getActiveBranchData();
+  if (!bd.offlineQueue.length) return;
+  var prevConfirm = accountState.confirmBeforeSave;
+  accountState.confirmBeforeSave = false;
+  var items = bd.offlineQueue.slice();
+  bd.offlineQueue = [];
+  setMode("live");
+
+  items.forEach(function(q) {
+    var parsed = parseMultiItemOrder(q.text, bd);
+    if (parsed.rows.length > 0) {
+      var tot = parsed.rows.reduce(function(s, r) { return s + r.sellPrice; }, 0);
+      var costT = parsed.rows.reduce(function(s, r) { return s + r.costTotal; }, 0);
+      var summary = parsed.rows.map(function(r) {
+        return (r.weightDisplay !== "0" ? r.weightDisplay : r.packDisplay) + " " + r.name;
+      }).join(", ");
+
+      prepareOrCommit({
+        kind: parsed.type === "Udhari" ? "Udhari (Credit)" : "Offline Sale",
+        customer: parsed.customer || "Walk-in Customer",
+        phone: "",
+        dueDate: parsed.dueDate || "",
+        items: summary,
+        type: parsed.type || "Cash",
+        baseAmount: tot,
+        discount: 0,
+        lineItems: parsed.rows.map(function(r) {
+          return { prodId: r.prodId, name: r.name, qty: r.qty, unit: r.unit, rate: r.rate, cost: Math.round(r.costTotal / Math.max(1, r.qty)) };
+        }),
+        costTotal: costT
+      });
+    } else {
+      processCommand(toCleanEnglish(q.text));
+    }
+  });
+
+  accountState.confirmBeforeSave = prevConfirm;
+  var cb = document.getElementById("confirmBeforeSaveToggle");
+  if (cb) cb.checked = prevConfirm;
+  saveState();
+  renderAll();
+  setAIResponse("✅ All Offline Audio entries synced in clean English to Khata & Udhari Book!", []);
+};
+
+// 3. Wispr Flow Direct Mode: Auto-translate Hindi/Bengali dictation into English before parsing
+parseWisprNow = function() {
+  clearTimeout(wisprTimer);
+  var inp = document.getElementById("wisprInput");
+  if (!inp) return;
+  var rawTxt = inp.value.trim();
+  if (!rawTxt) return;
+
+  var cleanEng = toCleanEnglish(rawTxt);
+  var status = document.getElementById("wisprStatus");
+  if (status) {
+    status.textContent = '✅ English Parsed: "' + cleanEng + '" — ready for next dictation.';
+  }
+  inp.value = "";
+  processCommand(cleanEng);
+  setTimeout(function() {
+    if (accountState && accountState.mode === "wispr") inp.focus();
+  }, 100);
+};
   
 </script>
 </body>
