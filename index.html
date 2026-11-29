@@ -244,7 +244,7 @@
       <button class="tab-btn active" id="nav-home" onclick="switchTab('home')">🏠 Home</button>
       <button class="tab-btn" id="nav-products" onclick="switchTab('products')">📦 Products</button>
       <button class="tab-btn" id="nav-reports" onclick="switchTab('reports')">📊 Reports</button>
-      <button class="tab-btn" id="nav-suggestions" onclick="switchTab('suggestions')">📦 Smart Inventory & Dealer Hub</button>
+     <button class="nav-tab" onclick="switchTab('suggestions', this)">💡 Suggestion</button>
     </div>
     <div class="branch-bar">
       <select id="branchSelect" onchange="requestSwitchBranch(this.value)" style="padding:6px 10px;font-size:0.8rem;font-weight:700;"></select>
@@ -525,6 +525,34 @@
         <div id="udhariList"></div>
       </div>
     </div>
+    <!-- WhatsApp Auto-Bill & UPI Payment Sync (3-Layer Rectangular Box) -->
+  <div id="whatsapp-sync-card" style="margin-top:18px; background:#ffffff; border:1px solid #d1fae5; border-radius:14px; padding:16px; box-shadow:0 2px 8px rgba(0,0,0,0.04);">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+      <div style="display:flex; align-items:center; gap:8px;">
+        <span style="background:#25D366; color:#fff; font-weight:700; padding:4px 10px; border-radius:8px; font-size:13px;">WhatsApp</span>
+        <strong style="font-size:15px; color:#064e3b;">WhatsApp Auto-Bill & UPI Payment Sync</strong>
+      </div>
+      <button id="wa-sync-action-btn" disabled style="background:#9ca3af; color:#ffffff; border:none; padding:8px 14px; border-radius:8px; font-size:13px; font-weight:600; cursor:not-allowed; opacity:0.75;">
+        Send Auto-Bill on WhatsApp (Prototype Locked)
+      </button>
+    </div>
+
+    <!-- Headings Above 3-Layer Rectangular Box -->
+    <div style="display:grid; grid-template-columns: 1fr 1.4fr 1fr; gap:10px; background:#ecfdf5; padding:8px 12px; border-radius:8px 8px 0 0; border:1px solid #a7f3d0; font-size:12px; font-weight:700; color:#065f46; text-transform:uppercase;">
+      <div>Layer 1: Customer Name</div>
+      <div>Layer 2: Bill Box / Items</div>
+      <div>Layer 3: UPI Payment Sync</div>
+    </div>
+
+    <!-- Scrollable 3-Layer Rectangular Box (Auto-Updates Downward) -->
+    <div id="wa-three-layer-list" style="max-height:190px; overflow-y:auto; border:1px solid #a7f3d0; border-top:none; border-radius:0 0 8px 8px; background:#f9fafb;">
+      <div class="wa-layer-row" id="wa-placeholder-row" style="display:grid; grid-template-columns: 1fr 1.4fr 1fr; gap:10px; padding:10px 12px; border-bottom:1px dashed #d1d5db; font-size:13px; color:#6b7280;">
+        <div>----</div>
+        <div>----</div>
+        <div>----</div>
+      </div>
+    </div>
+  </div>
   </div>
 <!-- TAB 2: PRODUCTS -->
   <div id="tab-products" class="tab-content">
@@ -816,155 +844,157 @@
   </div>
 </div>
 
-<!-- TAB 4: SMART INVENTORY & DEALER HUB + BUSINESS INTELLIGENCE -->
+<!-- TAB 4: SUGGESTION (WITH SMART INVENTORY & DEALER HUB INSIDE) -->
 <div id="tab-suggestions" class="tab-content">
-  
-  <!-- PART A: BUSINESS INTELLIGENCE & REPORT INSIGHTS -->
-  <div class="card">
-    <div class="card-header">
-      <div>
-        <h3>🧠 Business Intelligence & Actionable Insights</h3>
-        <p style="font-size:0.81rem;color:var(--muted);">Live insights pulled from your Reports, Expiry Radar, Margins, Customer Retention & AI Combo Engine. Ask via <strong>🎤 Tap & Speak</strong> on Home anytime!</p>
+
+  <!-- Top 2x2 Grid: Expiring Soon, Low Margin, Retention, Combo Offers -->
+  <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap:16px; margin-bottom:20px;">
+    
+    <!-- 1. Expiring Soon - Clearance Priority -->
+    <div style="background:#fff; border:1px solid #fed7aa; border-radius:14px; padding:15px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <strong style="color:#9a3412; font-size:15px;">⏳ Expiring Soon — Clearance Priority</strong>
+        <button onclick="addExpiringItem()" title="Add More Expiring Items" style="background:#ea580c; color:#fff; border:none; width:28px; height:28px; border-radius:50%; font-size:18px; font-weight:700; cursor:pointer; line-height:1;">+</button>
       </div>
-      <span class="badge b-indigo">Synced with Tap & Speak AI</span>
+      <div id="expiring-scroll-list" style="max-height:175px; overflow-y:auto; display:flex; flex-direction:column; gap:8px; padding-right:4px;"></div>
     </div>
 
-    <div class="grid-equal">
-      <!-- 1. Expiring & Slow-Moving Clearance -->
-      <div style="background:#fffbeb;border:1px solid #fde68a;border-radius:12px;padding:12px;">
-        <strong style="font-size:0.86rem;color:#92400e;display:block;margin-bottom:6px;">⏳ Expiring Soon & Clearance Priority</strong>
-        <div id="biExpiringList"></div>
+    <!-- 2. Low Margin Product Alert -->
+    <div style="background:#fff; border:1px solid #fde68a; border-radius:14px; padding:15px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <strong style="color:#92400e; font-size:15px;">📉 Low Margin Product Alert</strong>
+        <button onclick="addLowMarginItem()" title="Add More Low Margin Products" style="background:#d97706; color:#fff; border:none; width:28px; height:28px; border-radius:50%; font-size:18px; font-weight:700; cursor:pointer; line-height:1;">+</button>
       </div>
-
-      <!-- 2. Low-Margin Product Alerts -->
-      <div style="background:#fef2f2;border:1px solid #fecaca;border-radius:12px;padding:12px;">
-        <strong style="font-size:0.86rem;color:var(--danger);display:block;margin-bottom:6px;">📉 Low-Margin Product Alerts</strong>
-        <div id="biLowMarginList"></div>
-      </div>
+      <div id="low-margin-scroll-list" style="max-height:175px; overflow-y:auto; display:flex; flex-direction:column; gap:8px; padding-right:4px;"></div>
     </div>
 
-    <div class="grid-equal" style="margin-top:12px;">
-      <!-- 3. Customer Retention Insights -->
-      <div style="background:#eef2ff;border:1px solid #c7d2fe;border-radius:12px;padding:12px;">
-        <strong style="font-size:0.86rem;color:var(--indigo);display:block;margin-bottom:6px;">👥 Customer Retention Insights (Inactive Regulars)</strong>
-        <div id="biRetentionList"></div>
-      </div>
-
-      <!-- 4. Smart Combo Offer Recommendations -->
-      <div style="background:#f0fdf4;border:1px solid #bbf7d0;border-radius:12px;padding:12px;">
-        <strong style="font-size:0.86rem;color:var(--success);display:block;margin-bottom:6px;">🎁 AI Combo Offer Suggestions (What & Why)</strong>
-        <div id="biComboOfferList"></div>
-      </div>
-    </div>
-  </div>
-
-  <!-- PART B: SMART INVENTORY & DEALER HUB (3 UNIFIED SECTIONS) -->
-  <div class="card">
-    <div class="card-header">
-      <div>
-        <h3>📦 Smart Inventory & Dealer Hub</h3>
-        <p style="font-size:0.81rem;color:var(--muted);">1. Low-Stock Restock Alerts • 2. Dealer Accepted Orders & Batch Tracker • 3. WhatsApp Auto-Billing</p>
-      </div>
-      <span class="badge b-amber">WhatsApp API: Preview / Inactive Mode</span>
-    </div>
-
-    <div class="grid-equal">
-      <!-- Left Column: Section 1 (Restock) + Section 2 (Dealer Accepted & Batch Status) -->
-      <div>
-        <!-- Section 1: Urgent Restock Alerts -->
-        <strong style="font-size:0.9rem;display:block;margin-bottom:8px;color:var(--danger);">1️⃣ Urgent Restock Alerts & Dealer Reorder</strong>
-        <div id="suggestionsRestockList" style="margin-bottom:14px;"></div>
-
-        <!-- Section 2: Dealer Accepted Orders & Batch Arrival Tracker (Dedicated Section inside same container) -->
-        <div style="background:#f8fafc;border:1px solid var(--border);border-left:5px solid var(--primary);border-radius:12px;padding:12px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
-            <strong style="font-size:0.88rem;color:var(--primary-dark);">2️⃣ Dealer Accepted Orders & Batch Arrival Status</strong>
-            <span class="badge b-blue" id="dealerBatchCountBadge">0 active orders</span>
-          </div>
-          <div class="inline-form" style="padding:8px;margin-bottom:8px;background:#fff;">
-            <input type="text" id="newDealerName" placeholder="Dealer Name (e.g. Sharma Distributors)" />
-            <input type="text" id="newDealerPart" placeholder="Items / Part (e.g. 20L Fortune Oil)" />
-            <select id="newDealerStatus" style="max-width:145px;">
-              <option value="In Transit">🚚 Aane Wala Hai</option>
-              <option value="Arrived">✅ Aa Chuka Hai</option>
-            </select>
-            <button class="btn-primary" style="padding:6px 10px;font-size:0.78rem;" onclick="addDealerOrderEntry()">+ Log</button>
-          </div>
-          <div id="dealerAcceptedOrdersList"></div>
+    <!-- 3. Customer Retention Incentive -->
+    <div style="background:#fff; border:1px solid #bbf7d0; border-radius:14px; padding:15px;">
+      <strong style="color:#166534; font-size:15px; display:block; margin-bottom:10px;">🎁 Customer Retention Incentive</strong>
+      <div style="max-height:175px; overflow-y:auto; display:flex; flex-direction:column; gap:8px; font-size:13px;">
+        <div style="background:#f0fdf4; padding:10px; border-radius:8px; border-left:3px solid #16a34a;">
+          <strong>Ramesh Ji (Regular Udhari):</strong> ₹1,500+ monthly bill par 500g Sugar free dein — timely payment boost hoga.
+        </div>
+        <div style="background:#f0fdf4; padding:10px; border-radius:8px; border-left:3px solid #16a34a;">
+          <strong>Weekend Repeat Buyers:</strong> ₹800 ke kirana basket par ₹25 instant UPI cashback coupon.
         </div>
       </div>
+    </div>
 
-      <!-- Right Column: Section 3 (WhatsApp Auto-Billing & Payment Sync) -->
-      <div style="background:#f0fdf4;border:2px dashed #16a34a;border-radius:13px;padding:14px;">
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
-          <strong style="color:var(--success);font-size:0.92rem;">3️⃣ 📲 WhatsApp Auto-Bill & UPI Payment Sync</strong>
-          <span class="badge b-red">Inactive (Demo Preview)</span>
+    <!-- 4. Combo Offers (AI word removed) -->
+    <div style="background:#fff; border:1px solid #bfdbfe; border-radius:14px; padding:15px;">
+      <strong style="color:#1e40af; font-size:15px; display:block; margin-bottom:10px;">🛍️ Combo Offers (What & Why)</strong>
+      <div style="max-height:175px; overflow-y:auto; display:flex; flex-direction:column; gap:8px; font-size:13px;">
+        <div style="background:#eff6ff; padding:10px; border-radius:8px; border-left:3px solid #2563eb;">
+          <strong>What:</strong> 5kg Atta + 1L Mustard Oil + 1kg Dal Combo (₹18 Off)<br>
+          <span style="color:#475569;"><strong>Why:</strong> High-demand staples ke saath low-margin oil move hota hai aur basket size 22% badhta hai.</span>
         </div>
-        <p style="font-size:0.8rem;color:#334155;margin-bottom:10px;">
-          When active, bills generated on Home automatically go to the customer's WhatsApp with their Gold/Silver loyalty discount applied and a direct UPI Pay button. Once paid, the ledger updates automatically.
-        </p>
-        <div id="whatsappPreviewCard" style="background:#fff;border:1px solid var(--border);border-radius:11px;padding:11px;font-size:0.82rem;margin-bottom:10px;">
-          <em>Generate any bill on Home tab to preview the WhatsApp invoice & simulated customer payment here!</em>
-        </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button class="btn-soft" onclick="showWhatsAppInactiveNotice()">📲 Send via WhatsApp (Inactive)</button>
-          <button class="btn-success" id="simWhatsappPayBtn" style="display:none;" onclick="simulateWhatsAppPayment()">✅ Simulate Customer UPI Payment</button>
+        <div style="background:#eff6ff; padding:10px; border-radius:8px; border-left:3px solid #2563eb;">
+          <strong>What:</strong> Tea Powder 250g + Marie Biscuit 2-Pack<br>
+          <span style="color:#475569;"><strong>Why:</strong> Evening rush hours mein fast impulse billing badhane ke liye.</span>
         </div>
       </div>
     </div>
   </div>
+
+  <!-- SMART INVENTORY & DEALER HUB (Inside Suggestion Tab) -->
+  <div style="background:#ffffff; border:1px solid #cbd5e1; border-radius:16px; padding:18px; box-shadow:0 3px 10px rgba(0,0,0,0.04);">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; border-bottom:1px solid #e2e8f0; padding-bottom:12px; margin-bottom:16px;">
+      <div>
+        <h3 style="margin:0; font-size:17px; color:#0f172a;">🚚 Smart Inventory & Dealer Hub</h3>
+        <span style="font-size:12px; color:#64748b;">Unlimited Restock Orders (20–30+ items) & Live Dealer Confirmation</span>
+      </div>
+      <button onclick="openAddRestockModal()" style="background:#0d9488; color:#fff; border:none; padding:9px 16px; border-radius:8px; font-weight:700; font-size:13px; cursor:pointer;">
+        + Add Order
+      </button>
+    </div>
+
+    <!-- Inline Add Order Bar -->
+    <div id="add-restock-bar" style="display:none; background:#f0fdfa; border:1px solid #99f6e4; padding:12px; border-radius:10px; margin-bottom:14px; gap:8px; flex-wrap:wrap; align-items:center;">
+      <input type="text" id="new-order-item" placeholder="Product Name (e.g. Fortune Oil 1L)" style="flex:2; min-width:160px; padding:8px; border:1px solid #cbd5e1; border-radius:6px;">
+      <input type="number" id="new-order-qty" placeholder="Qty (e.g. 25)" min="1" style="flex:1; min-width:90px; padding:8px; border:1px solid #cbd5e1; border-radius:6px;">
+      <input type="text" id="new-order-dealer" placeholder="Dealer Name (e.g. Metro Wholesale)" style="flex:1.5; min-width:140px; padding:8px; border:1px solid #cbd5e1; border-radius:6px;">
+      <button onclick="submitNewRestockOrder()" style="background:#0f766e; color:#fff; border:none; padding:8px 14px; border-radius:6px; font-weight:600; cursor:pointer;">Save to Urgent Restock</button>
+    </div>
+
+    <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap:16px;">
+      <!-- Urgent Restock List -->
+      <div>
+        <strong style="display:block; font-size:14px; color:#b91c1c; margin-bottom:8px;">🔥 Urgent Restock Queue (Scrollable)</strong>
+        <div id="urgent-restock-list" style="max-height:240px; overflow-y:auto; display:flex; flex-direction:column; gap:8px; padding-right:4px;"></div>
+      </div>
+
+      <!-- Dealer Acceptance & Arrival -->
+      <div>
+        <strong style="display:block; font-size:14px; color:#047857; margin-bottom:8px;">✅ Dealer Acceptance & Arrival</strong>
+        <div id="dealer-acceptance-list" style="max-height:240px; overflow-y:auto; display:flex; flex-direction:column; gap:8px; padding-right:4px;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Hidden legacy IDs taaki purana koi script null error na de -->
+  <div style="display:none;">
+    <div id="biExpiringList"></div>
+    <div id="biLowMarginList"></div>
+    <div id="biRetentionList"></div>
+    <div id="biComboOfferList"></div>
+    <div id="dealerAcceptedOrdersList"></div>
+    <span id="dealerBatchCountBadge"></span>
+    <div id="whatsappPreviewCard"></div>
+    <button id="simWhatsappPayBtn"></button>
+  </div>
+
 </div>
-
 <!-- MODALS -->
-<div class="modal-backdrop" id="billModal" onclick="if(event.target===this) closeModal('billModal')">
-  <div class="modal">
-    <h3>🧾 Customer Digital Bill</h3>
-    <div class="invoice-preview" id="billPreviewContent"></div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
-      <button class="btn-primary" onclick="printCurrentBillPDF()">📄 Download / Print PDF</button>
-      <button class="btn-dark" onclick="closeModal('billModal')">Close</button>
+  <div class="modal-backdrop" id="billModal" onclick="if(event.target===this) closeModal('billModal')">
+    <div class="modal">
+      <h3>🧾 Customer Digital Bill</h3>
+      <div class="invoice-preview" id="billPreviewContent"></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
+        <button class="btn-primary" onclick="printCurrentBillPDF()">🖨️ Download / Print PDF</button>
+        <button class="btn-dark" onclick="closeModal('billModal')">Close</button>
+      </div>
     </div>
   </div>
-</div>
 
-<div class="modal-backdrop" id="pnlModal" onclick="if(event.target===this) closeModal('pnlModal')">
-  <div class="modal">
-    <h3>📄 Profit & Loss Report</h3>
-    <div class="invoice-preview" id="pnlPreviewContent"></div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
-      <button class="btn-primary" onclick="printPnLPDF()">📄 Download / Print PDF</button>
-      <button class="btn-dark" onclick="closeModal('pnlModal')">Close</button>
+  <div class="modal-backdrop" id="pnlModal" onclick="if(event.target===this) closeModal('pnlModal')">
+    <div class="modal">
+      <h3>📊 Profit & Loss Report</h3>
+      <div class="invoice-preview" id="pnlPreviewContent"></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
+        <button class="btn-primary" onclick="printPnlPDF()">🖨️ Download / Print PDF</button>
+        <button class="btn-dark" onclick="closeModal('pnlModal')">Close</button>
+      </div>
     </div>
   </div>
-</div>
 
-<!-- Add / Edit Product Modal -->
-<div class="modal-backdrop" id="productModal" onclick="if(event.target===this) closeModal('productModal')">
-  <div class="modal">
-    <h3 id="prodModalTitle">📦 Add Product</h3>
-    <input type="hidden" id="pmId" />
-    <div class="form-group"><label>Product Name (with Brand & Variant)</label><input type="text" id="pmName" placeholder="e.g., Fortune Mustard Oil 1L" /></div>
-    <div class="grid-equal" style="gap:9px;">
-      <div class="form-group"><label>Category</label><select id="pmCategory"><option value="Grocery">Grocery / Kirana</option><option value="Dairy & Fresh">Dairy & Perishable</option><option value="Snacks">Snacks & Biscuits</option><option value="Stationery">Stationery</option><option value="Household">Household</option></select></div>
-      <div class="form-group"><label>Unit</label><select id="pmUnit"><option value="kg">kg</option><option value="L">L</option><option value="pack">pack</option><option value="pcs">pcs</option><option value="dozen">dozen</option></select></div>
-    </div>
-    <div class="grid-equal" style="gap:9px;">
-      <div class="form-group"><label>Buying Cost (₹)</label><input type="number" id="pmCost" min="1" /></div>
-      <div class="form-group"><label>Current Market Rate (₹)</label><input type="number" id="pmMarket" min="1" /></div>
-    </div>
-    <div class="grid-equal" style="gap:9px;">
-      <div class="form-group"><label>Your Shop Selling Price (₹)</label><input type="number" id="pmPrice" min="1" /></div>
-      <div class="form-group"><label>Initial Stock (Batch 1)</label><input type="number" id="pmStock" min="0" step="0.5" value="10" /></div>
-    </div>
-    <div class="form-group"><label>Batch 1 Expiry Date</label><input type="date" id="pmExpiry" /></div>
-    <div class="form-group"><label>Regional Keywords / Aliases (comma separated)</label><input type="text" id="pmAliases" placeholder="e.g., tel, sarso tel, mustard oil" /></div>
-    <div style="display:flex;gap:8px;justify-content:flex-end;">
-      <button class="btn-primary" onclick="saveProductModal()">✅ Save Product</button>
-      <button class="btn-dark" onclick="closeModal('productModal')">Cancel</button>
+  <!-- Add / Edit Product Modal -->
+  <div class="modal-backdrop" id="productModal" onclick="if(event.target===this) closeModal('productModal')">
+    <div class="modal">
+      <h3 id="prodModalTitle">📦 Add Product</h3>
+      <input type="hidden" id="pmId" />
+      <div class="form-group"><label>Product Name (with Brand & Variant)</label><input type="text" id="pmName" placeholder="e.g., Fortune Mustard Oil 1L" /></div>
+      <div class="grid-equal" style="gap:8px;">
+        <div class="form-group"><label>Category</label><select id="pmCategory"><option value="Grocery">Grocery / Kirana</option><option value="Dairy & Fresh">Dairy & Perishable</option><option value="Snacks & Beverages">Snacks & Beverages</option><option value="Personal & Home Care">Personal & Home Care</option><option value="Stationery">Stationery</option></select></div>
+        <div class="form-group"><label>Unit</label><select id="pmUnit"><option value="kg">kg</option><option value="L">L</option><option value="pack">pack</option><option value="pcs">pcs</option><option value="box">box</option></select></div>
+      </div>
+      <div class="grid-equal" style="gap:8px;">
+        <div class="form-group"><label>Buying Cost (₹)</label><input type="number" id="pmCost" min="1" /></div>
+        <div class="form-group"><label>Current Market Rate (₹)</label><input type="number" id="pmMarket" min="1" /></div>
+      </div>
+      <div class="grid-equal" style="gap:8px;">
+        <div class="form-group"><label>Your Shop Selling Price (₹)</label><input type="number" id="pmPrice" min="1" /></div>
+        <div class="form-group"><label>Initial Stock (Batch 1)</label><input type="number" id="pmStock" min="0" step="0.5" value="10" /></div>
+      </div>
+      <div class="form-group"><label>Batch 1 Expiry Date</label><input type="date" id="pmExpiry" /></div>
+      <div class="form-group"><label>Regional Keywords / Aliases (comma separated)</label><input type="text" id="pmAliases" placeholder="e.g., tel, sarso tel, mustard oil" /></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;">
+        <button class="btn-primary" onclick="saveProductModal()">💾 Save Product</button>
+        <button class="btn-dark" onclick="closeModal('productModal')">Cancel</button>
+      </div>
     </div>
   </div>
-</div>
-
+  
 <!-- Batch Management Modal -->
 <div class="modal-backdrop" id="batchModal" onclick="if(event.target===this) closeModal('batchModal')">
   <div class="modal">
@@ -3958,6 +3988,189 @@ renderAll = function() {
 
 /* Run initial upgraded render */
 renderAll();
+  // ==========================================
+// BOLKHATA AI - DRAFT FEATURES INTEGRATION
+// ==========================================
+var expiringItemsData = [
+  { name: "Amul Gold Milk 500ml", detail: "Expires Tomorrow • 8 Packets left" },
+  { name: "Britannia Bread 400g", detail: "Expires in 2 Days • 5 Packs left" },
+  { name: "Mother Dairy Curd 400g", detail: "Expires in 2 Days • 6 Cups left" },
+  { name: "Aashirvaad Paneer 200g", detail: "Expires in 3 Days • 4 Packs left" }
+];
+
+var lowMarginItemsData = [
+  { name: "Sugar (Loose 1kg)", margin: "3.5% Margin", tip: "Bundle with Tea" },
+  { name: "Tata Salt 1kg", margin: "4.0% Margin", tip: "High footfall anchor" },
+  { name: "Fortune Refined Oil 1L", margin: "4.2% Margin", tip: "Pair with Spices" },
+  { name: "Aashirvaad Atta 5kg", margin: "4.8% Margin", tip: "Upsell Ghee/Dal" }
+];
+
+var urgentRestockData = [
+  { id: 101, item: "Mustard Oil 1L Pouch", qty: 24, dealer: "Maa Tara Distributors", status: "Pending" },
+  { id: 102, item: "Basmati Rice 5kg Bag", qty: 15, dealer: "Bengal Agro Traders", status: "Pending" },
+  { id: 103, item: "Surf Excel 1kg", qty: 30, dealer: "HUL Wholesale Hub", status: "Pending" },
+  { id: 104, item: "Toor Dal 1kg Pack", qty: 20, dealer: "Kolkata Pulse Mart", status: "Pending" }
+];
+
+var dealerConfirmedData = [
+  { item: "Parle-G Family Pack", qty: 40, dealer: "Shree Balaji Agency", status: "Confirmed • Arriving 4 PM" },
+  { item: "Colgate MaxFresh 150g", qty: 18, dealer: "Metro FMCG Supply", status: "Confirmed • Dispatched" }
+];
+
+function renderSuggestionLists() {
+  var expBox = document.getElementById("expiring-scroll-list");
+  if (expBox) {
+    expBox.innerHTML = expiringItemsData.map(function(it) {
+      return '<div style="background:#fff7ed; padding:9px 11px; border-radius:8px; border-left:3px solid #ea580c; font-size:13px;">' +
+             '<strong>' + it.name + '</strong><div style="color:#9a3412; font-size:12px;">' + it.detail + '</div></div>';
+    }).join("");
+  }
+
+  var lmBox = document.getElementById("low-margin-scroll-list");
+  if (lmBox) {
+    lmBox.innerHTML = lowMarginItemsData.map(function(it) {
+      return '<div style="background:#fffbeb; padding:9px 11px; border-radius:8px; border-left:3px solid #d97706; font-size:13px; display:flex; justify-content:space-between; align-items:center;">' +
+             '<div><strong>' + it.name + '</strong><div style="color:#92400e; font-size:12px;">' + it.tip + '</div></div>' +
+             '<span style="background:#fef3c7; color:#92400e; padding:3px 7px; border-radius:6px; font-size:11px; font-weight:700;">' + it.margin + '</span></div>';
+    }).join("");
+  }
+}
+
+function addExpiringItem() {
+  var name = prompt("Expiring product ka naam likhein:");
+  if (!name) return;
+  var detail = prompt("Expiry & stock details (e.g. Expires in 2 Days • 10 Packs):", "Expires in 2 Days • Stock Alert");
+  expiringItemsData.unshift({ name: name, detail: detail || "Clearance Priority" });
+  renderSuggestionLists();
+}
+
+function addLowMarginItem() {
+  var name = prompt("Low margin product ka naam likhein:");
+  if (!name) return;
+  var margin = prompt("Margin % likhein (e.g. 3.8%):", "4.0%");
+  lowMarginItemsData.unshift({ name: name, margin: margin + " Margin", tip: "Bundle with high-margin item" });
+  renderSuggestionLists();
+}
+
+function renderDealerHub() {
+  var restockBox = document.getElementById("urgent-restock-list");
+  if (restockBox) {
+    restockBox.innerHTML = urgentRestockData.map(function(ord) {
+      return '<div style="background:#fef2f2; border:1px solid #fecaca; padding:10px 12px; border-radius:9px; display:flex; justify-content:space-between; align-items:center; gap:8px;">' +
+             '<div style="font-size:13px;"><strong>' + ord.item + '</strong> <span style="background:#fee2e2; color:#991b1b; padding:2px 6px; border-radius:5px; font-size:11px; font-weight:700;">Qty: ' + ord.qty + '</span>' +
+             '<div style="font-size:12px; color:#64748b;">Dealer: ' + ord.dealer + '</div></div>' +
+             '<button onclick="confirmRestockOrder(' + ord.id + ')" style="background:#16a34a; color:#fff; border:none; padding:7px 12px; border-radius:7px; font-size:12px; font-weight:700; cursor:pointer; white-space:nowrap;">Confirm Order</button>' +
+             '</div>';
+    }).join("");
+  }
+
+  var dealerBox = document.getElementById("dealer-acceptance-list");
+  if (dealerBox) {
+    dealerBox.innerHTML = dealerConfirmedData.map(function(d) {
+      return '<div style="background:#ecfdf5; border:1px solid #a7f3d0; padding:10px 12px; border-radius:9px; display:flex; justify-content:space-between; align-items:center; gap:8px;">' +
+             '<div style="font-size:13px;"><strong>' + d.item + '</strong> (Qty: ' + d.qty + ')' +
+             '<div style="font-size:12px; color:#065f46;">Dealer: ' + d.dealer + '</div></div>' +
+             '<span style="background:#10b981; color:#fff; padding:4px 9px; border-radius:6px; font-size:11px; font-weight:700;">' + d.status + '</span>' +
+             '</div>';
+    }).join("");
+  }
+}
+
+function openAddRestockModal() {
+  var bar = document.getElementById("add-restock-bar");
+  if (bar) bar.style.display = bar.style.display === "none" ? "flex" : "none";
+}
+
+function submitNewRestockOrder() {
+  var itemEl = document.getElementById("new-order-item");
+  var qtyEl = document.getElementById("new-order-qty");
+  var dealerEl = document.getElementById("new-order-dealer");
+  if (!itemEl || !itemEl.value.trim()) return;
+
+  urgentRestockData.unshift({
+    id: Date.now(),
+    item: itemEl.value.trim(),
+    qty: parseInt(qtyEl.value, 10) || 10,
+    dealer: dealerEl.value.trim() || "Primary Wholesale Dealer",
+    status: "Pending"
+  });
+
+  itemEl.value = "";
+  qtyEl.value = "";
+  dealerEl.value = "";
+  renderDealerHub();
+}
+
+function confirmRestockOrder(orderId) {
+  var idx = urgentRestockData.findIndex(function(o) { return o.id === orderId; });
+  if (idx === -1) return;
+  var confirmedOrder = urgentRestockData.splice(idx, 1)[0];
+  dealerConfirmedData.unshift({
+    item: confirmedOrder.item,
+    qty: confirmedOrder.qty,
+    dealer: confirmedOrder.dealer,
+    status: "Confirmed"
+  });
+  renderDealerHub();
+}
+
+function updateWhatsAppThreeLayerBox(customerName, billDetails, upiStatus) {
+  var list = document.getElementById("wa-three-layer-list");
+  if (!list) return;
+
+  var placeholder = document.getElementById("wa-placeholder-row");
+  if (placeholder) placeholder.remove();
+
+  var row = document.createElement("div");
+  row.className = "wa-layer-row";
+  row.style.cssText = "display:grid; grid-template-columns: 1fr 1.4fr 1fr; gap:10px; padding:10px 12px; border-bottom:1px solid #e5e7eb; font-size:13px; background:#ffffff;";
+  row.innerHTML =
+    '<div style="font-weight:600; color:#111827;">' + (customerName || "Walk-in Customer") + '</div>' +
+    '<div style="color:#374151;">' + (billDetails || "----") + '</div>' +
+    '<div style="font-weight:600; color:#059669;">' + (upiStatus || "Synced • Pending") + '</div>';
+
+  list.appendChild(row);
+  list.scrollTop = list.scrollHeight;
+}
+
+function syncKhataToWhatsAppBox() {
+  var list = document.getElementById("wa-three-layer-list");
+  var ledgerBody = document.getElementById("ledgerBody");
+  if (!list || !ledgerBody) return;
+  var rows = ledgerBody.querySelectorAll("tr");
+  if (!rows || rows.length === 0) return;
+
+  list.innerHTML = "";
+  for (var i = rows.length - 1; i >= 0; i--) {
+    var cells = rows[i].querySelectorAll("td");
+    if (cells.length >= 5) {
+      var cust = cells[1].textContent.trim() || "Walk-in Customer";
+      var items = cells[2].textContent.trim() + " (" + cells[4].textContent.trim() + ")";
+      var payType = cells[3].textContent.trim();
+      var statusText = payType.toLowerCase().indexOf("udhari") !== -1 ? "UPI Link Sent • Pending" : "UPI / Cash Synced ✓";
+      updateWhatsAppThreeLayerBox(cust, items, statusText);
+    }
+  }
+}
+
+function enforceSingleMasterUpdateSwitch() {
+  var style = document.createElement("style");
+  style.innerHTML = "#productMasterEditBtn, #tab-home .edit-btn, #tab-products .edit-btn, button[data-action='edit-home'], button[data-action='edit-product'] { display: none !important; }";
+  document.head.appendChild(style);
+}
+
+var _draftWrappedRenderAll = renderAll;
+renderAll = function() {
+  _draftWrappedRenderAll();
+  renderSuggestionLists();
+  renderDealerHub();
+  syncKhataToWhatsAppBox();
+};
+
+renderSuggestionLists();
+renderDealerHub();
+enforceSingleMasterUpdateSwitch();
+syncKhataToWhatsAppBox();
 </script>
 </body>
 </html>
