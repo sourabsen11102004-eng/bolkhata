@@ -244,7 +244,12 @@
       <button class="tab-btn active" id="nav-home" onclick="switchTab('home')">🏠 Home</button>
       <button class="tab-btn" id="nav-products" onclick="switchTab('products')">📦 Products</button>
       <button class="tab-btn" id="nav-reports" onclick="switchTab('reports')">📊 Reports</button>
-     <button class="nav-tab" onclick="switchTab('suggestions', this)">💡 Suggestion</button>
+    <button class="tab-btn" id="nav-suggestions" onclick="switchTab('suggestions')">💡 Suggestion</button>
+      <label class="switch-pill" style="background:#fffbeb; border-color:#f59e0b; padding:6px 12px;">
+        <input type="checkbox" id="topMasterEditSwitch" onchange="toggleTopMasterEdit()" />
+        🛠️ Master Edit
+      </label>
+      <button id="deleteAllDataBtn" class="btn-danger-soft" style="display:none; font-weight:700;" onclick="deleteAllPrototypeData()">🗑️ Delete All Data</button>
     </div>
     <div class="branch-bar">
       <select id="branchSelect" onchange="requestSwitchBranch(this.value)" style="padding:6px 10px;font-size:0.8rem;font-weight:700;"></select>
@@ -4183,6 +4188,56 @@ renderSuggestionLists();
 renderDealerHub();
 enforceSingleMasterUpdateSwitch();
 syncKhataToWhatsAppBox();
+  function toggleTopMasterEdit() {
+  var sw = document.getElementById("topMasterEditSwitch");
+  var delBtn = document.getElementById("deleteAllDataBtn");
+  if (sw && delBtn) {
+    delBtn.style.display = sw.checked ? "inline-block" : "none";
+  }
+}
+
+function deleteAllPrototypeData() {
+  if (isOverallView()) {
+    alert("Pehle kisi ek specific branch ko select karein.");
+    return;
+  }
+  if (!confirm("⚠️ Kya aap sach mein saara data (Customers, Products, Khata, Udhari, WhatsApp Bills) delete karke zero se start karna chahte hain?")) {
+    return;
+  }
+
+  var bd = getActiveBranchData();
+  bd.inventory = [];
+  bd.transactions = [];
+  bd.customers = [];
+  bd.udhari = {};
+  bd.expenses = [];
+  bd.combos = [];
+  bd.customOffers = [];
+  bd.offlineQueue = [];
+  bd.reviewQueue = [];
+  bd.dealerOrders = [];
+
+  if (typeof expiringItemsData !== "undefined") expiringItemsData = [];
+  if (typeof lowMarginItemsData !== "undefined") lowMarginItemsData = [];
+  if (typeof urgentRestockData !== "undefined") urgentRestockData = [];
+  if (typeof dealerConfirmedData !== "undefined") dealerConfirmedData = [];
+  lastWhatsAppBillTx = null;
+
+  var sw = document.getElementById("topMasterEditSwitch");
+  var delBtn = document.getElementById("deleteAllDataBtn");
+  if (sw) sw.checked = false;
+  if (delBtn) delBtn.style.display = "none";
+
+  saveState();
+  renderAll();
+
+  var waList = document.getElementById("wa-three-layer-list");
+  if (waList) {
+    waList.innerHTML = '<div style="padding:12px; font-size:13px; color:#6b7280; text-align:center;">No bills yet — Live Khata entries will auto-sync here chronologically.</div>';
+  }
+
+  setAIResponse("🗑️ <strong>All Data Deleted!</strong> Ab saare products, customers aur khata entries zero ho gayi hain—aap starting se sab kuch add kar sakte hain.", []);
+}
 </script>
 </body>
 </html>
