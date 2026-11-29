@@ -5381,6 +5381,148 @@ commitPendingEntry = function(openBillAfter) {
   activeConfirmRows = [];
   _prevCommitUnified(openBillAfter);
 };
+// === PATCH: OWNER MULTI-ITEM PURCHASE + PER-UNIT COST ("HAR KG KA DAM") + VOICE PROFIT % ===
+
+// 1. Add "har" (every/per), "dam", "rate", "profit", "percent" to non-name blocklist
+var _prevExtractNameBulk = extractDynamicCustomerName;
+extractDynamicCustomerName = function(rawText, bd) {
+  var cleaned = String(rawText || "").replace(/\b(har|per|every|dam|daam|rate|profit|margin|percent|percentage|kharida|khareeda|kharide|kharidi|maine|mera|meri)\b/gi, " ");
+  return _prevExtractNameBulk(cleaned, bd);
+};
+
+// 2. Smart Owner Stock Purchase + Per-Unit Cost + Voice Profit %
+tryHandleOwnerStockPurchase = function(rawText, bd) {
+  var eng = toCleanEnglish(rawText);
+  var lower = eng.toLowerCase();
+
+  // Detect Owner Purchase OR Profit-only voice command
+  var isOwnerBuy = /\b(purchased|kharida|khareeda|kharide|kharidi|stock\s*add|add\s*stock|maine\s+.*?\b(?:bori|peti|bundle|carton|pack|packet|kg|kilo|litre|l)\b|mera\s+.*?\b(?:bori|peti|bundle|carton)\b)\b/i.test(lower);
+  var profitMatch = lower.match(/(\d+(?:\.\d+)?)\s*(?:%|percent|percentage)\s*(?:ka\s+)?(?:profit|margin|commission)/i) ||
+                    lower.match(/(?:profit|margin|commission)\s*(?:of\s+)?(\d+(?:\.\d+)?)\s*(?:%|percent|percentage)?/i);
+
+  // Voice-only Profit % update (e.g. "20% profit lagao" or "sab par 25% profit")
+  if (!isOwnerBuy && profitMatch && !/(sold|diya|diye|udhari|udhar|customer)/i.test(lower)) {
+    var pctOnly = parseFloat(profitMatch[1]) || 0;
+    var pInp = document.getElementById("globalProfitPct");
+    if (pInp && typeof applyGlobalProfitRule === "function") {
+      pInp.value = pctOnly;
+      applyGlobalProfitRule();
+    }
+    return true;
+  }
+
+  if (!isOwnerBuy) return false;
+
+  var profitPct = profitMatch ? (parseFloat(profitMatch[1]) || 0) : 0;
+
+  // Split multiple purchased items by "and", "aur", commas
+  var segments = lower.split(/,|\+|\b(?:and|aur|ar|phir|fir)\b/i);
+  var updatedSummary = [];
+
+  segments.forEach(function(seg) {
+    seg = seg.trim();
+    if (!seg) return;
+
+    // Match: qty + unit + product name (e.g. "50 kg atta", "20 bori rice", "10 peti biscuit")
+    var itemM = seg.match(/(\d+(?:\.\d+)?)\s*(bori|peti|bundle|carton|pack|packet|packets|pkt|kg|kilo|l|litre|pcs)?\s+([a-zA-Z\s]{2,35})/i);
+    if (!itemM) return;
+
+    var qty = parseFloat(itemM[1]) || 1;
+    var unitWord = (itemM[2] || "pack").toLowerCase();
+    if (unitWord === "kilo") unitWord = "kg";
+    if (unitWord === "litre") unitWord = "L";
+    if (unitWord === "packet" || unitWord === "packets" || unitWord === "pkt") unitWord = "pack";
+
+    var rawProdWords = itemM[3]
+      .replace(/\b(purchased|kharida|khareeda|kharide|kharidi|hai|tha|stock|add|karo|mein|ka|ke|ki|aur|har|per|dam|daam|rate|rupees|rs|profit|percent)\b/gi, " ")
+      .replace(/\d+/g, " ")
+      .replace(/\s+/g, " ").trim();
+
+    if (!rawProdWords || rawProdWords.length < 2) return;
+
+    // Check if explicit per-unit rate is spoken ("har kg ka dam 20", "per kg 20", "rate 20", "20 rupees each")
+    var perUnitM = seg.match(/\b(?:har|per|each|rate|dam|daam)\s*(?:kg|kilo|l|litre|pack|packet|bori|peti|bundle|pcs|piece)?\s*(?:ka\s+)?(?:dam|daam|rate|price)?\s*(?:₹|rupees|rs\.?)?\s*(\d+(?:\.\d+)?)/i) ||
+                   seg.match(/(?:₹|rupees|rs\.?)\s*(\d+(?:\.\d+)?)\s*(?:per|each|har)/i);
+
+    // Check if total lump-sum rupees spoken without "har/per" (e.g. "50 kg atta 1000 rupees")
+    var totalPriceM = !perUnitM ? (seg.match(/(?:₹|rupees|rs\.?)\s*(\d+(?:\.\d+)?)/i) || seg.match(/\b(\d+(?:\.\d+)?)\s*(?:rupees|rs\.?)\b/i)) : null;
+
+    var exactUnitBuyCost = null;
+    if (perUnitM) {
+      // Exact per-unit price spoken -> DO NOT DIVIDE! Keep exact ₹20
+      exactUnitBuyCost = parseFloat(perUnitM[1]);
+    } else if (totalPriceM) {
+      var lump = parseFloat(totalPriceM[1]);
+      if (lump > 0 && lump !== qty) {
+        exactUnitBuyCost = +(lump / qty).toFixed(2);
+      }
+    }
+
+    // Resolve existing product or create new one
+    var prod = resolveIndianProduct(rawProdWords.toLowerCase(), bd);
+    if (!prod) {
+      var titleName = toTitleCase(rawProdWords);
+      prod = bd.inventory.filter(function(x) { return x.name.toLowerCase() === titleName.toLowerCase(); })[0];
+      if (!prod) {
+        prod = {
+          id: Date.now() + Math.floor(Math.random() * 10000),
+          name: titleName,
+          brand: "General",
+          family: titleName.toLowerCase(),
+          category: "Grocery",
+          unit: unitWord,
+          marketPrice: 0,
+          price: 0,
+          cost: 0,
+          aliases: [titleName.toLowerCase()],
+          batches: [],
+          soldQty: 0
+        };
+        bd.inventory.push(prod);
+      }
+    }
+
+    // Update Buying Cost if spoken
+    if (exactUnitBuyCost !== null && exactUnitBuyCost > 0) {
+      prod.cost = exactUnitBuyCost;
+    }
+
+    // Apply Profit % on Buying Cost if spoken (e.g. ₹20 + 20% = ₹24 Selling Price)
+    if (profitPct > 0 && Number(prod.cost || 0) > 0) {
+      var calcSell = Math.round(Number(prod.cost) * (1 + profitPct / 100));
+      prod.price = calcSell;
+      prod.marketPrice = calcSell;
+    }
+
+    prod.batches = prod.batches || [];
+    prod.batches.push({
+      batchId: "B" + (prod.batches.length + 1),
+      qty: qty,
+      cost: Number(prod.cost || 0),
+      price: Number(prod.price || 0),
+      expiryDate: addDaysISO(180),
+      addedDate: todayISO()
+    });
+
+    var detailStr = qty + " " + unitWord + " <strong>" + esc(prod.name) + "</strong>";
+    if (exactUnitBuyCost !== null) detailStr += " (Cost: ₹" + exactUnitBuyCost + "/" + unitWord + ")";
+    if (profitPct > 0 && prod.price > 0) detailStr += " → Sell: ₹" + prod.price + "/" + unitWord + " (+" + profitPct + "%)";
+    updatedSummary.push(detailStr);
+  });
+
+  if (!updatedSummary.length) return false;
+
+  // Also sync top Profit % box if spoken
+  if (profitPct > 0) {
+    var globalInp = document.getElementById("globalProfitPct");
+    if (globalInp) globalInp.value = profitPct;
+  }
+
+  saveState();
+  renderAll();
+  setAIResponse("📦 <strong>Owner Stock & Rates Updated:</strong> " + updatedSummary.join(" | "), []);
+  return true;
+};
   
 </script>
 </body>
