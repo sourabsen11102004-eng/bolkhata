@@ -245,11 +245,6 @@
       <button class="tab-btn" id="nav-products" onclick="switchTab('products')">📦 Products</button>
       <button class="tab-btn" id="nav-reports" onclick="switchTab('reports')">📊 Reports</button>
     <button class="tab-btn" id="nav-suggestions" onclick="switchTab('suggestions')">💡 Suggestion</button>
-      <label class="switch-pill" style="background:#fffbeb; border-color:#f59e0b; padding:6px 12px;">
-        <input type="checkbox" id="topMasterEditSwitch" onchange="toggleTopMasterEdit()" />
-        🛠️ Master Edit
-      </label>
-      <button id="deleteAllDataBtn" class="btn-danger-soft" style="display:none; font-weight:700;" onclick="deleteAllPrototypeData()">🗑️ Delete All Data</button>
     </div>
     <div class="branch-bar">
       <select id="branchSelect" onchange="requestSwitchBranch(this.value)" style="padding:6px 10px;font-size:0.8rem;font-weight:700;"></select>
@@ -651,6 +646,46 @@
     </table>
   </div>
 </div>
+    <!-- Bottom Rectangular Data Customization & Delete Box -->
+    <div style="background:#fffafa; border:1px solid #fecaca; border-radius:12px; padding:14px 18px; margin-top:14px;">
+      <div onclick="toggleCustomDeletePanel()" style="cursor:pointer; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+        <span style="font-size:0.9rem; font-weight:700; color:#b91c1c;">
+          🗑️ Want to delete the data? <span style="text-decoration:underline; color:#0f172a;">You can click here to customize all the data and delete.</span>
+        </span>
+        <span id="customDeleteArrow" style="font-size:0.8rem; font-weight:700; color:#b91c1c;">▼ Open</span>
+      </div>
+
+      <!-- Expandable Customization Options Inside Same Box -->
+      <div id="customDeletePanel" style="display:none; margin-top:14px; padding-top:12px; border-top:1px dashed #fca5a5;">
+        <p style="font-size:0.82rem; color:#475569; margin-bottom:10px;">
+          Select karein ki aap kaunsa data delete karna chahte hain:
+        </p>
+        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+          <button class="btn-danger-soft" style="font-weight:700;" onclick="askDeleteConfirmation('products')">
+            📦 Delete All Products Only
+          </button>
+          <button class="btn-danger-soft" style="font-weight:700;" onclick="askDeleteConfirmation('customers')">
+            👥 Delete All Customers Only
+          </button>
+          <button style="background:#dc2626; color:#fff; border:none; padding:8px 14px; border-radius:10px; font-weight:700;" onclick="askDeleteConfirmation('both')">
+            ⚠️ Delete Both (Products + Customers)
+          </button>
+        </div>
+
+        <!-- Step 2: Real Confirmation Box -->
+        <div id="deleteConfirmBox" style="display:none; margin-top:12px; padding:12px 14px; background:#fef2f2; border:2px solid #dc2626; border-radius:10px;">
+          <div id="deleteConfirmText" style="font-size:0.86rem; font-weight:700; color:#991b1b; margin-bottom:9px;"></div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button style="background:#dc2626; color:#fff; border:none; padding:7px 14px; border-radius:8px; font-weight:700;" onclick="executeCustomDataDelete()">
+              ✅ Yes, Really Delete
+            </button>
+            <button class="btn-dark" style="padding:7px 14px;" onclick="cancelDeleteConfirmation()">
+              ✕ Cancel
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 
   <!-- TAB 3: REPORTS -->
@@ -867,32 +902,16 @@
       <div id="low-margin-scroll-list" style="max-height:175px; overflow-y:auto; display:flex; flex-direction:column; gap:8px; padding-right:4px;"></div>
     </div>
 
-    <!-- 3. Customer Retention Incentive -->
+    <!-- 3. Customer Retention Incentive (Live Connected) -->
     <div style="background:#fff; border:1px solid #bbf7d0; border-radius:14px; padding:15px;">
       <strong style="color:#166534; font-size:15px; display:block; margin-bottom:10px;">🎁 Customer Retention Incentive</strong>
-      <div style="max-height:175px; overflow-y:auto; display:flex; flex-direction:column; gap:8px; font-size:13px;">
-        <div style="background:#f0fdf4; padding:10px; border-radius:8px; border-left:3px solid #16a34a;">
-          <strong>Ramesh Ji (Regular Udhari):</strong> ₹1,500+ monthly bill par 500g Sugar free dein — timely payment boost hoga.
-        </div>
-        <div style="background:#f0fdf4; padding:10px; border-radius:8px; border-left:3px solid #16a34a;">
-          <strong>Weekend Repeat Buyers:</strong> ₹800 ke kirana basket par ₹25 instant UPI cashback coupon.
-        </div>
-      </div>
+      <div id="retention-scroll-list" style="max-height:175px; overflow-y:auto; display:flex; flex-direction:column; gap:8px; padding-right:4px; font-size:13px;"></div>
     </div>
 
-    <!-- 4. Combo Offers (AI word removed) -->
+    <!-- 4. Combo Offers (Live Products Connected) -->
     <div style="background:#fff; border:1px solid #bfdbfe; border-radius:14px; padding:15px;">
       <strong style="color:#1e40af; font-size:15px; display:block; margin-bottom:10px;">🛍️ Combo Offers (What & Why)</strong>
-      <div style="max-height:175px; overflow-y:auto; display:flex; flex-direction:column; gap:8px; font-size:13px;">
-        <div style="background:#eff6ff; padding:10px; border-radius:8px; border-left:3px solid #2563eb;">
-          <strong>What:</strong> 5kg Atta + 1L Mustard Oil + 1kg Dal Combo (₹18 Off)<br>
-          <span style="color:#475569;"><strong>Why:</strong> High-demand staples ke saath low-margin oil move hota hai aur basket size 22% badhta hai.</span>
-        </div>
-        <div style="background:#eff6ff; padding:10px; border-radius:8px; border-left:3px solid #2563eb;">
-          <strong>What:</strong> Tea Powder 250g + Marie Biscuit 2-Pack<br>
-          <span style="color:#475569;"><strong>Why:</strong> Evening rush hours mein fast impulse billing badhane ke liye.</span>
-        </div>
-      </div>
+      <div id="combo-offers-scroll-list" style="max-height:175px; overflow-y:auto; display:flex; flex-direction:column; gap:8px; padding-right:4px; font-size:13px;"></div>
     </div>
   </div>
 
@@ -2779,7 +2798,11 @@
         '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">' +
           (isPending && !isOverallView() ? '<input type="date" value="' + esc(u.dueDate || "") + '" title="Set Due Date" style="padding:4px 6px;font-size:0.76rem;" data-c="' + esc(u.rawName) + '" onchange="updateUdhariDueDate(this.getAttribute(\'data-c\'), this.value)" />' : '') +
           (isPending ? '<button class="btn-soft" data-c="' + esc(u.rawName) + '" onclick="sendUdhariReminder(this.getAttribute(\'data-c\'))">🔔 Reminder</button>' : '') +
-         (isPending && !isOverallView() ? '<button class="btn-success" data-c="' + esc(u.rawName) + '" onclick="markUdhariPaidQuick(this.getAttribute(\'data-c\'))">✓ Paid</button>' : (!isPending ? '<span class="badge b-green">Paid</span>' : '')) +
+         (isPending && !isOverallView()
+            ? '<button class="btn-success" data-c="' + esc(u.rawName) + '" onclick="markUdhariPaidQuick(this.getAttribute(\'data-c\'))">✓ Paid</button>'
+            : (!isPending && !isOverallView()
+              ? '<span class="badge b-green">Paid</span> <button class="btn-danger-soft" style="padding:4px 8px;font-size:0.75rem;" data-c="' + esc(u.rawName) + '" onclick="markUdhariUnpaidQuick(this.getAttribute(\'data-c\'))">Non-Paid</button>'
+              : '<span class="badge b-green">Paid</span>')) +
         '</div></div>';
     }).join("") : '<p style="font-size:0.83rem;color:var(--muted);">No udhari yet. Speak <em>"Ramesh 350 udhari 20 Feb"</em> to record one.</p>';
   }
@@ -2797,9 +2820,46 @@
     speak(txt);
   }
   function markUdhariPaidQuick(name) {
+    if (isOverallView()) return;
     var bd = getActiveBranchData();
     var u = bd.udhari[name];
-    if (u && u.amount > 0) processCommand(name + " paid " + u.amount);
+    if (!u || u.amount <= 0) return;
+
+    u.lastPaidAmount = Number(u.amount || 0);
+    u.amount = 0;
+    u.dueDate = "";
+
+    (bd.transactions || []).forEach(function(tx) {
+      if (tx.customer && tx.customer.toLowerCase() === name.toLowerCase() && tx.type === "Udhari") {
+        tx.type = "Cash";
+        tx.wasUdhari = true;
+      }
+    });
+
+    saveState();
+    renderAll();
+    setAIResponse("✅ <strong>" + esc(name) + "</strong> ka udhari clear! Live Digital Khata aur WhatsApp Auto-Bill dono jagah <strong>Paid</strong> update ho gaya hai.", []);
+  }
+
+  function markUdhariUnpaidQuick(name) {
+    if (isOverallView()) return;
+    var bd = getActiveBranchData();
+    var u = bd.udhari[name];
+    if (!u) return;
+
+    var restored = 0;
+    (bd.transactions || []).forEach(function(tx) {
+      if (tx.customer && tx.customer.toLowerCase() === name.toLowerCase() && tx.wasUdhari && tx.type === "Cash") {
+        tx.type = "Udhari";
+        tx.wasUdhari = false;
+        restored += Number(tx.amount || 0);
+      }
+    });
+
+    u.amount = restored > 0 ? restored : Number(u.lastPaidAmount || 0);
+    saveState();
+    renderAll();
+    setAIResponse("↩️ <strong>" + esc(name) + "</strong> ko wapas <strong>Non-Paid (Udhari)</strong> mark kar diya gaya hai.", []);
   }
 
   /* Products Tab, Batch Manager & Smart AI Combos */
@@ -3990,254 +4050,382 @@ renderAll = function() {
 /* Run initial upgraded render */
 renderAll();
   // ==========================================
-// BOLKHATA AI - DRAFT FEATURES INTEGRATION
-// ==========================================
-var expiringItemsData = [
-  { name: "Amul Gold Milk 500ml", detail: "Expires Tomorrow • 8 Packets left" },
-  { name: "Britannia Bread 400g", detail: "Expires in 2 Days • 5 Packs left" },
-  { name: "Mother Dairy Curd 400g", detail: "Expires in 2 Days • 6 Cups left" },
-  { name: "Aashirvaad Paneer 200g", detail: "Expires in 3 Days • 4 Packs left" }
-];
+  // BOLKHATA AI - LIVE CONNECTED SUGGESTIONS & CUSTOM DELETE
+  // ==========================================
+  function renderSuggestionLists() {
+    var bd = getActiveBranchData();
 
-var lowMarginItemsData = [
-  { name: "Sugar (Loose 1kg)", margin: "3.5% Margin", tip: "Bundle with Tea" },
-  { name: "Tata Salt 1kg", margin: "4.0% Margin", tip: "High footfall anchor" },
-  { name: "Fortune Refined Oil 1L", margin: "4.2% Margin", tip: "Pair with Spices" },
-  { name: "Aashirvaad Atta 5kg", margin: "4.8% Margin", tip: "Upsell Ghee/Dal" }
-];
+    // 1. Expiring Soon (Live Inventory <= 5 days)
+    var expBox = document.getElementById("expiring-scroll-list");
+    if (expBox) {
+      var expItems = (bd.inventory || []).filter(function(i) {
+        return getTotalBatchStock(i) > 0 && daysUntil(getEarliestExpiry(i)) <= 5;
+      }).sort(function(a, b) {
+        return daysUntil(getEarliestExpiry(a)) - daysUntil(getEarliestExpiry(b));
+      });
 
-var urgentRestockData = [
-  { id: 101, item: "Mustard Oil 1L Pouch", qty: 24, dealer: "Maa Tara Distributors", status: "Pending" },
-  { id: 102, item: "Basmati Rice 5kg Bag", qty: 15, dealer: "Bengal Agro Traders", status: "Pending" },
-  { id: 103, item: "Surf Excel 1kg", qty: 30, dealer: "HUL Wholesale Hub", status: "Pending" },
-  { id: 104, item: "Toor Dal 1kg Pack", qty: 20, dealer: "Kolkata Pulse Mart", status: "Pending" }
-];
-
-var dealerConfirmedData = [
-  { item: "Parle-G Family Pack", qty: 40, dealer: "Shree Balaji Agency", status: "Confirmed • Arriving 4 PM" },
-  { item: "Colgate MaxFresh 150g", qty: 18, dealer: "Metro FMCG Supply", status: "Confirmed • Dispatched" }
-];
-
-function renderSuggestionLists() {
-  var expBox = document.getElementById("expiring-scroll-list");
-  if (expBox) {
-    expBox.innerHTML = expiringItemsData.map(function(it) {
-      return '<div style="background:#fff7ed; padding:9px 11px; border-radius:8px; border-left:3px solid #ea580c; font-size:13px;">' +
-             '<strong>' + it.name + '</strong><div style="color:#9a3412; font-size:12px;">' + it.detail + '</div></div>';
-    }).join("");
-  }
-
-  var lmBox = document.getElementById("low-margin-scroll-list");
-  if (lmBox) {
-    lmBox.innerHTML = lowMarginItemsData.map(function(it) {
-      return '<div style="background:#fffbeb; padding:9px 11px; border-radius:8px; border-left:3px solid #d97706; font-size:13px; display:flex; justify-content:space-between; align-items:center;">' +
-             '<div><strong>' + it.name + '</strong><div style="color:#92400e; font-size:12px;">' + it.tip + '</div></div>' +
-             '<span style="background:#fef3c7; color:#92400e; padding:3px 7px; border-radius:6px; font-size:11px; font-weight:700;">' + it.margin + '</span></div>';
-    }).join("");
-  }
-}
-
-function addExpiringItem() {
-  var name = prompt("Expiring product ka naam likhein:");
-  if (!name) return;
-  var detail = prompt("Expiry & stock details (e.g. Expires in 2 Days • 10 Packs):", "Expires in 2 Days • Stock Alert");
-  expiringItemsData.unshift({ name: name, detail: detail || "Clearance Priority" });
-  renderSuggestionLists();
-}
-
-function addLowMarginItem() {
-  var name = prompt("Low margin product ka naam likhein:");
-  if (!name) return;
-  var margin = prompt("Margin % likhein (e.g. 3.8%):", "4.0%");
-  lowMarginItemsData.unshift({ name: name, margin: margin + " Margin", tip: "Bundle with high-margin item" });
-  renderSuggestionLists();
-}
-
-function renderDealerHub() {
-  var restockBox = document.getElementById("urgent-restock-list");
-  if (restockBox) {
-    restockBox.innerHTML = urgentRestockData.map(function(ord) {
-      return '<div style="background:#fef2f2; border:1px solid #fecaca; padding:10px 12px; border-radius:9px; display:flex; justify-content:space-between; align-items:center; gap:8px;">' +
-             '<div style="font-size:13px;"><strong>' + ord.item + '</strong> <span style="background:#fee2e2; color:#991b1b; padding:2px 6px; border-radius:5px; font-size:11px; font-weight:700;">Qty: ' + ord.qty + '</span>' +
-             '<div style="font-size:12px; color:#64748b;">Dealer: ' + ord.dealer + '</div></div>' +
-             '<button onclick="confirmRestockOrder(' + ord.id + ')" style="background:#16a34a; color:#fff; border:none; padding:7px 12px; border-radius:7px; font-size:12px; font-weight:700; cursor:pointer; white-space:nowrap;">Confirm Order</button>' +
-             '</div>';
-    }).join("");
-  }
-
-  var dealerBox = document.getElementById("dealer-acceptance-list");
-  if (dealerBox) {
-    dealerBox.innerHTML = dealerConfirmedData.map(function(d) {
-      return '<div style="background:#ecfdf5; border:1px solid #a7f3d0; padding:10px 12px; border-radius:9px; display:flex; justify-content:space-between; align-items:center; gap:8px;">' +
-             '<div style="font-size:13px;"><strong>' + d.item + '</strong> (Qty: ' + d.qty + ')' +
-             '<div style="font-size:12px; color:#065f46;">Dealer: ' + d.dealer + '</div></div>' +
-             '<span style="background:#10b981; color:#fff; padding:4px 9px; border-radius:6px; font-size:11px; font-weight:700;">' + d.status + '</span>' +
-             '</div>';
-    }).join("");
-  }
-}
-
-function openAddRestockModal() {
-  var bar = document.getElementById("add-restock-bar");
-  if (bar) bar.style.display = bar.style.display === "none" ? "flex" : "none";
-}
-
-function submitNewRestockOrder() {
-  var itemEl = document.getElementById("new-order-item");
-  var qtyEl = document.getElementById("new-order-qty");
-  var dealerEl = document.getElementById("new-order-dealer");
-  if (!itemEl || !itemEl.value.trim()) return;
-
-  urgentRestockData.unshift({
-    id: Date.now(),
-    item: itemEl.value.trim(),
-    qty: parseInt(qtyEl.value, 10) || 10,
-    dealer: dealerEl.value.trim() || "Primary Wholesale Dealer",
-    status: "Pending"
-  });
-
-  itemEl.value = "";
-  qtyEl.value = "";
-  dealerEl.value = "";
-  renderDealerHub();
-}
-
-function confirmRestockOrder(orderId) {
-  var idx = urgentRestockData.findIndex(function(o) { return o.id === orderId; });
-  if (idx === -1) return;
-  var confirmedOrder = urgentRestockData.splice(idx, 1)[0];
-  dealerConfirmedData.unshift({
-    item: confirmedOrder.item,
-    qty: confirmedOrder.qty,
-    dealer: confirmedOrder.dealer,
-    status: "Confirmed"
-  });
-  renderDealerHub();
-}
-
-function syncKhataToWhatsAppBox() {
-  var list = document.getElementById("wa-three-layer-list");
-  if (!list) return;
-
-  var m = computeMetrics();
-  var chronoTxs = (m.branchTxs || []).slice().reverse().filter(function(t) {
-    return t.type !== "Expense";
-  });
-
-  var badge = document.getElementById("waSyncCountBadge");
-  if (!chronoTxs.length) {
-    if (badge) badge.textContent = "0 entries";
-    list.innerHTML = '<div style="padding:12px; font-size:13px; color:#6b7280; text-align:center;">No bills yet — Live Khata entries will auto-sync here chronologically.</div>';
-    return;
-  }
-
-  var groups = [];
-  var groupMap = {};
-  chronoTxs.forEach(function(tx) {
-    var displayName = (tx.customer || "Walk-in Customer").trim();
-    var key = displayName.toLowerCase();
-    if (!groupMap[key]) {
-      groupMap[key] = { customer: displayName, entries: [] };
-      groups.push(groupMap[key]);
+      if (!bd.inventory || !bd.inventory.length) {
+        expBox.innerHTML = '<div style="color:#64748b; font-size:12px; padding:8px;">Abhi koi product added nahi hai. Products tab mein items add karein.</div>';
+      } else if (!expItems.length) {
+        expBox.innerHTML = '<div style="color:#16a34a; font-size:12px; padding:8px;">✅ Koi bhi product agle 5 din mein expire nahi ho raha.</div>';
+      } else {
+        expBox.innerHTML = expItems.map(function(it) {
+          var dL = Math.max(0, daysUntil(getEarliestExpiry(it)));
+          var dayTxt = dL === 0 ? "Expires Today" : (dL === 1 ? "Expires Tomorrow" : "Expires in " + dL + " Days");
+          return '<div style="background:#fff7ed; padding:9px 11px; border-radius:8px; border-left:3px solid #ea580c; font-size:13px;">' +
+                 '<strong>' + esc(it.name) + '</strong><div style="color:#9a3412; font-size:12px;">' + dayTxt + ' • ' + getTotalBatchStock(it) + ' ' + esc(it.unit) + ' left</div></div>';
+        }).join("");
+      }
     }
-    groupMap[key].entries.push(tx);
-  });
 
-  if (badge) badge.textContent = groups.length + " customers • " + chronoTxs.length + " entries";
+    // 2. Low Margin Product Alert (Live Inventory < 16% margin)
+    var lmBox = document.getElementById("low-margin-scroll-list");
+    if (lmBox) {
+      var lmItems = (bd.inventory || []).filter(function(i) {
+        return i.price > 0 && ((i.price - i.cost) / i.price) * 100 < 16;
+      }).sort(function(a, b) {
+        return ((a.price - a.cost) / a.price) - ((b.price - b.cost) / b.price);
+      });
 
-  list.innerHTML = groups.map(function(g) {
-    var rowsHtml = g.entries.map(function(tx, idx) {
-      var isPending = tx.type === "Udhari";
-      var itemCount = (tx.lineItems && tx.lineItems.length) ? tx.lineItems.length : 1;
-      var dateTimeLabel = formatDateShort(tx.dateStr) + " • " + (tx.time || "");
-      var statusBadge = isPending
-        ? '<span class="badge b-red">Pending</span>'
-        : '<span class="badge b-green">Paid</span>';
+      if (!bd.inventory || !bd.inventory.length) {
+        lmBox.innerHTML = '<div style="color:#64748b; font-size:12px; padding:8px;">Abhi koi product added nahi hai.</div>';
+      } else if (!lmItems.length) {
+        lmBox.innerHTML = '<div style="color:#16a34a; font-size:12px; padding:8px;">✅ Sabhi products par healthy profit margin hai.</div>';
+      } else {
+        lmBox.innerHTML = lmItems.map(function(it) {
+          var pct = (((it.price - it.cost) / it.price) * 100).toFixed(1);
+          return '<div style="background:#fffbeb; padding:9px 11px; border-radius:8px; border-left:3px solid #d97706; font-size:13px; display:flex; justify-content:space-between; align-items:center;">' +
+                 '<div><strong>' + esc(it.name) + '</strong><div style="color:#92400e; font-size:12px;">Cost ₹' + it.cost + ' → Sell ₹' + it.price + '</div></div>' +
+                 '<span style="background:#fef3c7; color:#92400e; padding:3px 7px; border-radius:6px; font-size:11px; font-weight:700;">' + pct + '% Margin</span></div>';
+        }).join("");
+      }
+    }
 
-      return '<div style="display:grid; grid-template-columns: 1.1fr 1.1fr 1.8fr 1fr; gap:10px; padding:9px 12px; border-top:' + (idx === 0 ? "none" : "1px dashed #e2e8f0") + '; font-size:13px; align-items:center;">' +
-        '<div style="color:#475569; font-size:12px;">' + esc(dateTimeLabel) + '</div>' +
-        '<div>' + (idx === 0
-          ? '<strong style="color:#0f172a;">' + esc(g.customer) + '</strong>' + (g.entries.length > 1 ? ' <span class="badge b-blue">' + g.entries.length + ' visits</span>' : '')
-          : '<span style="color:#94a3b8; font-size:12px;">↳ Same Customer</span>') + '</div>' +
-        '<div><span class="badge b-indigo">' + itemCount + ' item' + (itemCount > 1 ? 's' : '') + '</span> <strong>₹' + tx.amount + '</strong><br><small style="color:#334155;">' + esc(tx.items) + '</small></div>' +
-        '<div>' + statusBadge + '</div>' +
-      '</div>';
+    // 3. Customer Retention Incentive (Live Customers & Udhari Connected)
+    var retBox = document.getElementById("retention-scroll-list");
+    if (retBox) {
+      var cards = [];
+      Object.keys(bd.udhari || {}).forEach(function(custName) {
+        var u = bd.udhari[custName];
+        if (u && Number(u.amount || 0) > 0) {
+          cards.push(
+            '<div style="background:#f0fdf4; padding:10px; border-radius:8px; border-left:3px solid #16a34a;">' +
+            '<strong>' + esc(custName) + ' (Pending Udhari ₹' + u.amount + '):</strong> Timely payment clear karne par agle bill par ₹20 cashback ya small freebie offer karein.</div>'
+          );
+        }
+      });
+
+      (bd.customers || []).slice().sort(function(a, b) {
+        return Number(b.totalSpend || 0) - Number(a.totalSpend || 0);
+      }).forEach(function(c) {
+        if (c.name && c.name !== "Walk-in Customer") {
+          cards.push(
+            '<div style="background:#f0fdf4; padding:10px; border-radius:8px; border-left:3px solid #16a34a;">' +
+            '<strong>' + esc(c.name) + ' (' + (c.visits || 1) + ' visits • ₹' + (c.totalSpend || 0) + '):</strong> Regular buyer retention ke liye next shopping par loyalty discount dein.</div>'
+          );
+        }
+      });
+
+      retBox.innerHTML = cards.length
+        ? cards.slice(0, 6).join("")
+        : '<div style="color:#64748b; font-size:12px; padding:8px;">Abhi koi customer record nahi hai. Home tab par customers ki billing ya udhari add karte hi unke real retention offers yahan dikhenge.</div>';
+    }
+
+    // 4. Combo Offers (What & Why — Strictly from Live Products)
+    var comboBox = document.getElementById("combo-offers-scroll-list");
+    if (comboBox) {
+      var prods = (bd.inventory || []).filter(function(i) { return getTotalBatchStock(i) > 0; });
+      if (prods.length < 2) {
+        comboBox.innerHTML = '<div style="color:#64748b; font-size:12px; padding:8px;">Combo suggestions ke liye Products tab mein kam se kam 2 products add karein.</div>';
+      } else {
+        var byMargin = prods.slice().sort(function(a, b) { return (b.price - b.cost) - (a.price - a.cost); });
+        var byExpiry = prods.slice().sort(function(a, b) { return daysUntil(getEarliestExpiry(a)) - daysUntil(getEarliestExpiry(b)); });
+
+        var dynamicCombos = [];
+        var pHigh = byMargin[0];
+        var pLow = byMargin[byMargin.length - 1];
+        if (pHigh && pLow && pHigh.id !== pLow.id) {
+          var off1 = Math.max(2, Math.floor(((pHigh.price - pHigh.cost) + (pLow.price - pLow.cost)) * 0.3));
+          dynamicCombos.push({
+            what: pHigh.name + " + " + pLow.name + " (₹" + off1 + " Off)",
+            why: "High-margin item (" + pHigh.name + ") ke saath " + pLow.name + " bundle karne se basket value aur net profit dono badhte hain."
+          });
+        }
+
+        var pExp = byExpiry[0];
+        var pPartner = byMargin.filter(function(x) { return x.id !== pExp.id; })[0];
+        if (pExp && pPartner && (!dynamicCombos.length || pExp.id !== pLow.id)) {
+          var off2 = Math.max(2, Math.floor(((pExp.price - pExp.cost) + (pPartner.price - pPartner.cost)) * 0.3));
+          dynamicCombos.push({
+            what: pExp.name + " + " + pPartner.name + " (₹" + off2 + " Off)",
+            why: pExp.name + " ki expiry jaldi hai—fast-moving " + pPartner.name + " ke saath combo banane se stock wastage bachega."
+          });
+        }
+
+        comboBox.innerHTML = dynamicCombos.map(function(cb) {
+          return '<div style="background:#eff6ff; padding:10px; border-radius:8px; border-left:3px solid #2563eb;">' +
+                 '<strong>What:</strong> ' + esc(cb.what) + '<br>' +
+                 '<span style="color:#475569;"><strong>Why:</strong> ' + esc(cb.why) + '</span></div>';
+        }).join("");
+      }
+    }
+  }
+
+  function renderDealerHub() {
+    var bd = getActiveBranchData();
+    if (!bd.manualRestockOrders) bd.manualRestockOrders = [];
+    if (!bd.dealerConfirmedOrders) bd.dealerConfirmedOrders = [];
+
+    var restockBox = document.getElementById("urgent-restock-list");
+    if (restockBox) {
+      var lowStockOrders = (bd.inventory || []).filter(function(i) {
+        return getTotalBatchStock(i) <= 10;
+      }).map(function(i) {
+        return {
+          id: "inv_" + i.id,
+          item: i.name,
+          qty: Math.max(10, 20 - Math.round(getTotalBatchStock(i))),
+          dealer: (i.brand || "Local Wholesale") + " Distributor",
+          isManual: false
+        };
+      });
+
+      var combined = bd.manualRestockOrders.concat(lowStockOrders);
+      restockBox.innerHTML = combined.length ? combined.map(function(ord) {
+        return '<div style="background:#fef2f2; border:1px solid #fecaca; padding:10px 12px; border-radius:9px; display:flex; justify-content:space-between; align-items:center; gap:8px;">' +
+               '<div style="font-size:13px;"><strong>' + esc(ord.item) + '</strong> <span style="background:#fee2e2; color:#991b1b; padding:2px 6px; border-radius:5px; font-size:11px; font-weight:700;">Qty: ' + ord.qty + '</span>' +
+               '<div style="font-size:12px; color:#64748b;">Dealer: ' + esc(ord.dealer) + '</div></div>' +
+               '<button onclick="confirmRestockOrder(\'' + ord.id + '\')" style="background:#16a34a; color:#fff; border:none; padding:7px 12px; border-radius:7px; font-size:12px; font-weight:700; cursor:pointer; white-space:nowrap;">Confirm Order</button>' +
+               '</div>';
+      }).join("") : '<div style="color:#64748b; font-size:12px; padding:8px;">Abhi koi urgent restock pending nahi hai.</div>';
+    }
+
+    var dealerBox = document.getElementById("dealer-acceptance-list");
+    if (dealerBox) {
+      dealerBox.innerHTML = bd.dealerConfirmedOrders.length ? bd.dealerConfirmedOrders.map(function(d) {
+        return '<div style="background:#ecfdf5; border:1px solid #a7f3d0; padding:10px 12px; border-radius:9px; display:flex; justify-content:space-between; align-items:center; gap:8px;">' +
+               '<div style="font-size:13px;"><strong>' + esc(d.item) + '</strong> (Qty: ' + d.qty + ')' +
+               '<div style="font-size:12px; color:#065f46;">Dealer: ' + esc(d.dealer) + '</div></div>' +
+               '<span style="background:#10b981; color:#fff; padding:4px 9px; border-radius:6px; font-size:11px; font-weight:700;">' + esc(d.status) + '</span>' +
+               '</div>';
+      }).join("") : '<div style="color:#64748b; font-size:12px; padding:8px;">Abhi koi dealer order confirmed nahi hai.</div>';
+    }
+  }
+
+  function openAddRestockModal() {
+    var bar = document.getElementById("add-restock-bar");
+    if (bar) bar.style.display = bar.style.display === "none" ? "flex" : "none";
+  }
+
+  function submitNewRestockOrder() {
+    var bd = getActiveBranchData();
+    if (!bd.manualRestockOrders) bd.manualRestockOrders = [];
+    var itemEl = document.getElementById("new-order-item");
+    var qtyEl = document.getElementById("new-order-qty");
+    var dealerEl = document.getElementById("new-order-dealer");
+    if (!itemEl || !itemEl.value.trim()) return;
+
+    bd.manualRestockOrders.unshift({
+      id: "man_" + Date.now(),
+      item: itemEl.value.trim(),
+      qty: parseInt(qtyEl.value, 10) || 10,
+      dealer: dealerEl.value.trim() || "Primary Wholesale Dealer",
+      isManual: true
+    });
+
+    itemEl.value = "";
+    qtyEl.value = "";
+    dealerEl.value = "";
+    saveState();
+    renderDealerHub();
+  }
+
+  function confirmRestockOrder(orderId) {
+    var bd = getActiveBranchData();
+    if (!bd.manualRestockOrders) bd.manualRestockOrders = [];
+    if (!bd.dealerConfirmedOrders) bd.dealerConfirmedOrders = [];
+
+    var idStr = String(orderId);
+    if (idStr.indexOf("man_") === 0) {
+      var idx = bd.manualRestockOrders.findIndex(function(o) { return String(o.id) === idStr; });
+      if (idx !== -1) {
+        var confirmedOrder = bd.manualRestockOrders.splice(idx, 1)[0];
+        bd.dealerConfirmedOrders.unshift({
+          item: confirmedOrder.item,
+          qty: confirmedOrder.qty,
+          dealer: confirmedOrder.dealer,
+          status: "Confirmed"
+        });
+      }
+    } else if (idStr.indexOf("inv_") === 0) {
+      var pid = Number(idStr.replace("inv_", ""));
+      var prod = (bd.inventory || []).filter(function(p) { return p.id === pid; })[0];
+      if (prod) {
+        bd.dealerConfirmedOrders.unshift({
+          item: prod.name,
+          qty: 20,
+          dealer: (prod.brand || "Local Wholesale") + " Distributor",
+          status: "Confirmed"
+        });
+      }
+    }
+    saveState();
+    renderDealerHub();
+  }
+
+  function syncKhataToWhatsAppBox() {
+    var list = document.getElementById("wa-three-layer-list");
+    if (!list) return;
+
+    var m = computeMetrics();
+    var chronoTxs = (m.branchTxs || []).slice().reverse().filter(function(t) {
+      return t.type !== "Expense";
+    });
+
+    var badge = document.getElementById("waSyncCountBadge");
+    if (!chronoTxs.length) {
+      if (badge) badge.textContent = "0 entries";
+      list.innerHTML = '<div style="padding:12px; font-size:13px; color:#6b7280; text-align:center;">No bills yet — Live Khata entries will auto-sync here chronologically.</div>';
+      return;
+    }
+
+    var groups = [];
+    var groupMap = {};
+    chronoTxs.forEach(function(tx) {
+      var displayName = (tx.customer || "Walk-in Customer").trim();
+      var key = displayName.toLowerCase();
+      if (!groupMap[key]) {
+        groupMap[key] = { customer: displayName, entries: [] };
+        groups.push(groupMap[key]);
+      }
+      groupMap[key].entries.push(tx);
+    });
+
+    if (badge) badge.textContent = groups.length + " customers • " + chronoTxs.length + " entries";
+
+    list.innerHTML = groups.map(function(g) {
+      var rowsHtml = g.entries.map(function(tx, idx) {
+        var isPending = tx.type === "Udhari";
+        var itemCount = (tx.lineItems && tx.lineItems.length) ? tx.lineItems.length : 1;
+        var dateTimeLabel = formatDateShort(tx.dateStr) + " • " + (tx.time || "");
+        var statusBadge = isPending
+          ? '<span class="badge b-red">Pending</span>'
+          : '<span class="badge b-green">Paid</span>';
+
+        return '<div style="display:grid; grid-template-columns: 1.1fr 1.1fr 1.8fr 1fr; gap:10px; padding:9px 12px; border-top:' + (idx === 0 ? "none" : "1px dashed #e2e8f0") + '; font-size:13px; align-items:center;">' +
+          '<div style="color:#475569; font-size:12px;">' + esc(dateTimeLabel) + '</div>' +
+          '<div>' + (idx === 0
+            ? '<strong style="color:#0f172a;">' + esc(g.customer) + '</strong>' + (g.entries.length > 1 ? ' <span class="badge b-blue">' + g.entries.length + ' visits</span>' : '')
+            : '<span style="color:#94a3b8; font-size:12px;">↳ Same Customer</span>') + '</div>' +
+          '<div><span class="badge b-indigo">' + itemCount + ' item' + (itemCount > 1 ? 's' : '') + '</span> <strong>₹' + tx.amount + '</strong><br><small style="color:#334155;">' + esc(tx.items) + '</small></div>' +
+          '<div>' + statusBadge + '</div>' +
+        '</div>';
+      }).join("");
+
+      return '<div style="background:#ffffff; border-bottom:1px solid #cbd5e1;">' + rowsHtml + '</div>';
     }).join("");
 
-    return '<div style="background:#ffffff; border-bottom:1px solid #cbd5e1;">' + rowsHtml + '</div>';
-  }).join("");
+    list.scrollTop = list.scrollHeight;
+  }
 
-  list.scrollTop = list.scrollHeight;
-}
+  function enforceSingleMasterUpdateSwitch() {
+    var style = document.createElement("style");
+    style.innerHTML = "#productMasterEditBtn, #tab-home .edit-btn, #tab-products .edit-btn, button[data-action='edit-home'], button[data-action='edit-product'] { display: none !important; }";
+    document.head.appendChild(style);
+  }
 
-function enforceSingleMasterUpdateSwitch() {
-  var style = document.createElement("style");
-  style.innerHTML = "#productMasterEditBtn, #tab-home .edit-btn, #tab-products .edit-btn, button[data-action='edit-home'], button[data-action='edit-product'] { display: none !important; }";
-  document.head.appendChild(style);
-}
+  var pendingDeleteScope = null;
 
-var _draftWrappedRenderAll = renderAll;
-renderAll = function() {
-  _draftWrappedRenderAll();
+  function toggleCustomDeletePanel() {
+    var panel = document.getElementById("customDeletePanel");
+    var arrow = document.getElementById("customDeleteArrow");
+    if (!panel) return;
+    var isOpen = panel.style.display === "block";
+    panel.style.display = isOpen ? "none" : "block";
+    if (arrow) arrow.textContent = isOpen ? "▼ Open" : "▲ Close";
+    if (isOpen) cancelDeleteConfirmation();
+  }
+
+  function askDeleteConfirmation(scope) {
+    if (isOverallView()) {
+      alert("Pehle upar se kisi ek specific branch ko select karein.");
+      return;
+    }
+    pendingDeleteScope = scope;
+    var box = document.getElementById("deleteConfirmBox");
+    var txt = document.getElementById("deleteConfirmText");
+    if (!box || !txt) return;
+
+    var labels = {
+      products: "Kya aap really saare PRODUCTS (inventory, batches aur combos) delete karna chahte hain? Customers aur Udhari safe rahenge.",
+      customers: "Kya aap really saare CUSTOMERS (khata bills, udhari book aur WhatsApp history) delete karna chahte hain? Products safe rahenge.",
+      both: "Kya aap really DONO (All Products + All Customers & Khata) permanently delete karna chahte hain? Yeh wapas undo nahi hoga!"
+    };
+
+    txt.textContent = "⚠️ " + (labels[scope] || "Are you sure you want to delete?");
+    box.style.display = "block";
+  }
+
+  function cancelDeleteConfirmation() {
+    pendingDeleteScope = null;
+    var box = document.getElementById("deleteConfirmBox");
+    if (box) box.style.display = "none";
+  }
+
+  function executeCustomDataDelete() {
+    if (!pendingDeleteScope || isOverallView()) return;
+    var bd = getActiveBranchData();
+    var scope = pendingDeleteScope;
+
+    if (scope === "products" || scope === "both") {
+      bd.inventory = [];
+      bd.combos = [];
+      bd.dealerOrders = [];
+      bd.manualRestockOrders = [];
+      bd.dealerConfirmedOrders = [];
+    }
+
+    if (scope === "customers" || scope === "both") {
+      bd.customers = [];
+      bd.transactions = [];
+      bd.udhari = {};
+      bd.expenses = [];
+      bd.customOffers = [];
+      bd.offlineQueue = [];
+      bd.reviewQueue = [];
+      lastWhatsAppBillTx = null;
+    }
+
+    cancelDeleteConfirmation();
+    var panel = document.getElementById("customDeletePanel");
+    var arrow = document.getElementById("customDeleteArrow");
+    if (panel) panel.style.display = "none";
+    if (arrow) arrow.textContent = "▼ Open";
+
+    saveState();
+    renderAll();
+
+    var doneMsg = scope === "products"
+      ? "🗑️ <strong>All Products Deleted!</strong> Saare products hat gaye hain (Customers & Udhari safe hain)."
+      : (scope === "customers"
+        ? "🗑️ <strong>All Customers & Khata Deleted!</strong> Saare customers aur bills hat gaye hain (Products safe hain)."
+        : "🗑️ <strong>All Products & Customers Deleted!</strong> Poora system zero se reset ho gaya hai.");
+
+    setAIResponse(doneMsg, []);
+  }
+
+  var _draftWrappedRenderAll = renderAll;
+  renderAll = function() {
+    _draftWrappedRenderAll();
+    renderSuggestionLists();
+    renderDealerHub();
+    syncKhataToWhatsAppBox();
+  };
+
   renderSuggestionLists();
   renderDealerHub();
+  enforceSingleMasterUpdateSwitch();
   syncKhataToWhatsAppBox();
-};
-
-renderSuggestionLists();
-renderDealerHub();
-enforceSingleMasterUpdateSwitch();
-syncKhataToWhatsAppBox();
-  function toggleTopMasterEdit() {
-  var sw = document.getElementById("topMasterEditSwitch");
-  var delBtn = document.getElementById("deleteAllDataBtn");
-  if (sw && delBtn) {
-    delBtn.style.display = sw.checked ? "inline-block" : "none";
-  }
-}
-
-function deleteAllPrototypeData() {
-  if (isOverallView()) {
-    alert("Pehle kisi ek specific branch ko select karein.");
-    return;
-  }
-  if (!confirm("⚠️ Kya aap sach mein saara data (Customers, Products, Khata, Udhari, WhatsApp Bills) delete karke zero se start karna chahte hain?")) {
-    return;
-  }
-
-  var bd = getActiveBranchData();
-  bd.inventory = [];
-  bd.transactions = [];
-  bd.customers = [];
-  bd.udhari = {};
-  bd.expenses = [];
-  bd.combos = [];
-  bd.customOffers = [];
-  bd.offlineQueue = [];
-  bd.reviewQueue = [];
-  bd.dealerOrders = [];
-
-  if (typeof expiringItemsData !== "undefined") expiringItemsData = [];
-  if (typeof lowMarginItemsData !== "undefined") lowMarginItemsData = [];
-  if (typeof urgentRestockData !== "undefined") urgentRestockData = [];
-  if (typeof dealerConfirmedData !== "undefined") dealerConfirmedData = [];
-  lastWhatsAppBillTx = null;
-
-  var sw = document.getElementById("topMasterEditSwitch");
-  var delBtn = document.getElementById("deleteAllDataBtn");
-  if (sw) sw.checked = false;
-  if (delBtn) delBtn.style.display = "none";
-
-  saveState();
-  renderAll();
-
-  var waList = document.getElementById("wa-three-layer-list");
-  if (waList) {
-    waList.innerHTML = '<div style="padding:12px; font-size:13px; color:#6b7280; text-align:center;">No bills yet — Live Khata entries will auto-sync here chronologically.</div>';
-  }
-
-  setAIResponse("🗑️ <strong>All Data Deleted!</strong> Ab saare products, customers aur khata entries zero ho gayi hain—aap starting se sab kuch add kar sakte hain.", []);
-}
 </script>
 </body>
 </html>
