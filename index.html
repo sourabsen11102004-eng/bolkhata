@@ -7387,6 +7387,46 @@ renderReportsTab = function() {
 });
 
 renderReportsTab();
+
+// === SAVED SHOP ACCOUNTS: LOGIN / DELETE OPTION ===
+openAuthModal = function() {
+  var users = getUsers();
+  var html = "";
+  if (users.length) {
+    html = '<div style="font-size:0.79rem;font-weight:700;color:var(--muted);margin-bottom:7px;">Saved Shop Accounts:</div>';
+    users.forEach(function(u) {
+      html += '<div class="item-row" style="padding:7px 10px;margin-bottom:6px;">' +
+        '<div><strong>' + esc(u.shopName) + '</strong> <small style="color:var(--muted);">(' + esc(u.name) + ')</small></div>' +
+        '<div style="display:flex;align-items:center;gap:6px;">' +
+          '<button class="btn-soft" data-uid="' + esc(u.id) + '" onclick="switchToUser(this.getAttribute(\'data-uid\'))">Login</button>' +
+          '<span style="color:var(--muted);font-weight:700;">/</span>' +
+          '<button class="btn-danger-soft" style="padding:6px 10px;font-size:0.8rem;" data-uid="' + esc(u.id) + '" onclick="deleteShopAccount(this.getAttribute(\'data-uid\'))">Delete</button>' +
+        '</div>' +
+      '</div>';
+    });
+  }
+  document.getElementById("existingProfilesBox").innerHTML = html;
+  document.getElementById("authModal").style.display = "flex";
+};
+
+function deleteShopAccount(id) {
+  var users = getUsers();
+  var target = users.filter(function(u) { return u.id === id; })[0];
+  if (!target) return;
+
+  if (!confirm('Kya aap "' + target.shopName + '" aur iska poora data permanently delete karna chahte hain?')) return;
+
+  var remaining = users.filter(function(u) { return u.id !== id; });
+  saveUsers(remaining);
+  safeStore.remove("bolkhata_acct_v9_" + id);
+
+  if (safeStore.get(ACTIVE_USER_KEY) === id) {
+    safeStore.remove(ACTIVE_USER_KEY);
+    currentUser = null;
+  }
+
+  openAuthModal();
+}
   
 </script>
 </body>
