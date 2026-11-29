@@ -6202,116 +6202,792 @@ parseAndImportCustomerDiary = function(rawText) {
     document.head.appendChild(lnk);
   }
 })();
-  // === UPGRADE: TIME COLUMN + UDHARI CLEARED (PAID) SYNC IN DIARY IMPORT ===
+ 
+  // === MASTER PATCH: DYNAMIC EDIT, SMART PRICING, MONTH-WISE BATCHES, ORANGE SOLD BOX, DIARY OCR/DATES, UDHARI & 24H BRIEF ===
+
+// 0. Repair legacy bd.udhari if corrupted as Array & ensure batch tracking fields
+function ensureBranchSchemaIntegrity(bd) {
+  if (!bd) return;
+  if (!bd.udhari || Array.isArray(bd.udhari)) {
+    var fixedObj = {};
+    if (Array.isArray(bd.udhari)) {
+      bd.udhari.forEach(function(u) {
+        if (!u || !u.customer) return;
+        var nm = toTitleCase(String(u.customer).trim());
+        if (!fixedObj[nm]) fixedObj[nm] = { amount: 0, dueDate: u.dueDate || "", phone: u.phone || "" };
+        if (u.status !== "Cleared") fixedObj[nm].amount += Number(u.amount || 0);
+      });
+    }
+    bd.udhari = fixedObj;
+  }
+  if (!Array.isArray(bd.customers)) {
+    var cArr = [];
+    if (bd.customers && typeof bd.customers === "object") {
+      Object.keys(bd.customers).forEach(function(k) {
+        var v = bd.customers[k] || {};
+        cArr.push({ id: Date.now() + Math.floor(Math.random() * 9999), name: k, phone: v.phone || "", visits: v.visits || 1, totalSpend: v.totalSpend || 0, lastVisit: v.lastVisit || todayISO() });
+      });
+    }
+    bd.customers = cArr;
+  }
+  (bd.inventory || []).forEach(function(item) {
+    ensureBatchTracking(item);
+  });
+}
+
+function ensureBatchTracking(item) {
+  if (!item) return;
+  item.batches = item.batches || [];
+  item.batches.forEach(function(b) {
+    var rem = Number(b.qty || 0);
+    if (b.initialQty === undefined || b.initialQty === null || Number(b.initialQty) < rem) {
+      var prevSold = Number(b.soldQty || 0);
+      b.initialQty = +(rem + prevSold).toFixed(2);
+    }
+    if (b.soldQty === undefined || b.soldQty === null) {
+      b.soldQty = Math.max(0, +(Number(b.initialQty) - rem).toFixed(2));
+    }
+    if (!b.addedDate) b.addedDate = todayISO();
+  });
+}
+
+function getBatchMonthLabel(dateStr) {
+  if (!dateStr) return "Current";
+  var d = new Date(dateStr + "T00:00:00");
+  if (isNaN(d.getTime())) return String(dateStr).slice(0, 7);
+  return d.toLocaleDateString("en-IN", { month: "short", year: "numeric" });
+}
+
+// 1. REPORTS -> MASTER UPDATE SWITCH -> "EDIT PRODUCT" & "EDIT UDHARI"
+(function upgradeMasterUpdateSwitchButtons() {
+  var drawer = document.getElementById("masterEditDrawer");
+  if (!drawer) return;
+  var btns = drawer.querySelectorAll("button");
+  btns.forEach(function(b) {
+    var txt = (b.textContent || "").trim();
+    if (/Go to Products/i.test(txt)) {
+      b.textContent = "✏️ Edit Product";
+      b.className = "btn-primary";
+      b.onclick = function() { openProductsInEditMode(); };
+    } else if (/Go to Home/i.test(txt)) {
+      b.textContent = "✏️ Edit Udhari & Due Dates";
+      b.className = "btn-soft";
+      b.onclick = function() {
+        switchTab("home");
+        var uEl = document.getElementById("udhariList");
+        if (uEl) uEl.scrollIntoView({ behavior: "smooth", block: "center" });
+      };
+    }
+  });
+})();
+
+function openProductsInEditMode() {
+  if (isOverallView()) {
+    alert("Switch to a specific branch to edit products.");
+    return;
+  }
+  productMasterEdit = true;
+  switchTab("products");
+  renderProductsTab();
+  var card = document.querySelector("#tab-products .card");
+  if (card) card.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+// 2. SMART PRICING CALCULATOR (% Profit Benefit / +₹ Fixed Profit / Fixed Selling Price)
+function computePriceFromRule(cost, mode, ruleVal, directSell) {
+  var c = Math.max(0, parseFloat(cost) || 0);
+  var r = parseFloat(ruleVal);
+  if (isNaN(r)) r = 0;
+  if (mode === "pct") return Math.round(c * (1 + r / 100));
+  if (mode === "fixedProfit") return Math.round(c + r);
+  return Math.max(0, Math.round(parseFloat(directSell) || r || c));
+}
+
+function onInlinePriceRuleChange(prodId, trigger) {
+  var costEl = document.getElementById("edCost_" + prodId);
+  var modeEl = document.getElementById("edMode_" + prodId);
+  var valEl = document.getElementById("edVal_" + prodId);
+  var sellEl = document.getElementById("edSell_" + prodId);
+  var prevEl = document.getElementById("edPrev_" + prodId);
+  if (!costEl || !modeEl || !valEl || !sellEl) return;
+
+  var cost = parseFloat(costEl.value) || 0;
+  var mode = modeEl.value;
+  var ruleVal = parseFloat(valEl.value) || 0;
+
+  if (trigger === "sell") {
+    modeEl.value = "fixedPrice";
+    var direct = parseFloat(sellEl.value) || 0;
+    valEl.value = direct;
+    if (prevEl) prevEl.textContent = "₹" + direct + " (Profit: ₹" + Math.round(direct - cost) + ")";
+    return;
+  }
+
+  var calcSell = computePriceFromRule(cost, mode, ruleVal, sellEl.value);
+  sellEl.value = calcSell;
+  if (prevEl) {
+    if (mode === "pct") prevEl.textContent = "₹" + calcSell + " (+" + ruleVal + "%)";
+    else if (mode === "fixedProfit") prevEl.textContent = "₹" + calcSell + " (+₹" + ruleVal + ")";
+    else prevEl.textContent = "₹" + calcSell + " (Fixed)";
+  }
+}
+
+function saveInlineProductRow(prodId, silent) {
+  if (isOverallView()) return;
+  var bd = getActiveBranchData();
+  var p = bd.inventory.filter(function(i) { return i.id === prodId; })[0];
+  if (!p) return;
+
+  var costEl = document.getElementById("edCost_" + prodId);
+  var modeEl = document.getElementById("edMode_" + prodId);
+  var valEl = document.getElementById("edVal_" + prodId);
+  var sellEl = document.getElementById("edSell_" + prodId);
+  var stockEl = document.getElementById("edStock_" + prodId);
+
+  if (costEl) p.cost = Math.max(0, parseFloat(costEl.value) || 0);
+  if (modeEl) p.priceMode = modeEl.value;
+  if (valEl) p.priceRuleVal = parseFloat(valEl.value) || 0;
+  if (sellEl) {
+    var sp = Math.max(0, parseFloat(sellEl.value) || 0);
+    p.price = sp;
+    p.marketPrice = sp;
+  }
+
+  ensureBatchTracking(p);
+  if (stockEl) {
+    var newRem = Math.max(0, parseFloat(stockEl.value) || 0);
+    var curRem = getTotalBatchStock(p);
+    var diff = +(newRem - curRem).toFixed(2);
+    if (diff !== 0) {
+      if (!p.batches.length) {
+        p.batches.push({ batchId: "B1", initialQty: newRem, qty: newRem, soldQty: 0, cost: p.cost, price: p.price, expiryDate: addDaysISO(180), addedDate: todayISO() });
+      } else {
+        var lastB = p.batches[p.batches.length - 1];
+        lastB.qty = Math.max(0, +(Number(lastB.qty || 0) + diff).toFixed(2));
+        if (diff > 0) lastB.initialQty = +(Number(lastB.initialQty || 0) + diff).toFixed(2);
+        else lastB.initialQty = Math.max(lastB.qty + Number(lastB.soldQty || 0), Number(lastB.initialQty || 0));
+      }
+    }
+  }
+
+  p.batches.forEach(function(b) {
+    b.cost = p.cost;
+    b.price = p.price;
+  });
+
+  if (!silent) {
+    saveState();
+    renderAll();
+    setAIResponse("✅ <strong>" + esc(p.name) + "</strong> updated! Buying Cost: ₹" + p.cost + " → Shop Selling Price: <strong>₹" + p.price + "</strong>.", []);
+  }
+}
+
+function saveAllInlineProductsAndExit() {
+  var bd = getActiveBranchData();
+  (bd.inventory || []).forEach(function(p) {
+    if (document.getElementById("edSell_" + p.id)) saveInlineProductRow(p.id, true);
+  });
+  productMasterEdit = false;
+  saveState();
+  renderAll();
+  setAIResponse("✅ All product prices, buying costs & batch stocks saved!", []);
+}
+
+// Upgrade Product Modal with Smart Pricing (% Profit / +₹ Fixed Profit / Fixed Price)
+(function upgradeProductModalPricingUI() {
+  var pmPrice = document.getElementById("pmPrice");
+  if (!pmPrice || document.getElementById("pmPricingBox")) return;
+  var priceGroup = pmPrice.closest(".form-group");
+  if (!priceGroup) return;
+
+  var box = document.createElement("div");
+  box.id = "pmPricingBox";
+  box.style.cssText = "background:#f0fdfa;border:1px solid #99f6e4;border-radius:10px;padding:10px;margin-bottom:10px;";
+  box.innerHTML =
+    '<div style="font-size:0.78rem;font-weight:700;color:#0f766e;margin-bottom:6px;">💰 Shop Selling Price Calculator (Auto from Buying Cost)</div>' +
+    '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">' +
+      '<select id="pmPriceMode" style="flex:1;min-width:130px;background:#fff;" onchange="recalcProductModalPrice()">' +
+        '<option value="pct">% Profit Benefit (e.g. 20%)</option>' +
+        '<option value="fixedProfit">+₹ Fixed Profit (e.g. +₹10)</option>' +
+        '<option value="fixedPrice">Fixed Selling Price (₹)</option>' +
+      '</select>' +
+      '<input type="number" id="pmPriceRuleVal" placeholder="e.g. 20 or 10" style="width:110px;background:#fff;" oninput="recalcProductModalPrice()" />' +
+      '<span id="pmCalcPreview" style="font-weight:800;color:#0f766e;font-size:0.9rem;">= ₹0</span>' +
+    '</div>';
+
+  priceGroup.parentElement.parentElement.insertBefore(box, priceGroup.parentElement);
+
+  var pmCost = document.getElementById("pmCost");
+  if (pmCost) pmCost.addEventListener("input", recalcProductModalPrice);
+  pmPrice.addEventListener("input", function() {
+    var mEl = document.getElementById("pmPriceMode");
+    var vEl = document.getElementById("pmPriceRuleVal");
+    var pvEl = document.getElementById("pmCalcPreview");
+    if (mEl) mEl.value = "fixedPrice";
+    if (vEl) vEl.value = pmPrice.value;
+    if (pvEl) pvEl.textContent = "= ₹" + (parseFloat(pmPrice.value) || 0);
+  });
+})();
+
+function recalcProductModalPrice() {
+  var cost = parseFloat((document.getElementById("pmCost") || {}).value) || 0;
+  var mode = (document.getElementById("pmPriceMode") || {}).value || "pct";
+  var val = parseFloat((document.getElementById("pmPriceRuleVal") || {}).value) || 0;
+  var sellInp = document.getElementById("pmPrice");
+  var mktInp = document.getElementById("pmMarket");
+  var prev = document.getElementById("pmCalcPreview");
+  var calc = computePriceFromRule(cost, mode, val, sellInp ? sellInp.value : 0);
+  if (sellInp && mode !== "fixedPrice") sellInp.value = calc;
+  if (mktInp && !mktInp.value) mktInp.value = calc;
+  if (prev) prev.textContent = "= ₹" + (mode === "fixedPrice" ? (parseFloat(sellInp.value) || 0) : calc);
+}
+
+var _origOpenProductModalMaster = openProductModal;
+openProductModal = function(prodId) {
+  _origOpenProductModalMaster(prodId);
+  var bd = getActiveBranchData();
+  var p = prodId ? bd.inventory.filter(function(i) { return i.id === prodId; })[0] : null;
+  var mEl = document.getElementById("pmPriceMode");
+  var vEl = document.getElementById("pmPriceRuleVal");
+  var prev = document.getElementById("pmCalcPreview");
+  if (p && mEl && vEl) {
+    mEl.value = p.priceMode || "pct";
+    vEl.value = (p.priceRuleVal !== undefined) ? p.priceRuleVal : (p.cost > 0 ? Math.round(((p.price - p.cost) / p.cost) * 100) : 20);
+    if (prev) prev.textContent = "= ₹" + (p.price || 0);
+  } else if (mEl && vEl) {
+    mEl.value = "pct";
+    vEl.value = 20;
+    if (prev) prev.textContent = "= ₹0";
+  }
+};
+
+var _origSaveProductModalMaster = saveProductModal;
+saveProductModal = function() {
+  var idVal = document.getElementById("pmId").value;
+  var mode = (document.getElementById("pmPriceMode") || {}).value || "fixedPrice";
+  var ruleVal = parseFloat((document.getElementById("pmPriceRuleVal") || {}).value) || 0;
+  _origSaveProductModalMaster();
+  var bd = getActiveBranchData();
+  var target = idVal ? bd.inventory.filter(function(i) { return i.id === Number(idVal); })[0] : bd.inventory[0];
+  if (target) {
+    target.priceMode = mode;
+    target.priceRuleVal = ruleVal;
+    ensureBatchTracking(target);
+    saveState();
+    renderProductsTab();
+  }
+};
+
+// 3. TRACK SOLD QTY PER BATCH ON FEFO DEDUCTION & NEW BATCH ARRIVALS
+deductStockFEFO = function(invItem, qtyToDeduct) {
+  if (!invItem || !invItem.batches) return;
+  ensureBatchTracking(invItem);
+  invItem.batches.sort(function(a, b) { return daysUntil(a.expiryDate) - daysUntil(b.expiryDate); });
+  var rem = qtyToDeduct;
+  for (var i = 0; i < invItem.batches.length && rem > 0; i++) {
+    var b = invItem.batches[i];
+    var take = Math.min(Number(b.qty || 0), rem);
+    b.qty = +(Number(b.qty || 0) - take).toFixed(2);
+    b.soldQty = +(Number(b.soldQty || 0) + take).toFixed(2);
+    rem = +(rem - take).toFixed(2);
+  }
+  invItem.soldQty = +(Number(invItem.soldQty || 0) + qtyToDeduct).toFixed(2);
+};
+
+var _origAddNewBatchMaster = addNewBatch;
+addNewBatch = function() {
+  _origAddNewBatchMaster();
+  var bd = getActiveBranchData();
+  var pid = Number((document.getElementById("bmProdId") || {}).value);
+  var p = bd.inventory.filter(function(i) { return i.id === pid; })[0];
+  if (p) {
+    ensureBatchTracking(p);
+    saveState();
+    renderProductsTab();
+  }
+};
+
+// 4. ENHANCED PRODUCTS TABLE (BUYING COST, 2-OPTION SELLING PRICE, BATCH COUNT, REMAINING STOCK & ORANGE SOLD BATCH BOX)
+renderProductsTab = function() {
+  var bd = getActiveBranchData();
+  ensureBranchSchemaIntegrity(bd);
+  bd.inventory.sort(function(a, b) { return String(a.name || "").localeCompare(String(b.name || "")); });
+
+  // Inject Edit Mode Banner when triggered from Reports -> Master Update Switch
+  var prodCard = document.querySelector("#tab-products .card");
+  var editBanner = document.getElementById("dynamicEditModeBanner");
+  var canEdit = productMasterEdit && !isOverallView();
+  if (prodCard) {
+    if (!editBanner) {
+      editBanner = document.createElement("div");
+      editBanner.id = "dynamicEditModeBanner";
+      editBanner.style.cssText = "display:none;background:#fffbeb;border:2px solid #f59e0b;border-radius:10px;padding:10px 14px;margin-bottom:10px;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;";
+      prodCard.insertBefore(editBanner, prodCard.firstChild);
+    }
+    if (canEdit) {
+      editBanner.style.display = "flex";
+      editBanner.innerHTML =
+        '<div><strong style="color:#92400e;">✏️ Dynamic Edit Mode Active (from Reports Master Update Switch)</strong><br><small style="color:#78350f;">Edit Buying Cost, % Profit / +₹ Profit / Fixed Selling Price, or Stock below, then click Save.</small></div>' +
+        '<div style="display:flex;gap:8px;"><button class="btn-success" onclick="saveAllInlineProductsAndExit()">💾 Save All & Done</button><button class="btn-danger-soft" onclick="productMasterEdit=false;renderProductsTab();">Cancel</button></div>';
+    } else {
+      editBanner.style.display = "none";
+    }
+  }
+
+  // Update Table Header dynamically for Batch Count + Remaining Stock + Orange Sold Batch Box
+  var theadRow = document.querySelector("#tab-products table thead tr");
+  if (theadRow) {
+    theadRow.innerHTML =
+      '<th>Product & Buying Cost</th>' +
+      '<th>Shop Selling Price</th>' +
+      '<th>Month-Wise Batches & Count</th>' +
+      '<th>Total & Remaining Stock</th>' +
+      '<th style="color:#c2410c;">Sold Batch (Orange)</th>' +
+      (canEdit ? '<th>Save / Edit / Delete</th>' : '');
+  }
+
+  var q = (document.getElementById("productSearch").value || "").toLowerCase();
+  var list = bd.inventory.filter(function(i) {
+    return i.name.toLowerCase().indexOf(q) !== -1 || (i.aliases || []).some(function(a) { return a.indexOf(q) !== -1; });
+  });
+  if (productFilter === "expiring") list = list.filter(function(i) { return daysUntil(getEarliestExpiry(i)) <= 7; });
+  if (productFilter === "low") list = list.filter(function(i) { return getTotalBatchStock(i) <= 10; });
+
+  document.getElementById("inventoryTableBody").innerHTML = list.length ? list.map(function(i) {
+    ensureBatchTracking(i);
+    var remStock = getTotalBatchStock(i);
+    var totalOrigStock = 0;
+    var totalSoldStock = 0;
+    var monthMap = {};
+
+    i.batches.forEach(function(b) {
+      var orig = Number(b.initialQty || b.qty || 0);
+      var rem = Number(b.qty || 0);
+      var sld = Math.max(0, +(orig - rem).toFixed(2));
+      totalOrigStock = +(totalOrigStock + orig).toFixed(2);
+      totalSoldStock = +(totalSoldStock + sld).toFixed(2);
+
+      var mKey = getBatchMonthLabel(b.addedDate);
+      if (!monthMap[mKey]) monthMap[mKey] = { total: 0, rem: 0, sold: 0 };
+      monthMap[mKey].total = +(monthMap[mKey].total + orig).toFixed(2);
+      monthMap[mKey].rem = +(monthMap[mKey].rem + rem).toFixed(2);
+      monthMap[mKey].sold = +(monthMap[mKey].sold + sld).toFixed(2);
+    });
+
+    // Fallback if item.soldQty was incremented without batch breakdown
+    if (totalSoldStock === 0 && Number(i.soldQty || 0) > 0) {
+      totalSoldStock = Number(i.soldQty);
+      totalOrigStock = +(remStock + totalSoldStock).toFixed(2);
+    }
+
+    var pMode = i.priceMode || "pct";
+    var pRuleVal = (i.priceRuleVal !== undefined) ? i.priceRuleVal : (i.cost > 0 ? Math.round(((i.price - i.cost) / i.cost) * 100) : 20);
+    var profitDiff = Math.round(Number(i.price || 0) - Number(i.cost || 0));
+    var profitPctDisp = i.cost > 0 ? Math.round((profitDiff / i.cost) * 100) : 0;
+
+    // Column 1: Product & Intelligent Buying Cost
+    var col1 = '<strong>' + esc(i.name) + '</strong><br><small style="color:var(--muted);">' + esc(i.category) + '</small>';
+    if (canEdit) {
+      col1 += '<div style="margin-top:5px;display:flex;align-items:center;gap:4px;"><small style="font-weight:700;color:#0f766e;">Buy ₹</small><input type="number" id="edCost_' + i.id + '" value="' + Number(i.cost || 0) + '" min="0" style="width:74px;padding:4px 6px;font-weight:700;" oninput="onInlinePriceRuleChange(' + i.id + ',\'cost\')" /></div>';
+    } else {
+      col1 += '<div style="margin-top:3px;"><span class="badge b-blue">Buy Cost: ₹' + Number(i.cost || 0) + '/' + esc(i.unit) + '</span></div>';
+    }
+
+    // Column 2: Shop Selling Price (2-option % Profit / +₹ Fixed Profit + Live ₹ Box below)
+    var col2 = '';
+    if (canEdit) {
+      col2 =
+        '<div style="display:flex;flex-direction:column;gap:5px;min-width:195px;">' +
+          '<div style="display:flex;gap:4px;align-items:center;">' +
+            '<select id="edMode_' + i.id + '" style="padding:4px 5px;font-size:0.75rem;" onchange="onInlinePriceRuleChange(' + i.id + ',\'mode\')">' +
+              '<option value="pct"' + (pMode === "pct" ? " selected" : "") + '>% Benefit</option>' +
+              '<option value="fixedProfit"' + (pMode === "fixedProfit" ? " selected" : "") + '>+₹ Profit</option>' +
+              '<option value="fixedPrice"' + (pMode === "fixedPrice" ? " selected" : "") + '>Fixed ₹</option>' +
+            '</select>' +
+            '<input type="number" id="edVal_' + i.id + '" value="' + pRuleVal + '" style="width:62px;padding:4px 6px;font-size:0.78rem;" oninput="onInlinePriceRuleChange(' + i.id + ',\'val\')" />' +
+            '<span id="edPrev_' + i.id + '" style="font-size:0.75rem;font-weight:700;color:#0f766e;">₹' + i.price + '</span>' +
+          '</div>' +
+          '<div style="display:flex;align-items:center;gap:4px;background:#f0fdfa;border:1px solid #99f6e4;border-radius:7px;padding:3px 6px;">' +
+            '<strong style="color:#0f766e;font-size:0.82rem;">Sell ₹</strong>' +
+            '<input type="number" id="edSell_' + i.id + '" value="' + i.price + '" min="0" style="width:76px;padding:3px 6px;font-weight:800;border:1px solid #cbd5e1;" oninput="onInlinePriceRuleChange(' + i.id + ',\'sell\')" />' +
+          '</div>' +
+        '</div>';
+    } else {
+      col2 =
+        '<div style="font-size:0.95rem;font-weight:800;color:#0f172a;">₹' + i.price + '<small style="font-weight:600;color:var(--muted);">/' + esc(i.unit) + '</small></div>' +
+        '<span class="badge ' + (profitDiff >= 0 ? "b-green" : "b-red") + '">+' + profitPctDisp + '% (₹' + profitDiff + ' profit)</span>';
+    }
+
+    // Column 3: Batch Count + Month-Wise Batch Details
+    var batchCountBadge = '<div style="margin-bottom:4px;"><span class="badge b-indigo">📦 ' + i.batches.length + ' Batch' + (i.batches.length !== 1 ? 'es' : '') + '</span></div>';
+    var batchHtml = i.batches.map(function(b) {
+      var dL = daysUntil(b.expiryDate);
+      var color = dL <= 3 ? "#dc2626" : (dL <= 7 ? "#d97706" : "#16a34a");
+      var bOrig = Number(b.initialQty || b.qty || 0);
+      var bRem = Number(b.qty || 0);
+      var bSold = Math.max(0, +(bOrig - bRem).toFixed(2));
+      return '<div class="batch-pill" style="border-color:' + color + ';display:inline-flex;flex-wrap:wrap;gap:4px;margin-bottom:3px;">' +
+        '<strong>' + esc(b.batchId) + ' (' + esc(getBatchMonthLabel(b.addedDate)) + '):</strong>' +
+        '<span>Tot ' + bOrig + ' ' + esc(i.unit) + '</span>' +
+        '<span style="color:#16a34a;font-weight:700;">• Rem ' + bRem + '</span>' +
+        '<span style="color:#ea580c;font-weight:700;">• Sold ' + bSold + '</span>' +
+        '<span style="color:#64748b;">• Exp ' + formatDateShort(b.expiryDate) + '</span>' +
+      '</div>';
+    }).join("");
+
+    // Column 4: Total Stock + Remaining Stock on its right side
+    var col4 =
+      '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;min-width:145px;">' +
+        '<div><small style="color:var(--muted);display:block;font-size:0.7rem;">TOTAL</small><strong>' + totalOrigStock + ' ' + esc(i.unit) + '</strong></div>' +
+        '<div style="text-align:right;"><small style="color:#15803d;display:block;font-size:0.7rem;font-weight:700;">REMAINING</small>' +
+          (canEdit
+            ? '<input type="number" id="edStock_' + i.id + '" value="' + remStock + '" min="0" step="0.5" style="width:68px;padding:3px 6px;font-weight:800;" />'
+            : '<span class="badge ' + (remStock <= 8 ? "b-red" : "b-green") + '" style="font-size:0.8rem;">' + remStock + ' ' + esc(i.unit) + '</span>') +
+        '</div>' +
+      '</div>';
+
+    // Column 5: Orange Sold Batch Box (Right side, month-wise sold vs remaining)
+    var monthLines = Object.keys(monthMap).map(function(mk) {
+      var mm = monthMap[mk];
+      return '<div style="font-size:0.71rem;color:#9a3412;"><strong>' + esc(mk) + ':</strong> ' + mm.sold + ' ' + esc(i.unit) + ' sold • ' + mm.rem + ' left</div>';
+    }).join("");
+    var col5 =
+      '<div style="background:#fff7ed;border:1.5px solid #fb923c;border-radius:9px;padding:6px 9px;min-width:145px;">' +
+        '<div style="font-weight:800;color:#c2410c;font-size:0.84rem;">🟠 Sold: ' + totalSoldStock + ' ' + esc(i.unit) + '</div>' +
+        (monthLines || '<div style="font-size:0.71rem;color:#9a3412;">Rem: ' + remStock + ' ' + esc(i.unit) + '</div>') +
+      '</div>';
+
+    var actionsCell = canEdit
+      ? '<td><div style="display:flex;gap:4px;flex-wrap:wrap;">' +
+          '<button class="btn-success" style="padding:5px 9px;" onclick="saveInlineProductRow(' + i.id + ', false)">💾 Save</button>' +
+          '<button class="btn-soft" onclick="openProductModal(' + i.id + ')">✏️ Full</button>' +
+          '<button class="btn-soft" onclick="openBatchModal(' + i.id + ')">+ Batch</button>' +
+          '<button class="btn-danger-soft" style="padding:4px 8px;" onclick="deleteProduct(' + i.id + ')">✕</button>' +
+        '</div></td>'
+      : '';
+
+    return '<tr>' +
+      '<td>' + col1 + '</td>' +
+      '<td>' + col2 + '</td>' +
+      '<td>' + batchCountBadge + (batchHtml || '<small>No Stock</small>') + '</td>' +
+      '<td>' + col4 + '</td>' +
+      '<td>' + col5 + '</td>' +
+      actionsCell +
+    '</tr>';
+  }).join("") : '<tr><td colspan="' + (canEdit ? 6 : 5) + '" style="text-align:center;color:var(--muted);">No products matched.</td></tr>';
+
+  renderComboStudio();
+  if (typeof renderProductBuyerHistory === "function") renderProductBuyerHistory();
+};
+
+// 5. CUSTOMER UDHARI DUE DATE EDITABLE + HIDE PAID UDHARI FROM ACTIVE PENDING LIST
+toggleConfirmDueDate = function() {
+  var t = (document.getElementById("cfType") || {}).value;
+  var wrap = document.getElementById("cfDueDateWrap");
+  if (wrap) wrap.style.display = (t === "Udhari") ? "block" : "none";
+};
+
+var _origPrepareOrCommitDue = prepareOrCommit;
+prepareOrCommit = function(entry) {
+  _origPrepareOrCommitDue(entry);
+  toggleConfirmDueDate();
+};
+
+renderUdhariBook = function(m) {
+  var keys = Object.keys(m.udhariMap).filter(function(k) {
+    return Number(m.udhariMap[k].amount || 0) > 0; // Only show active UNPAID pending udhari!
+  });
+
+  keys.sort(function(a, b) {
+    var ua = m.udhariMap[a], ub = m.udhariMap[b];
+    var rank = function(u) {
+      if (!u.dueDate) return 2;
+      var d = daysUntil(u.dueDate);
+      return d <= 0 ? 1 : 3;
+    };
+    var ra = rank(ua), rb = rank(ub);
+    if (ra !== rb) return ra - rb;
+    return daysUntil(ua.dueDate) - daysUntil(ub.dueDate);
+  });
+
+  var alertList = [];
+  keys.forEach(function(k) {
+    var u = m.udhariMap[k];
+    if (u.amount > 0 && u.dueDate && daysUntil(u.dueDate) <= 5) {
+      var dL = daysUntil(u.dueDate);
+      alertList.push("<strong>" + esc(k) + "</strong> (₹" + u.amount + " — " + (dL < 0 ? Math.abs(dL) + "d overdue" : (dL === 0 ? "Due TODAY!" : "Due in " + dL + "d")) + ")");
+    }
+  });
+  var banner = document.getElementById("dueAlertBanner");
+  if (banner) {
+    if (alertList.length) {
+      banner.style.display = "block";
+      banner.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;"><div><strong style="color:var(--danger);">🔔 Udhari Due Alert (5-Day Reminder):</strong> ' + alertList.join("  |  ") + '</div><button class="btn-danger-soft" style="padding:4px 9px;" onclick="document.getElementById(\'dueAlertBanner\').style.display=\'none\'">Dismiss</button></div>';
+    } else {
+      banner.style.display = "none";
+    }
+  }
+
+  document.getElementById("udhariList").innerHTML = keys.length ? keys.map(function(k) {
+    var u = m.udhariMap[k];
+    var dL = u.dueDate ? daysUntil(u.dueDate) : null;
+    var dueBadge = !u.dueDate
+      ? '<span class="badge b-amber">No Due Date</span>'
+      : (dL <= 0 ? '<span class="badge b-red">DUE NOW (' + formatDateShort(u.dueDate) + ')</span>'
+        : (dL <= 5 ? '<span class="badge b-amber">Due in ' + dL + 'd</span>'
+          : '<span class="badge b-blue">Due: ' + formatDateShort(u.dueDate) + '</span>'));
+
+    return '<div class="item-row udhari-pending">' +
+      '<div>' +
+        '<strong style="color:var(--danger);">' + esc(k) + '</strong> ' + dueBadge +
+        '<br><span style="font-weight:800;color:var(--danger);">₹' + u.amount + ' Pending</span>' +
+      '</div>' +
+      '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">' +
+        (!isOverallView()
+          ? '<label style="font-size:0.72rem;font-weight:700;color:#475569;">Due: <input type="date" value="' + esc(u.dueDate || "") + '" title="Edit Due Date" style="padding:4px 6px;font-size:0.76rem;background:#fff;" data-c="' + esc(u.rawName) + '" onchange="updateUdhariDueDate(this.getAttribute(\'data-c\'), this.value)" /></label>'
+          : '') +
+        '<button class="btn-soft" data-c="' + esc(u.rawName) + '" onclick="sendUdhariReminder(this.getAttribute(\'data-c\'))">🔔 Reminder</button>' +
+        (!isOverallView() ? '<button class="btn-success" data-c="' + esc(u.rawName) + '" onclick="markUdhariPaidQuick(this.getAttribute(\'data-c\'))">✓ Paid</button>' : '') +
+      '</div></div>';
+  }).join("") : '<p style="font-size:0.83rem;color:var(--success);font-weight:600;">✅ All clear! Koi pending udhari nahi hai.</p>';
+};
+
+updateUdhariDueDate = function(name, dateVal) {
+  var bd = getActiveBranchData();
+  ensureBranchSchemaIntegrity(bd);
+  var key = Object.keys(bd.udhari).filter(function(k) { return k.toLowerCase() === String(name).toLowerCase(); })[0];
+  if (key && bd.udhari[key]) {
+    bd.udhari[key].dueDate = dateVal;
+    saveState();
+    renderAll();
+    setAIResponse("📅 <strong>" + esc(key) + "</strong> ki Udhari Due Date <strong>" + formatDateShort(dateVal) + "</strong> update ho gayi!", []);
+  }
+};
+
+// 6. CUSTOMER DIARY: PHOTO / CTRL+V PASTE / ALL PAST DATES (1 MO - 1 YR+) + PAID/UNPAID SYNC
+function parseFlexiblePastDate(text) {
+  var s = String(text || "");
+  var months = { jan:1, january:1, feb:2, february:2, mar:3, march:3, apr:4, april:4, may:5, jun:6, june:6, jul:7, july:7, aug:8, august:8, sep:9, sept:9, september:9, oct:10, october:10, nov:11, november:11, dec:12, december:12 };
+  var pad = function(n) { return String(n).padStart(2, "0"); };
+
+  // 1) YYYY-MM-DD or YYYY/MM/DD
+  var m1 = s.match(/\b(20\d{2})[-\/\.](\d{1,2})[-\/\.](\d{1,2})\b/);
+  if (m1) return { iso: m1[1] + "-" + pad(m1[2]) + "-" + pad(m1[3]), raw: m1[0] };
+
+  // 2) DD-MM-YYYY or DD/MM/YYYY or DD.MM.YYYY
+  var m2 = s.match(/\b(\d{1,2})[-\/\.](\d{1,2})[-\/\.](20\d{2})\b/);
+  if (m2) return { iso: m2[3] + "-" + pad(m2[2]) + "-" + pad(m2[1]), raw: m2[0] };
+
+  // 3) DD-MM-YY or DD/MM/YY
+  var m3 = s.match(/\b(\d{1,2})[-\/](\d{1,2})[-\/](\d{2})\b/);
+  if (m3) return { iso: "20" + m3[3] + "-" + pad(m3[2]) + "-" + pad(m3[1]), raw: m3[0] };
+
+  // 4) DD Mon YYYY (e.g. 15 Jan 2025, 20 Nov 26)
+  var m4 = s.match(/\b(\d{1,2})\s+(jan|january|feb|february|mar|march|apr|april|may|jun|june|jul|july|aug|august|sep|sept|september|oct|october|nov|november|dec|december)[,\s]+(20\d{2}|\d{2})\b/i);
+  if (m4) {
+    var yr4 = m4[3].length === 2 ? ("20" + m4[3]) : m4[3];
+    return { iso: yr4 + "-" + pad(months[m4[2].toLowerCase()]) + "-" + pad(m4[1]), raw: m4[0] };
+  }
+
+  // 5) Mon DD, YYYY (e.g. Nov 15, 2025)
+  var m5 = s.match(/\b(jan|january|feb|february|mar|march|apr|april|may|jun|june|jul|july|aug|august|sep|sept|september|oct|october|nov|november|dec|december)\s+(\d{1,2})[,\s]+(20\d{2}|\d{2})\b/i);
+  if (m5) {
+    var yr5 = m5[3].length === 2 ? ("20" + m5[3]) : m5[3];
+    return { iso: yr5 + "-" + pad(months[m5[1].toLowerCase()]) + "-" + pad(m5[2]), raw: m5[0] };
+  }
+
+  // 6) Relative past phrases (e.g. "2 months ago", "10 months ago", "1 year ago")
+  var relM = s.match(/\b(\d+)\s*(month|months|mahine|mahina|year|years|saal|sal)\s*(?:ago|pehle|pahle|back)\b/i);
+  if (relM) {
+    var d = new Date();
+    var num = parseInt(relM[1], 10) || 1;
+    if (/year|saal|sal/i.test(relM[2])) d.setFullYear(d.getFullYear() - num);
+    else d.setMonth(d.getMonth() - num);
+    return { iso: d.toISOString().split("T")[0], raw: relM[0] };
+  }
+
+  return null;
+}
+
+// Fix Ctrl+V Image Paste detection when Products tab is active
+document.addEventListener("paste", function(e) {
+  var prodTab = document.getElementById("tab-products");
+  if (!prodTab || !prodTab.classList.contains("active")) return;
+  var items = (e.clipboardData || (e.originalEvent && e.originalEvent.clipboardData) || {}).items || [];
+  for (var i = 0; i < items.length; i++) {
+    if (items[i].type && items[i].type.indexOf("image") !== -1) {
+      e.preventDefault();
+      var file = items[i].getAsFile();
+      if (file) handleUnifiedUploadFile(file, window._activeUploadMode || "diary");
+      return;
+    }
+  }
+}, true);
+
 parseAndImportCustomerDiary = function(rawText) {
   var bd = getActiveBranchData();
-  var lines = String(rawText || "").split(/\r?\n/);
-  var importedCount = 0;
+  ensureBranchSchemaIntegrity(bd);
+  bd.transactions = bd.transactions || [];
 
-  lines.forEach(function(line, lineIdx) {
-    var trimmed = line.trim();
-    if (!trimmed || trimmed.length < 4) return;
+  var lines = String(rawText || "").split(/\r?\n/);
+  var parsedRows = [];
+
+  lines.forEach(function(line) {
+    var trimmed = line.replace(/^[\-\*\•\s]+/, "").trim();
+    if (!trimmed || trimmed.length < 5) return;
     if (/^(date|customer|phone|items|amount|type|---|:---)/i.test(trimmed)) return;
 
     var parts = trimmed.indexOf("|") !== -1
       ? trimmed.split("|").map(function(p) { return p.trim(); })
-      : null;
+      : (trimmed.indexOf("\t") !== -1 ? trimmed.split("\t").map(function(p) { return p.trim(); }) : null);
 
     var entryDate = todayISO();
-    var entryTime = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    var entryTime = getCurrentTime();
     var customerName = "Walk-in Customer";
     var phoneNum = "";
     var itemsStr = "";
     var totalAmt = 0;
     var txType = "Cash";
-    var lineItems = [];
-    var costTotal = 0;
 
-    if (parts && parts.length >= 3) {
-      parts.forEach(function(col) {
+    if (parts && parts.length >= 4) {
+      var lastCol = parts[parts.length - 1].toLowerCase();
+      if (/^(udhari|udhar|credit|pending|unpaid|baaki|baki)$/i.test(lastCol)) txType = "Udhari";
+      else if (/^(paid|cleared|settled|jama)$/i.test(lastCol)) txType = "Paid";
+      else if (/^(cash|upi|online)$/i.test(lastCol)) txType = "Cash";
+
+      parts.forEach(function(col, cIdx) {
         if (!col) return;
-        var cleanCol = toCleanEnglish(col);
-        if (/^20\d{2}[-\/]\d{1,2}[-\/]\d{1,2}$/.test(col)) {
-          entryDate = col.replace(/\//g, "-");
+        var dt = parseFlexiblePastDate(col);
+        if (dt && col.length <= 24) {
+          entryDate = dt.iso;
         } else if (/^\d{1,2}:\d{2}\s*(?:AM|PM)?$/i.test(col)) {
           entryTime = col.toUpperCase();
         } else if (/^(?:\+91[\-\s]?)?\d{10}$/.test(col.replace(/\s+/g, ""))) {
           phoneNum = col.replace(/\s+/g, "");
-        } else if (/^(udhari|udhar|credit|baaki|baki|pending)$/i.test(cleanCol)) {
-          txType = "Udhari";
-        } else if (/^(paid|cleared|jama|settled)$/i.test(cleanCol)) {
-          txType = "Paid";
-        } else if (/^(cash|upi|online)$/i.test(cleanCol)) {
-          txType = "Cash";
-        } else if (/^(?:₹|rs\.?)?\s*\d+(?:\.\d+)?$/i.test(col)) {
+        } else if (/^(?:₹|rs\.?)?\s*\d+(?:\.\d+)?$/i.test(col) && cIdx >= parts.length - 3) {
           totalAmt = parseFloat(col.replace(/[^\d\.]/g, "")) || 0;
-        } else if (customerName === "Walk-in Customer" && /^[a-zA-Z\s\.]{2,40}$/.test(cleanCol) && !/cleared|paid|entry/i.test(cleanCol)) {
-          customerName = toTitleCase(cleanCol);
+        } else if (cIdx === parts.length - 1 && /^(udhari|udhar|credit|pending|unpaid|baaki|baki|paid|cleared|settled|jama|cash|upi|online)$/i.test(col)) {
+          // Handled via lastCol
+        } else if (customerName === "Walk-in Customer" && /^[a-zA-Z\s\.]{2,40}$/.test(col) && !/cleared|paid|entry|udhari|settled/i.test(col)) {
+          customerName = toTitleCase(col);
         } else if (!itemsStr) {
-          itemsStr = cleanCol;
+          itemsStr = col;
         }
       });
+    } else {
+      // Free-form / OCR Photo Line Parser
+      var work = toCleanEnglish(trimmed);
+      var dtF = parseFlexiblePastDate(work);
+      if (dtF) { entryDate = dtF.iso; work = work.replace(dtF.raw, " "); }
+
+      var tmM = work.match(/\b(\d{1,2}:\d{2}\s*(?:AM|PM)?)\b/i);
+      if (tmM) { entryTime = tmM[1].toUpperCase(); work = work.replace(tmM[0], " "); }
+
+      var phM = work.match(/\b(\d{10})\b/);
+      if (phM) { phoneNum = phM[1]; work = work.replace(phM[0], " "); }
+
+      var isCleared = /\b(cleared|settled|udhari\s*paid|paid\s*udhari)\b/i.test(work);
+      if (isCleared) txType = "Paid";
+      else if (/\b(udhari|udhar|credit|baaki|baki|pending|unpaid)\b/i.test(work)) txType = "Udhari";
+      else if (/\b(paid|cash|upi)\b/i.test(work)) txType = "Cash";
+
+      var amtMatches = work.match(/(?:₹|rs\.?)?\s*(\d+(?:\.\d+)?)/gi);
+      if (amtMatches && amtMatches.length) {
+        totalAmt = parseFloat(amtMatches[amtMatches.length - 1].replace(/[^\d\.]/g, "")) || 0;
+      }
+
+      var poFree = (typeof parseMultiItemOrder === "function") ? parseMultiItemOrder(work, bd) : { customer: "", rows: [] };
+      if (poFree.customer && poFree.customer !== "Walk-in Customer") customerName = poFree.customer;
+      else {
+        var dynC = (typeof extractDynamicCustomerName === "function") ? extractDynamicCustomerName(work, bd) : "";
+        if (dynC) customerName = dynC;
+      }
+
+      if (isCleared) {
+        itemsStr = "Udhari Cleared (Paid)";
+      } else if (poFree.rows && poFree.rows.length) {
+        itemsStr = poFree.rows.map(function(r) { return (r.weightDisplay !== "0" ? r.weightDisplay : r.packDisplay) + " " + r.name; }).join(", ");
+      } else {
+        itemsStr = work.replace(/\b(udhari|udhar|credit|pending|unpaid|paid|cash|upi)\b/gi, "").replace(/\d+/g, "").replace(/\s+/g, " ").trim() || "Register Entry";
+      }
     }
 
     if (totalAmt <= 0) return;
+    parsedRows.push({
+      entryDate: entryDate,
+      entryTime: entryTime,
+      customerName: customerName,
+      phoneNum: phoneNum,
+      itemsStr: itemsStr || "Register Entry",
+      totalAmt: totalAmt,
+      txType: txType,
+      isSettlement: /cleared|settled/i.test(itemsStr) || (txType === "Paid" && !/\d/.test(itemsStr))
+    });
+  });
 
-    // Calculate accurate cost from catalog items so Profit/Loss graph shows true margins
-    var parsedOrder = parseMultiItemOrder(itemsStr, bd);
-    if (parsedOrder.rows.length > 0) {
-      costTotal = parsedOrder.rows.reduce(function(s, r) { return s + r.costTotal; }, 0);
-      lineItems = parsedOrder.rows.map(function(r) {
-        return { prodId: r.prodId, name: r.name, qty: r.qty, unit: r.unit, rate: r.rate, cost: Math.round(r.costTotal / Math.max(1, r.qty)) };
-      });
-    } else {
-      costTotal = /cleared|paid/i.test(itemsStr) ? totalAmt : Math.round(totalAmt * 0.8);
+  // Sort OLDEST DATE FIRST so past Udhari is added before later Paid/Cleared entries clear it!
+  parsedRows.sort(function(a, b) {
+    if (a.entryDate !== b.entryDate) return a.entryDate.localeCompare(b.entryDate);
+    if (a.isSettlement !== b.isSettlement) return a.isSettlement ? 1 : -1;
+    return 0;
+  });
+
+  var importedCount = 0;
+  parsedRows.forEach(function(row, idx) {
+    var costTotal = row.isSettlement ? row.totalAmt : Math.round(row.totalAmt * 0.8);
+    var lineItems = [];
+    if (!row.isSettlement && typeof parseMultiItemOrder === "function") {
+      var po = parseMultiItemOrder(row.itemsStr, bd);
+      if (po.rows && po.rows.length > 0) {
+        var calcCost = po.rows.reduce(function(s, r) { return s + (r.costTotal || 0); }, 0);
+        if (calcCost > 0 && calcCost < row.totalAmt) costTotal = calcCost;
+        lineItems = po.rows.map(function(r) {
+          return { prodId: r.prodId, name: r.name, qty: r.qty, unit: r.unit, rate: r.rate, cost: Math.round((r.costTotal || 0) / Math.max(1, r.qty)) };
+        });
+      }
     }
 
-    var txId = Date.now() + lineIdx + Math.floor(Math.random() * 10000);
-    bd.transactions = bd.transactions || [];
+    var profitAmt = row.isSettlement ? 0 : Math.max(0, row.totalAmt - costTotal);
+    var txId = Date.now() + idx * 10 + Math.floor(Math.random() * 9);
+
     bd.transactions.unshift({
       id: txId,
-      date: entryDate,
-      time: entryTime,
-      customer: customerName,
-      phone: phoneNum,
-      items: itemsStr || "Register Entry",
-      type: txType === "Udhari" ? "Udhari" : "Paid",
-      amount: totalAmt,
-      baseAmount: totalAmt,
+      branch: accountState.activeBranch,
+      dateStr: row.entryDate,
+      date: row.entryDate,
+      time: row.entryTime,
+      customer: row.customerName,
+      phone: row.phoneNum,
+      items: row.itemsStr,
+      type: row.txType === "Udhari" ? "Udhari" : (row.isSettlement ? "Paid" : "Cash"),
+      amount: row.totalAmt,
+      baseAmount: row.totalAmt,
       discount: 0,
       lineItems: lineItems,
       costTotal: costTotal,
+      profit: profitAmt,
       source: "Customer Diary Import"
     });
 
-    bd.udhari = bd.udhari || [];
-    if (txType === "Udhari") {
-      bd.udhari.unshift({
-        id: txId + 1,
-        customer: customerName,
-        phone: phoneNum,
-        amount: totalAmt,
-        items: itemsStr,
-        date: entryDate,
-        dueDate: "",
-        status: "Pending"
-      });
-    } else if (txType === "Paid" && /cleared|paid/i.test(itemsStr)) {
-      // Mark matching previous Udhari of this customer as Cleared
-      bd.udhari.forEach(function(u) {
-        if (u.customer.toLowerCase() === customerName.toLowerCase() && u.status === "Pending") {
-          u.status = "Cleared";
-          u.clearedDate = entryDate;
+    if (row.txType === "Udhari") {
+      var uKey = Object.keys(bd.udhari).filter(function(k) { return k.toLowerCase() === row.customerName.toLowerCase(); })[0] || row.customerName;
+      if (!bd.udhari[uKey]) bd.udhari[uKey] = { amount: 0, dueDate: "", phone: row.phoneNum };
+      bd.udhari[uKey].amount = Number(bd.udhari[uKey].amount || 0) + row.totalAmt;
+      if (row.phoneNum) bd.udhari[uKey].phone = row.phoneNum;
+    } else if (row.isSettlement) {
+      var cKey = Object.keys(bd.udhari).filter(function(k) { return k.toLowerCase() === row.customerName.toLowerCase(); })[0];
+      if (cKey && bd.udhari[cKey]) {
+        bd.udhari[cKey].amount = Math.max(0, Number(bd.udhari[cKey].amount || 0) - row.totalAmt);
+        if (bd.udhari[cKey].amount === 0) {
+          bd.udhari[cKey].dueDate = "";
+          delete bd.udhari[cKey]; // Remove fully paid udhari from pending book
         }
-      });
+      }
     }
 
-    if (phoneNum && customerName !== "Walk-in Customer") {
-      bd.customers = bd.customers || {};
-      bd.customers[customerName] = bd.customers[customerName] || {};
-      bd.customers[customerName].phone = phoneNum;
+    if (row.customerName !== "Walk-in Customer") {
+      upsertCustomerCRM(bd, row.customerName, row.phoneNum, row.isSettlement ? 0 : row.totalAmt);
     }
-
     importedCount++;
   });
 
@@ -6322,9 +6998,119 @@ parseAndImportCustomerDiary = function(rawText) {
   var st = document.getElementById("unifiedUploadStatus");
   if (st) {
     st.style.display = "block";
-    st.innerHTML = '✅ <strong>' + importedCount + ' Six-Month Diary Entries Imported!</strong> Dates, Times, Profit Margins, Paid & Pending Udhari synced across Khata, Udhari Book & Reports.';
+    st.innerHTML = importedCount > 0
+      ? '✅ <strong>' + importedCount + ' Customer Diary Entries Imported!</strong> Past dates, times, profit graphs & active unpaid Udhari synced.'
+      : '⚠️ Koi valid diary entry read nahi ho payi. Photo clear honi chahiye ya format check karein: <code>Date | Time | Customer | Phone | Items | Amount | Cash/Udhari</code>';
   }
 };
+
+// Also ensure bulk product uploads initialize initialQty & soldQty cleanly
+var _origBulkProdMaster = parseAndApplyBulkProductLines;
+parseAndApplyBulkProductLines = function(rawText) {
+  _origBulkProdMaster(rawText);
+  var bd = getActiveBranchData();
+  (bd.inventory || []).forEach(function(p) { ensureBatchTracking(p); });
+  saveState();
+  renderProductsTab();
+};
+
+// 7. REPORTS BAR CHART: REAL PAST-DATE AGGREGATION (MONTHLY & ANNUAL ACROSS ALL YEARS)
+var _origRenderReportsMaster = renderReportsTab;
+renderReportsTab = function() {
+  _origRenderReportsMaster();
+  var m = computeMetrics();
+  var tf = accountState.currentTimeFrame || "daily";
+  if (tf === "daily") return;
+
+  var bars = [];
+  if (tf === "monthly") {
+    var monthBuckets = {};
+    (m.branchTxs || []).forEach(function(tx) {
+      var ds = tx.dateStr || tx.date || todayISO();
+      var ym = String(ds).slice(0, 7); // YYYY-MM
+      if (!monthBuckets[ym]) monthBuckets[ym] = { ym: ym, sales: 0, profit: 0 };
+      if (tx.type !== "Paid") monthBuckets[ym].sales += Number(tx.amount || 0);
+      monthBuckets[ym].profit += Number(tx.profit || 0);
+    });
+    var keys = Object.keys(monthBuckets).sort();
+    if (keys.length) {
+      bars = keys.slice(-12).map(function(ym) {
+        var dt = new Date(ym + "-01T00:00:00");
+        var lbl = isNaN(dt.getTime()) ? ym : dt.toLocaleDateString("en-IN", { month: "short", year: "2-digit" });
+        return { key: lbl, sales: monthBuckets[ym].sales, profit: monthBuckets[ym].profit };
+      });
+    }
+  } else if (tf === "annual") {
+    var yearBuckets = {};
+    (m.branchTxs || []).forEach(function(tx) {
+      var ds = tx.dateStr || tx.date || todayISO();
+      var yr = String(ds).slice(0, 4);
+      if (!yearBuckets[yr]) yearBuckets[yr] = { sales: 0, profit: 0 };
+      if (tx.type !== "Paid") yearBuckets[yr].sales += Number(tx.amount || 0);
+      yearBuckets[yr].profit += Number(tx.profit || 0);
+    });
+    var yKeys = Object.keys(yearBuckets).sort();
+    if (yKeys.length) {
+      bars = yKeys.map(function(yr) {
+        return { key: yr, sales: yearBuckets[yr].sales, profit: yearBuckets[yr].profit };
+      });
+    }
+  }
+
+  if (!bars.length) return;
+  var maxV = 100;
+  bars.forEach(function(b) { maxV = Math.max(maxV, b.sales, Math.abs(b.profit)); });
+  var colW = 86, svgW = Math.max(420, bars.length * colW + 24);
+  var svg = '<svg viewBox="0 0 ' + svgW + ' 200" style="width:100%;max-height:215px;">';
+  bars.forEach(function(b, i) {
+    var x = 16 + i * colW;
+    var sH = b.sales > 0 ? Math.max(10, Math.round((b.sales / maxV) * 130)) : 4;
+    var pVal = b.profit;
+    var pH = Math.abs(pVal) > 0 ? Math.max(10, Math.round((Math.abs(pVal) / maxV) * 130)) : 4;
+    var pColor = pVal < 0 ? "#dc2626" : "#16a34a";
+    svg += '<g>' +
+      '<rect x="' + x + '" y="' + (155 - sH) + '" width="22" height="' + sH + '" rx="4" fill="#0d9488"></rect>' +
+      '<text x="' + (x + 11) + '" y="' + (149 - sH) + '" text-anchor="middle" font-size="9" font-weight="700" fill="#0f172a">₹' + b.sales + '</text>' +
+      '<rect x="' + (x + 25) + '" y="' + (155 - pH) + '" width="22" height="' + pH + '" rx="4" fill="' + pColor + '"></rect>' +
+      '<text x="' + (x + 36) + '" y="' + (149 - pH) + '" text-anchor="middle" font-size="9" font-weight="700" fill="' + pColor + '">' + (pVal < 0 ? "-₹" : "₹") + Math.abs(pVal) + '</text>' +
+      '<text x="' + (x + 23) + '" y="176" text-anchor="middle" font-size="11" font-weight="700" fill="#334155">' + esc(b.key) + '</text>' +
+    '</g>';
+  });
+  svg += '<line x1="10" y1="155" x2="' + (svgW - 10) + '" y2="155" stroke="#cbd5e1" stroke-width="2"/></svg>';
+  document.getElementById("barChartContainer").innerHTML = svg;
+};
+
+// 8. MORNING BRIEF: 24-HOUR AUTOMATIC DAY-WISE SWITCHER (SUNDAY -> SATURDAY)
+var WEEKDAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+window._lastMorningBriefDate = todayISO();
+
+var _origRenderMorningBriefMaster = renderMorningBrief;
+renderMorningBrief = function() {
+  _origRenderMorningBriefMaster();
+  var now = new Date();
+  var dayIdx = (now.getDay() + briefDayOffset) % 7;
+  var badge = document.getElementById("briefDayBadge");
+  if (badge) {
+    badge.textContent = WEEKDAY_NAMES[dayIdx] + " • " + now.toLocaleDateString("en-IN", { day: "2-digit", month: "short" }) + " (24h Auto)";
+  }
+};
+
+// Auto-check every 60 seconds so the Morning Brief switches automatically after 24 hours at midnight
+if (!window._morningBrief24hTimer) {
+  window._morningBrief24hTimer = setInterval(function() {
+    var cur = todayISO();
+    if (cur !== window._lastMorningBriefDate) {
+      window._lastMorningBriefDate = cur;
+      briefDayOffset = 0;
+      renderMorningBrief();
+    }
+  }, 60000);
+}
+
+// Run fresh render to apply all upgrades immediately
+ensureBranchSchemaIntegrity(getActiveBranchData());
+renderAll();
+  
 </script>
 </body>
 </html>
