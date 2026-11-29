@@ -707,7 +707,7 @@
           <button class="btn-primary" onclick="openPnLModal()">📄 PDF P&L</button>
         </div>
       </div>
-    
+   </div>
     <!-- Master Update Drawer -->
     <div id="masterEditDrawer" class="master-drawer">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
@@ -7194,6 +7194,197 @@ renderReportsTab = function() {
     }).join("") : '<tr><td colspan="4" style="text-align:center;color:var(--muted);">No products sold in ' + esc(periodLabel) + '.</td></tr>';
   }
 };
+
+renderReportsTab();
+
+  // === FINAL UNIFIED REPORTS PATCH: MONTH/YEAR/DAY PICKER + NET UDHARI FIX + SCROLL BOXES ===
+function formatMonthYearLabel(ym) {
+  var dt = new Date(ym + "-01T00:00:00");
+  return isNaN(dt.getTime()) ? ym : dt.toLocaleDateString("en-IN", { month: "short", year: "numeric" });
+}
+
+function onReportPeriodChange(kind, val) {
+  if (!accountState) return;
+  if (kind === "daily") accountState.selectedReportDate = val || todayISO();
+  else if (kind === "monthly") accountState.selectedReportMonth = val || todayISO().slice(0, 7);
+  else if (kind === "annual") accountState.selectedReportYear = val || todayISO().slice(0, 4);
+  saveState();
+  renderReportsTab();
+}
+
+function ensureReportPeriodPickerUI() {
+  var timeDailyBtn = document.getElementById("time-daily");
+  if (!timeDailyBtn || document.getElementById("reportPeriodPickerWrap")) return;
+  var modeGroup = timeDailyBtn.parentElement;
+  if (!modeGroup || !modeGroup.parentElement) return;
+
+  var wrap = document.createElement("div");
+  wrap.id = "reportPeriodPickerWrap";
+  wrap.style.cssText = "display:flex;align-items:center;gap:6px;";
+  wrap.innerHTML =
+    '<input type="date" id="reportDateSelect" style="display:none;padding:6px 9px;font-size:0.8rem;font-weight:700;background:#fff;" onchange="onReportPeriodChange(\'daily\', this.value)" />' +
+    '<select id="reportMonthSelect" style="display:none;padding:6px 10px;font-size:0.8rem;font-weight:700;background:#fff;" onchange="onReportPeriodChange(\'monthly\', this.value)"></select>' +
+    '<select id="reportYearSelect" style="display:none;padding:6px 10px;font-size:0.8rem;font-weight:700;background:#fff;" onchange="onReportPeriodChange(\'annual\', this.value)"></select>';
+
+  modeGroup.parentElement.appendChild(wrap);
+}
+
+var _origRenderReportsFinalUnified = renderReportsTab;
+renderReportsTab = function() {
+  _origRenderReportsFinalUnified();
+  ensureReportPeriodPickerUI();
+
+  var m = computeMetrics();
+  var tf = accountState.currentTimeFrame || "daily";
+  var today = todayISO();
+
+  // Build available Months & Years from live transactions + expenses
+  var monthSet = {}, yearSet = {};
+  monthSet[today.slice(0, 7)] = true;
+  yearSet[today.slice(0, 4)] = true;
+
+  (m.branchTxs || []).forEach(function(tx) {
+    var ds = String(tx.dateStr || tx.date || today);
+    if (ds.length >= 7) monthSet[ds.slice(0, 7)] = true;
+    if (ds.length >= 4) yearSet[ds.slice(0, 4)] = true;
+  });
+  (m.expenses || []).forEach(function(e) {
+    var ds = String(e.dateStr || today);
+    if (ds.length >= 7) monthSet[ds.slice(0, 7)] = true;
+    if (ds.length >= 4) yearSet[ds.slice(0, 4)] = true;
+  });
+
+  var availMonths = Object.keys(monthSet).sort().reverse();
+  var availYears = Object.keys(yearSet).sort().reverse();
+
+  var selDate = accountState.selectedReportDate || today;
+  var selMonth = (accountState.selectedReportMonth && monthSet[accountState.selectedReportMonth]) ? accountState.selectedReportMonth : availMonths[0];
+  var selYear = (accountState.selectedReportYear && yearSet[accountState.selectedReportYear]) ? accountState.selectedReportYear : availYears[0];
+
+  // Toggle & Populate Period Picker Controls
+  var dInp = document.getElementById("reportDateSelect");
+  var mSel = document.getElementById("reportMonthSelect");
+  var ySel = document.getElementById("reportYearSelect");
+
+  if (dInp) {
+    dInp.style.display = (tf === "daily") ? "inline-block" : "none";
+    dInp.value = selDate;
+  }
+  if (mSel) {
+    mSel.style.display = (tf === "monthly") ? "inline-block" : "none";
+    mSel.innerHTML = availMonths.map(function(ym) {
+      return '<option value="' + esc(ym) + '"' + (ym === selMonth ? ' selected' : '') + '>🗓️ ' + esc(formatMonthYearLabel(ym)) + '</option>';
+    }).join("");
+  }
+  if (ySel) {
+    ySel.style.display = (tf === "annual") ? "inline-block" : "none";
+    ySel.innerHTML = availYears.map(function(yr) {
+      return '<option value="' + esc(yr) + '"' + (yr === selYear ? ' selected' : '') + '>📈 Year ' + esc(yr) + '</option>';
+    }).join("");
+  }
+
+  var periodLabel = tf === "daily"
+    ? (selDate === today ? "Today" : formatDateShort(selDate))
+    : (tf === "monthly" ? formatMonthYearLabel(selMonth) : ("Year " + selYear));
+
+  var matchDate = function(ds) {
+    var d = String(ds || today);
+    if (tf === "daily") return d === selDate;
+    if (tf === "monthly") return d.slice(0, 7) === selMonth;
+    return d.slice(0, 4) === selYear;
+  };
+
+  var pTxs = (m.branchTxs || []).filter(function(tx) { return matchDate(tx.dateStr || tx.date); });
+  var pExps = (m.expenses || []).filter(function(e) { return matchDate(e.dateStr); });
+
+  var pSales = 0, pCash = 0, pUdhariRaw = 0, pPaidCleared = 0, pGross = 0, pExpTotal = 0;
+  pTxs.forEach(function(tx) {
+    var amt = Number(tx.amount || 0);
+    if (tx.type !== "Paid") pSales += amt;
+    if (tx.type === "Cash") pCash += amt;
+    else if (tx.type === "Paid") { pCash += amt; pPaidCleared += amt; }
+    else if (tx.type === "Udhari") pUdhariRaw += amt;
+    pGross += Number(tx.profit || 0);
+  });
+  pExps.forEach(function(e) { pExpTotal += Number(e.amount || 0); });
+
+  // Net Pending Udhari (no double-counting cleared udhari)
+  var netPeriodUdhari = Math.max(0, pUdhariRaw - pPaidCleared);
+  var pNet = pGross - pExpTotal;
+  var pMargin = pSales > 0 ? Math.round((pNet / pSales) * 100) : 0;
+  var isLoss = pNet < 0;
+
+  // 1. Update Hero Profit / Loss Box with Clear Revenue vs Net Profit Distinction
+  var hero = document.getElementById("reportProfitHero");
+  var badge = document.getElementById("profitStatusVisualBadge");
+  var totEl = document.getElementById("summaryProfitTotal");
+  var expEl = document.getElementById("summaryProfitExplain");
+  var udhEl = document.getElementById("reportCompactUdhari");
+
+  if (hero) hero.classList.toggle("loss-mode", isLoss);
+  if (badge) {
+    badge.className = "badge " + (isLoss ? "b-red" : "b-green");
+    badge.textContent = isLoss
+      ? ("🔴 NET LOSS — " + periodLabel)
+      : (pSales === 0 && pExpTotal === 0 ? ("⚪ NO SALES — " + periodLabel) : ("🟢 NET PROFIT — " + periodLabel));
+  }
+  if (totEl) {
+    totEl.style.color = isLoss ? "var(--danger)" : "var(--success)";
+    totEl.textContent = (isLoss ? "−₹" : "₹") + Math.abs(pNet).toLocaleString("en-IN");
+  }
+  if (expEl) {
+    expEl.textContent = periodLabel + " — Total Sales (Revenue): ₹" + pSales.toLocaleString("en-IN") + " • Gross Profit: ₹" + pGross.toLocaleString("en-IN") + " • Expenses: ₹" + pExpTotal.toLocaleString("en-IN") + " • Margin: " + pMargin + "%";
+  }
+  if (udhEl) {
+    udhEl.textContent = "₹" + netPeriodUdhari.toLocaleString("en-IN");
+  }
+
+  // 2. Update Cash/UPI Collection vs Net Pending Udhari Donut Chart
+  var donutEl = document.getElementById("donutChartContainer");
+  if (donutEl) {
+    var totFlow = pCash + netPeriodUdhari;
+    var cashPct = totFlow > 0 ? Math.round((pCash / totFlow) * 100) : 0;
+    var udhPct = totFlow > 0 ? (100 - cashPct) : 0;
+    var circ = 326.73, arc = (cashPct / 100) * circ;
+    donutEl.innerHTML =
+      '<svg width="142" height="142" viewBox="0 0 140 140">' +
+        '<circle cx="70" cy="70" r="52" fill="none" stroke="' + (totFlow > 0 ? "#dc2626" : "#e2e8f0") + '" stroke-width="18"></circle>' +
+        '<circle cx="70" cy="70" r="52" fill="none" stroke="#16a34a" stroke-width="18" stroke-dasharray="' + arc + ' ' + circ + '" transform="rotate(-90 70 70)"></circle>' +
+        '<text x="70" y="67" text-anchor="middle" font-size="16" font-weight="800" fill="#0f172a">' + (totFlow > 0 ? cashPct + "%" : "₹0") + '</text>' +
+        '<text x="70" y="83" text-anchor="middle" font-size="9.5" fill="#64748b">Cash Share</text>' +
+      '</svg>' +
+      '<div style="display:flex;flex-direction:column;gap:10px;">' +
+        '<div><span class="badge b-green">🟢 Cash / UPI Collected (' + cashPct + '%)</span><div style="font-size:1.1rem;font-weight:800;color:var(--success);">₹' + pCash.toLocaleString("en-IN") + '</div><small style="color:var(--muted);font-size:0.72rem;">Total payment received (' + esc(periodLabel) + ')</small></div>' +
+        '<div><span class="badge b-red">🔴 Net Pending Udhari (' + udhPct + '%)</span><div style="font-size:1.1rem;font-weight:800;color:var(--danger);">₹' + netPeriodUdhari.toLocaleString("en-IN") + '</div><small style="color:var(--muted);font-size:0.72rem;">Unpaid credit balance (' + esc(periodLabel) + ')</small></div>' +
+      '</div>';
+  }
+
+  // 3. Update Sold Products Breakdown for Selected Day / Month / Year
+  var soldMap = {};
+  pTxs.forEach(function(tx) {
+    (tx.lineItems || []).forEach(function(li) {
+      if (!soldMap[li.name]) soldMap[li.name] = { name: li.name, qty: 0, unit: li.unit, rev: 0, profit: 0 };
+      soldMap[li.name].qty = +(soldMap[li.name].qty + li.qty).toFixed(2);
+      soldMap[li.name].rev += Math.round(li.qty * li.rate);
+      soldMap[li.name].profit += Math.round(li.qty * (li.rate - li.cost));
+    });
+  });
+  var soldList = Object.keys(soldMap).map(function(k) { return soldMap[k]; });
+  var soldBadge = document.getElementById("soldItemsCountBadge");
+  var soldBody = document.getElementById("soldItemsTableBody");
+  if (soldBadge) soldBadge.textContent = soldList.length + " products (" + periodLabel + ")";
+  if (soldBody) {
+    soldBody.innerHTML = soldList.length ? soldList.map(function(it) {
+      return '<tr><td><strong>' + esc(it.name) + '</strong></td><td>' + it.qty + ' ' + esc(it.unit) + '</td><td>₹' + it.rev + '</td><td><strong style="color:' + (it.profit >= 0 ? "var(--success)" : "var(--danger)") + ';">₹' + it.profit + '</strong></td></tr>';
+    }).join("") : '<tr><td colspan="4" style="text-align:center;color:var(--muted);">No products sold in ' + esc(periodLabel) + '.</td></tr>';
+  }
+};
+
+// Apply compact scroll boxes to Reports tables
+["soldItemsTableBody", "discountTableBody", "reportCustShoppingBody"].forEach(function(id) {
+  var el = document.getElementById(id);
+  if (el && el.closest("div")) el.closest("div").classList.add("bk-scroll-box-sm");
+});
 
 renderReportsTab();
   
