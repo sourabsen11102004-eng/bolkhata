@@ -7062,6 +7062,140 @@ function markDealerStockReceived(idx) {
   setAIResponse("📦 <strong>" + esc(ord.item) + "</strong> (+" + ord.qty + ") डीलर से रिसीव होकर Products स्टॉक में ऑटो-अपडेट हो गया!", []);
 }
 renderDealerHub();
+
+  // === COMPACT SCROLL BOXES FOR PRODUCTS & HOME TAB (WITH STICKY HEADERS) ===
+(function applyCompactScrollBoxes() {
+  if (!document.getElementById("bkScrollStyle")) {
+    var st = document.createElement("style");
+    st.id = "bkScrollStyle";
+    st.innerHTML =
+      ".bk-scroll-box { max-height: 360px; overflow-y: auto; overflow-x: auto; border: 1px solid #e2e8f0; border-radius: 10px; padding-right: 2px; }" +
+      ".bk-scroll-box-sm { max-height: 260px; overflow-y: auto; overflow-x: auto; border: 1px solid #e2e8f0; border-radius: 10px; padding-right: 2px; }" +
+      ".bk-scroll-list { max-height: 360px; overflow-y: auto; padding-right: 6px; }" +
+      ".bk-scroll-box table thead th, .bk-scroll-box-sm table thead th { position: sticky; top: 0; background: #f8fafc; z-index: 5; box-shadow: 0 1px 0 #e2e8f0; }" +
+      ".bk-scroll-box::-webkit-scrollbar, .bk-scroll-box-sm::-webkit-scrollbar, .bk-scroll-list::-webkit-scrollbar { width: 6px; height: 6px; }" +
+      ".bk-scroll-box::-webkit-scrollbar-thumb, .bk-scroll-box-sm::-webkit-scrollbar-thumb, .bk-scroll-list::-webkit-scrollbar-thumb { background: #94a3b8; border-radius: 999px; }";
+    document.head.appendChild(st);
+  }
+
+  // 1. Products Tab: Main Products Table & Buyer History
+  var invBody = document.getElementById("inventoryTableBody");
+  if (invBody && invBody.closest("div")) invBody.closest("div").classList.add("bk-scroll-box");
+
+  var histBody = document.getElementById("prodBuyerHistoryBody");
+  if (histBody && histBody.closest("div")) histBody.closest("div").classList.add("bk-scroll-box-sm");
+
+  // 2. Home Tab: Live Digital Khata & Customer Udhari Book
+  var ledBody = document.getElementById("ledgerBody");
+  if (ledBody && ledBody.closest("div")) ledBody.closest("div").classList.add("bk-scroll-box");
+
+  var udhList = document.getElementById("udhariList");
+  if (udhList) udhList.classList.add("bk-scroll-list");
+})();
+
+// === DYNAMIC TIMEFRAME SYNC FOR REPORTS (DAILY / MONTHLY / ANNUAL) ===
+var _origRenderReportsTimeSync = renderReportsTab;
+renderReportsTab = function() {
+  _origRenderReportsTimeSync();
+
+  var m = computeMetrics();
+  var tf = accountState.currentTimeFrame || "daily";
+  var today = todayISO();
+  var curMonth = today.slice(0, 7); // YYYY-MM
+  var curYear = today.slice(0, 4);  // YYYY
+
+  var periodLabel = tf === "daily" ? "Today" : (tf === "monthly" ? "This Month" : "This Year");
+
+  var matchDate = function(ds) {
+    var d = String(ds || today);
+    if (tf === "daily") return d === today;
+    if (tf === "monthly") return d.slice(0, 7) === curMonth;
+    return d.slice(0, 4) === curYear;
+  };
+
+  var pTxs = (m.branchTxs || []).filter(function(tx) { return matchDate(tx.dateStr || tx.date); });
+  var pExps = (m.expenses || []).filter(function(e) { return matchDate(e.dateStr); });
+
+  var pSales = 0, pCash = 0, pUdhari = 0, pGross = 0, pExpTotal = 0;
+  pTxs.forEach(function(tx) {
+    var amt = Number(tx.amount || 0);
+    if (tx.type !== "Paid") pSales += amt;
+    if (tx.type === "Cash" || tx.type === "Paid") pCash += amt;
+    if (tx.type === "Udhari") pUdhari += amt;
+    pGross += Number(tx.profit || 0);
+  });
+  pExps.forEach(function(e) { pExpTotal += Number(e.amount || 0); });
+
+  var pNet = pGross - pExpTotal;
+  var pMargin = pSales > 0 ? Math.round((pNet / pSales) * 100) : 0;
+  var isLoss = pNet < 0;
+
+  // 1. Update Top Profit/Loss Hero Box
+  var hero = document.getElementById("reportProfitHero");
+  var badge = document.getElementById("profitStatusVisualBadge");
+  var totEl = document.getElementById("summaryProfitTotal");
+  var expEl = document.getElementById("summaryProfitExplain");
+  var udhEl = document.getElementById("reportCompactUdhari");
+
+  if (hero) hero.classList.toggle("loss-mode", isLoss);
+  if (badge) {
+    badge.className = "badge " + (isLoss ? "b-red" : "b-green");
+    badge.textContent = isLoss
+      ? ("🔴 LOSS (" + periodLabel + ")")
+      : (pSales === 0 && pExpTotal === 0 ? ("⚪ NO SALES (" + periodLabel + ")") : ("🟢 PROFIT (" + periodLabel + ")"));
+  }
+  if (totEl) {
+    totEl.style.color = isLoss ? "var(--danger)" : "var(--success)";
+    totEl.textContent = (isLoss ? "−₹" : "₹") + Math.abs(pNet).toLocaleString("en-IN");
+  }
+  if (expEl) {
+    expEl.textContent = periodLabel + " — Sales ₹" + pSales.toLocaleString("en-IN") + " • Gross ₹" + pGross.toLocaleString("en-IN") + " • Expenses ₹" + pExpTotal.toLocaleString("en-IN") + " • Margin " + pMargin + "%";
+  }
+  if (udhEl) {
+    udhEl.textContent = "₹" + pUdhari.toLocaleString("en-IN");
+  }
+
+  // 2. Update Cash vs Udhari Donut Chart for Selected Timeframe
+  var donutEl = document.getElementById("donutChartContainer");
+  if (donutEl) {
+    var totFlow = pCash + pUdhari;
+    var cashPct = totFlow > 0 ? Math.round((pCash / totFlow) * 100) : 0;
+    var circ = 326.73, arc = (cashPct / 100) * circ;
+    donutEl.innerHTML =
+      '<svg width="142" height="142" viewBox="0 0 140 140">' +
+        '<circle cx="70" cy="70" r="52" fill="none" stroke="' + (totFlow > 0 ? "#dc2626" : "#e2e8f0") + '" stroke-width="18"></circle>' +
+        '<circle cx="70" cy="70" r="52" fill="none" stroke="#16a34a" stroke-width="18" stroke-dasharray="' + arc + ' ' + circ + '" transform="rotate(-90 70 70)"></circle>' +
+        '<text x="70" y="67" text-anchor="middle" font-size="16" font-weight="800" fill="#0f172a">' + (totFlow > 0 ? cashPct + "%" : "₹0") + '</text>' +
+        '<text x="70" y="83" text-anchor="middle" font-size="10" fill="#64748b">' + esc(periodLabel) + '</text>' +
+      '</svg>' +
+      '<div style="display:flex;flex-direction:column;gap:10px;">' +
+        '<div><span class="badge b-green">🟢 Cash / UPI (' + cashPct + '%)</span><div style="font-size:1.1rem;font-weight:800;color:var(--success);">₹' + pCash.toLocaleString("en-IN") + '</div></div>' +
+        '<div><span class="badge b-red">🔴 Udhari (' + (totFlow > 0 ? (100 - cashPct) : 0) + '%)</span><div style="font-size:1.1rem;font-weight:800;color:var(--danger);">₹' + pUdhari.toLocaleString("en-IN") + '</div></div>' +
+      '</div>';
+  }
+
+  // 3. Update Sold Products Breakdown for Selected Timeframe
+  var soldMap = {};
+  pTxs.forEach(function(tx) {
+    (tx.lineItems || []).forEach(function(li) {
+      if (!soldMap[li.name]) soldMap[li.name] = { name: li.name, qty: 0, unit: li.unit, rev: 0, profit: 0 };
+      soldMap[li.name].qty = +(soldMap[li.name].qty + li.qty).toFixed(2);
+      soldMap[li.name].rev += Math.round(li.qty * li.rate);
+      soldMap[li.name].profit += Math.round(li.qty * (li.rate - li.cost));
+    });
+  });
+  var soldList = Object.keys(soldMap).map(function(k) { return soldMap[k]; });
+  var soldBadge = document.getElementById("soldItemsCountBadge");
+  var soldBody = document.getElementById("soldItemsTableBody");
+  if (soldBadge) soldBadge.textContent = soldList.length + " products (" + periodLabel + ")";
+  if (soldBody) {
+    soldBody.innerHTML = soldList.length ? soldList.map(function(it) {
+      return '<tr><td><strong>' + esc(it.name) + '</strong></td><td>' + it.qty + ' ' + esc(it.unit) + '</td><td>₹' + it.rev + '</td><td><strong style="color:' + (it.profit >= 0 ? "var(--success)" : "var(--danger)") + ';">₹' + it.profit + '</strong></td></tr>';
+    }).join("") : '<tr><td colspan="4" style="text-align:center;color:var(--muted);">No products sold in ' + esc(periodLabel) + '.</td></tr>';
+  }
+};
+
+renderReportsTab();
   
 </script>
 </body>
