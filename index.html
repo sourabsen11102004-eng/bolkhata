@@ -9658,6 +9658,257 @@ renderAll();
     }
   };
 
+/* =========================================================================
+   DYNAMIC BATCH RE-INDEXING (B1, B2...), ZERO-STOCK PRUNING & SOLD HISTORY
+   ========================================================================= */
+(function bolKhataDynamicBatchEngine() {
+  // Normalize batches: prune qty <= 0, archive depleted sold quantities, and re-index active batches B1, B2...
+  window.normalizeAndReindexItemBatches = function(item) {
+    if (!item) return false;
+    if (!Array.isArray(item.batches)) item.batches = [];
+    var changed = false;
+    var archivedSold = Math.max(0, Number(item.archivedSoldQty || 0));
+    var activeBatches = [];
+
+    item.batches.forEach(function(b) {
+      if (!b) return;
+      var rem = Math.max(0, +(Number(b.qty || 0)).toFixed(2));
+      var sld = Math.max(0, +(Number(b.soldQty || 0)).toFixed(2));
+      if (rem <= 0) {
+        if (sld > 0) archivedSold = +(archivedSold + sld).toFixed(2);
+        changed = true;
+      } else {
+        b.qty = rem;
+        b.soldQty = sld;
+        b.initialQty = +(rem + sld).toFixed(2);
+        activeBatches.push(b);
+      }
+    });
+
+    activeBatches.forEach(function(b, idx) {
+      var expectedId = "B" + (idx + 1);
+      if (b.batchId !== expectedId) {
+        b.batchId = expectedId;
+        changed = true;
+      }
+    });
+
+    if (Number(item.archivedSoldQty || 0) !== archivedSold) {
+      item.archivedSoldQty = archivedSold;
+      changed = true;
+    }
+
+    item.batches = activeBatches;
+    var activeSoldSum = activeBatches.reduce(function(sum, b) {
+      return sum + Number(b.soldQty || 0);
+    }, 0);
+    item.soldQty = +(archivedSold + activeSoldSum).toFixed(2);
+    return changed;
+  };
+
+  // 1. Hook into schema integrity so all loaded/pulled/saved data automatically re-indexes
+  var _prevEnsureBatch = typeof window.ensureBranchSchemaIntegrity === "function"
+    ? window.ensureBranchSchemaIntegrity
+    : function() {};
+
+  window.ensureBranchSchemaIntegrity = function(bd) {
+    var preserved = {};
+    if (bd && Array.isArray(bd.inventory)) {
+      bd.inventory.forEach(function(it) {
+        if (!it) return;
+        preserved[it.id] = {
+          archived: Math.max(0, Number(it.archivedSoldQty || 0)),
+          batches: Array.isArray(it.batches) ? it.batches.map(function(b) {
+            return { qty: Number(b.qty || 0), soldQty: Number(b.soldQty || 0), expiryDate: b.expiryDate, cost: b.cost, price: b.price, addedDate: b.addedDate };
+          }) : []
+        };
+      });
+    }
+
+    _prevEnsureBatch(bd);
+
+    if (!bd || !Array.isArray(bd.inventory)) return;
+    bd.inventory.forEach(function(it) {
+      if (!it) return;
+      var snap = preserved[it.id];
+      if (snap) {
+        it.archivedSoldQty = snap.archived;
+        if (snap.batches.length === 0) {
+          it.batches = [];
+        } else if (Array.isArray(it.batches)) {
+          it.batches.forEach(function(b, idx) {
+            if (snap.batches[idx]) {
+              b.qty = Math.max(0, Number(snap.batches[idx].qty || 0));
+              b.soldQty = Math.max(Number(b.soldQty || 0), Number(snap.batches[idx].soldQty || 0));
+            }
+          });
+        }
+      }
+      window.normalizeAndReindexItemBatches(it);
+    });
+  };
+
+  // 2. Override FEFO Stock Deduction to prune depleted batches and shift B2 -> B1 immediately
+  window.deductStockFEFO = function(invItem, qtyToDeduct) {
+    if (!invItem || !Array.isArray(invItem.batches)) return;
+    var qty = Number(qtyToDeduct || 0);
+    if (qty <= 0) return;
+
+    invItem.batches.sort(function(a, b) {
+      return daysUntil(a.expiryDate) - daysUntil(b.expiryDate);
+    });
+
+    var rem = qty;
+    for (var i = 0; i < invItem.batches.length && rem > 0; i++) {
+      var b = invItem.batches[i];
+      var curQty = Math.max(0, Number(b.qty || 0));
+      var take = Math.min(curQty, rem);
+      b.qty = +(curQty - take).toFixed(2);
+      b.soldQty = +(Number(b.soldQty || 0) + take).toFixed(2);
+      b.initialQty = +(b.qty + b.soldQty).toFixed(2);
+      rem = +(rem - take).toFixed(2);
+    }
+
+    if (rem > 0) {
+      invItem.archivedSoldQty = +(Number(invItem.archivedSoldQty || 0) + rem).toFixed(2);
+    }
+
+    window.normalizeAndReindexItemBatches(invItem);
+  };
+
+  // 3. Override Batch Modal operations (Add / Delete / Render) to maintain B1, B2... & sync Firebase
+  window.renderBatchModalList = function(p) {
+    if (!p) return;
+    window.normalizeAndReindexItemBatches(p);
+    var container = document.getElementById("batchListContainer");
+    if (!container) return;
+    container.innerHTML = p.batches.length ? p.batches.map(function(b, idx) {
+      var dL = daysUntil(b.expiryDate);
+      var cls = dL <= 3 ? "b-red" : (dL <= 7 ? "b-amber" : "b-green");
+      return '<div class="item-row" style="padding:8px 10px;">' +
+        '<div><strong>' + esc(b.batchId) + '</strong> • Qty: <strong>' + b.qty + ' ' + esc(p.unit) + '</strong> • ₹' + b.price +
+        (Number(b.soldQty || 0) > 0 ? ' <small style="color:#dc2626;">(' + b.soldQty + ' sold)</small>' : '') +
+        '<br><span class="badge ' + cls + '">Exp: ' + formatDateShort(b.expiryDate) + '</span></div>' +
+        '<button class="btn-danger-soft" style="padding:4px 8px;" onclick="deleteBatch(' + p.id + ',' + idx + ')">✕</button></div>';
+    }).join("") : '<p style="font-size:0.82rem;color:var(--muted);">No active batches. Add a new batch below (will be indexed as B1).</p>';
+  };
+
+  window.addNewBatch = function() {
+    var bd = getActiveBranchData();
+    var pid = Number(document.getElementById("bmProdId").value);
+    var p = bd.inventory.filter(function(i) { return i.id === pid; })[0];
+    if (!p) return;
+    var qty = parseFloat(document.getElementById("nbQty").value);
+    var exp = document.getElementById("nbExpiry").value;
+    var cost = parseFloat(document.getElementById("nbCost").value) || p.cost;
+    var price = parseFloat(document.getElementById("nbPrice").value) || p.price;
+    if (!qty || qty <= 0 || !exp) { alert("Please enter valid Batch Quantity and Expiry Date."); return; }
+
+    p.batches = p.batches || [];
+    p.batches.push({
+      batchId: "B" + (p.batches.length + 1),
+      initialQty: qty,
+      qty: qty,
+      soldQty: 0,
+      cost: cost,
+      price: price,
+      expiryDate: exp,
+      addedDate: todayISO()
+    });
+    p.price = price;
+    window.normalizeAndReindexItemBatches(p);
+    saveState();
+    window.renderBatchModalList(p);
+    renderAll();
+  };
+
+  window.deleteBatch = function(prodId, batchIdx) {
+    var bd = getActiveBranchData();
+    var p = bd.inventory.filter(function(i) { return i.id === prodId; })[0];
+    if (!p || !p.batches[batchIdx]) return;
+    var removed = p.batches.splice(batchIdx, 1)[0];
+    if (removed && Number(removed.soldQty || 0) > 0) {
+      p.archivedSoldQty = +(Number(p.archivedSoldQty || 0) + Number(removed.soldQty)).toFixed(2);
+    }
+    window.normalizeAndReindexItemBatches(p);
+    saveState();
+    window.renderBatchModalList(p);
+    renderAll();
+  };
+
+  // 4. Patch renderProductsTab so Sold Out Stock shows active batch sales (B1, B2...) + historical sold total
+  var _prevRenderProductsDynamic = window.renderProductsTab;
+  window.renderProductsTab = function() {
+    var bd = getActiveBranchData();
+    if (bd && Array.isArray(bd.inventory)) {
+      bd.inventory.forEach(function(it) { window.normalizeAndReindexItemBatches(it); });
+    }
+    _prevRenderProductsDynamic();
+
+    var tbody = document.getElementById("inventoryTableBody");
+    if (!tbody || !bd || !Array.isArray(bd.inventory)) return;
+
+    var q = (document.getElementById("productSearch") ? document.getElementById("productSearch").value : "").toLowerCase();
+    var list = bd.inventory.filter(function(i) {
+      return i.name.toLowerCase().indexOf(q) !== -1 ||
+        (i.category || "").toLowerCase().indexOf(q) !== -1 ||
+        (i.aliases || []).some(function(a) { return a.indexOf(q) !== -1; });
+    });
+    if (productFilter === "expiring") list = list.filter(function(i) { return daysUntil(getEarliestExpiry(i)) <= 7; });
+    if (productFilter === "low") list = list.filter(function(i) { return getTotalBatchStock(i) <= 5; });
+
+    var rows = tbody.querySelectorAll("tr");
+    list.forEach(function(item, idx) {
+      var tr = rows[idx];
+      if (!tr) return;
+      var unit = item.unit || "pack";
+      var cells = tr.querySelectorAll("td");
+
+      // Active Batches column (index 5)
+      if (cells[5]) {
+        if (!item.batches || !item.batches.length) {
+          cells[5].innerHTML = '<small style="color:var(--muted);">No Active Batches</small>';
+        } else {
+          cells[5].innerHTML = item.batches.map(function(b) {
+            var dL = daysUntil(b.expiryDate);
+            var color = dL <= 3 ? "#dc2626" : (dL <= 7 ? "#d97706" : "#16a34a");
+            return '<span class="batch-pill" style="border-color:' + color + ';"><strong>' + esc(b.batchId) + ':</strong> ' + b.qty + ' ' + esc(unit) + ' • ' + formatDateShort(b.expiryDate) + '</span>';
+          }).join("");
+        }
+      }
+
+      // Sold Out Stock column (index 7): shows current B1/B2 sold counts + prior depleted batch history
+      if (cells[7]) {
+        var pills = [];
+        var archived = Math.max(0, Number(item.archivedSoldQty || 0));
+        if (archived > 0) {
+          pills.push('<span class="batch-pill" style="background:#fef2f2;border-color:#fecaca;color:#991b1b;font-weight:700;"><strong>Prev:</strong> ' + archived + ' ' + esc(unit) + ' sold</span>');
+        }
+        (item.batches || []).forEach(function(b) {
+          var bSold = Math.max(0, Number(b.soldQty || 0));
+          if (bSold > 0) {
+            pills.push('<span class="batch-pill" style="background:#fef2f2;border-color:#fecaca;color:#dc2626;font-weight:700;"><strong>' + esc(b.batchId) + ':</strong> ' + bSold + ' ' + esc(unit) + ' sold</span>');
+          } else {
+            pills.push('<span class="batch-pill" style="background:#f8fafc;border-color:#e2e8f0;color:#64748b;"><strong>' + esc(b.batchId) + ':</strong> 0 ' + esc(unit) + ' sold</span>');
+          }
+        });
+        cells[7].innerHTML = pills.length ? pills.join("") : '<small style="color:var(--muted);">0 ' + esc(unit) + ' sold</small>';
+      }
+    });
+  };
+
+  // Normalize current inventory immediately and push clean state to Firebase
+  var curBd = getActiveBranchData();
+  if (curBd && Array.isArray(curBd.inventory)) {
+    var didChange = false;
+    curBd.inventory.forEach(function(it) {
+      if (window.normalizeAndReindexItemBatches(it)) didChange = true;
+    });
+    if (didChange && typeof saveState === "function") saveState();
+    if (typeof renderAll === "function") renderAll();
+  }
+})();
+  
   // Initial pull first, then auto-poll every 5 seconds + on tab switch
   window.pullStateFromCloud(false);
   if (window._bkCloudPollTimer) clearInterval(window._bkCloudPollTimer);
