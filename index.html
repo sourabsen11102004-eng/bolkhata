@@ -9220,6 +9220,844 @@ renderAll();
     window.triggerSilentSync();
   };
 })();
+
+(function bolKhataFinalConsolidatedEngine() {
+  var DB_URL = "https://nebulabyte-default-rtdb.asia-southeast1.firebasedatabase.app";
+  var SYNC_KEY = "test1";
+
+  // =========================================================================
+  // 1. EXPANDED INDIAN KIRANA, VEGETABLE, DAIRY & STATIONERY CATALOG
+  // =========================================================================
+  var EXTRA_INDIAN_PRODUCTS = [
+    { name: "Fresh Cucumber (Shosha / Kheera)", brand: "Farm Fresh", family: "cucumber", category: "Dairy & Fresh", unit: "kg", marketPrice: 40, price: 40, cost: 28, aliases: ["cucumber", "shosha", "sosa", "kheera", "khira"] },
+    { name: "Fresh Brinjal (Begun / Baingan)", brand: "Farm Fresh", family: "brinjal", category: "Dairy & Fresh", unit: "kg", marketPrice: 45, price: 45, cost: 32, aliases: ["brinjal", "begun", "baingan", "eggplant"] },
+    { name: "Fresh Cauliflower (Phulkopi / Gobhi)", brand: "Farm Fresh", family: "cauliflower", category: "Dairy & Fresh", unit: "pcs", marketPrice: 35, price: 35, cost: 24, aliases: ["cauliflower", "phulkopi", "fulkopi", "gobhi", "gobi"] },
+    { name: "Fresh Cabbage (Bandhakopi)", brand: "Farm Fresh", family: "cabbage", category: "Dairy & Fresh", unit: "pcs", marketPrice: 30, price: 30, cost: 20, aliases: ["cabbage", "bandhakopi", "patta gobhi"] },
+    { name: "Fresh Ladyfinger (Bhindi / Dherosh)", brand: "Farm Fresh", family: "bhindi", category: "Dairy & Fresh", unit: "kg", marketPrice: 50, price: 50, cost: 36, aliases: ["bhindi", "ladyfinger", "okra", "dherosh"] },
+    { name: "Fresh Green Chilli (Kacha Lonka / Hari Mirch)", brand: "Farm Fresh", family: "green chilli", category: "Dairy & Fresh", unit: "kg", marketPrice: 80, price: 80, cost: 60, aliases: ["green chilli", "hari mirch", "kacha lonka", "lonka", "mirch"] },
+    { name: "Fresh Lemon (Lebu / Nimbu)", brand: "Farm Fresh", family: "lemon", category: "Dairy & Fresh", unit: "pcs", marketPrice: 5, price: 5, cost: 3, aliases: ["lemon", "lebu", "nimbu"] },
+    { name: "Fresh Apple", brand: "Farm Fresh", family: "apple", category: "Dairy & Fresh", unit: "kg", marketPrice: 160, price: 160, cost: 130, aliases: ["apple", "seb", "apel"] },
+    { name: "Fresh Carrot (Gajar)", brand: "Farm Fresh", family: "carrot", category: "Dairy & Fresh", unit: "kg", marketPrice: 45, price: 45, cost: 32, aliases: ["carrot", "gajar"] },
+    { name: "Urad Dal (Biuli Dal)", brand: "Tata Sampann", family: "urad dal", category: "Grocery", unit: "kg", marketPrice: 140, price: 140, cost: 118, aliases: ["urad dal", "biuli dal", "kalai dal"] },
+    { name: "Kabuli Chana (Chickpeas)", brand: "Local", family: "kabuli chana", category: "Grocery", unit: "kg", marketPrice: 130, price: 130, cost: 110, aliases: ["kabuli chana", "chana", "chola"] },
+    { name: "Rajma (Kidney Beans)", brand: "Tata Sampann", family: "rajma", category: "Grocery", unit: "kg", marketPrice: 145, price: 145, cost: 122, aliases: ["rajma", "kidney beans"] },
+    { name: "Soyabean Chunks (Nutrela)", brand: "Nutrela", family: "soyabean", category: "Grocery", unit: "pack", marketPrice: 45, price: 45, cost: 36, aliases: ["soyabean", "soya chunks", "nutrela"] },
+    { name: "Coriander Powder (Dhaniya)", brand: "Everest", family: "dhaniya", category: "Grocery", unit: "pack", marketPrice: 40, price: 40, cost: 32, aliases: ["dhaniya", "coriander", "dhone"] },
+    { name: "Panch Phoron / Whole Spices", brand: "Local", family: "panch phoron", category: "Grocery", unit: "pack", marketPrice: 35, price: 35, cost: 26, aliases: ["panch phoron", "khada masala"] },
+    { name: "Tomato Ketchup (Maggi / Kissan)", brand: "Kissan", family: "ketchup", category: "Snacks & Beverages", unit: "pack", marketPrice: 95, price: 95, cost: 78, aliases: ["sauce", "ketchup", "tomato sauce", "kissan"] },
+    { name: "Horlicks / Bournvita Health Drink", brand: "GSK", family: "horlicks", category: "Snacks & Beverages", unit: "pack", marketPrice: 230, price: 230, cost: 198, aliases: ["horlicks", "bournvita", "health drink"] },
+    { name: "Marie Gold Biscuit", brand: "Britannia", family: "marie biscuit", category: "Snacks & Beverages", unit: "pack", marketPrice: 25, price: 25, cost: 20, aliases: ["marie", "marie gold", "marie biscuit"] },
+    { name: "Dettol Antiseptic / Handwash", brand: "Reckitt", family: "dettol", category: "Personal & Home Care", unit: "pcs", marketPrice: 85, price: 85, cost: 70, aliases: ["dettol", "handwash", "sanitizer"] },
+    { name: "Good Knight / Mosquito Coil", brand: "Godrej", family: "mosquito coil", category: "Personal & Home Care", unit: "pack", marketPrice: 42, price: 42, cost: 33, aliases: ["good knight", "coil", "mortin", "all out"] },
+    { name: "Eraser & Sharpener Set", brand: "Apsara", family: "eraser", category: "Stationery", unit: "pack", marketPrice: 15, price: 15, cost: 10, aliases: ["eraser", "rubber", "sharpener", "cutter"] }
+  ];
+
+  if (typeof INDIAN_MARKET_CATALOG !== "undefined" && Array.isArray(INDIAN_MARKET_CATALOG)) {
+    EXTRA_INDIAN_PRODUCTS.forEach(function(ep) {
+      if (!INDIAN_MARKET_CATALOG.some(function(x) { return x.family === ep.family; })) {
+        INDIAN_MARKET_CATALOG.push(ep);
+      }
+    });
+  }
+
+  // =========================================================================
+  // 2. REGIONAL HINDI / BENGALI / HINGLISH NORMALIZER (SINGLE CLEAN LAYER)
+  // =========================================================================
+  window.preNormalizeRegionalText = function(raw) {
+    var s = String(raw || "");
+
+    // Convert Devanagari & Bengali digits to standard 0-9
+    var devDigits = "०१२३४५६७८९", benDigits = "০১২৩৪৫৬৭৮৯";
+    for (var d = 0; d < 10; d++) {
+      s = s.split(devDigits[d]).join(String(d));
+      s = s.split(benDigits[d]).join(String(d));
+    }
+
+    // Replace Hindi & Bengali month names directly into clean English BEFORE phonetic conversion
+    var scriptMonths = [
+      [/जनवरी|জানুয়ারি|জানুয়ারী/g, " january "],
+      [/फ़रवरी|फरवरी|ফেব্রুয়ারি|ফেব্রুয়ারী/g, " february "],
+      [/मार्च|মার্চ/g, " march "],
+      [/अप्रैल|এপ্রিল/g, " april "],
+      [/मई|মে/g, " may "],
+      [/जून|জুন/g, " june "],
+      [/जुलाई|জুলাই/g, " july "],
+      [/अगस्त|আগস্ট|অগাস্ট/g, " august "],
+      [/सितंबर|सितम्बर|সেপ্টেম্বর/g, " september "],
+      [/अक्टूबर|অক্টোবর/g, " october "],
+      [/नवंबर|नवम्बर|নভেম্বর/g, " november "],
+      [/दिसंबर|दिसम्बर|ডিসেম্বর/g, " december "]
+    ];
+    scriptMonths.forEach(function(pair) { s = s.replace(pair[0], pair[1]); });
+
+    s = s.replace(/तारीख|तारिख|তারিখ|\b(tareek|tareekh|tarikh|tariq|tarik)\b/gi, " tarikh ");
+
+    // Regional number words (1 to 31 + common quantities)
+    var numWords = [
+      [/\b(ikattis|ektis|31st)\b/gi, "31"], [/\b(tees|30th|tirish|ত্রিশ|तीस)\b/gi, "30"],
+      [/\b(unatees|untis|29th)\b/gi, "29"], [/\b(atthais|athais|28th)\b/gi, "28"],
+      [/\b(sattais|27th)\b/gi, "27"], [/\b(chhabbis|26th)\b/gi, "26"],
+      [/\b(pachis|pachchis|25th)\b/gi, "25"], [/\b(chaubis|24th)\b/gi, "24"],
+      [/\b(teis|23rd)\b/gi, "23"], [/\b(bais|22nd)\b/gi, "22"],
+      [/\b(ikkis|ekkis|21st)\b/gi, "21"], [/\b(bees|bish|20th|kuri|বিশ|কুড়ি|बीस)\b/gi, "20"],
+      [/\b(unnis|19th)\b/gi, "19"], [/\b(atharah|18th)\b/gi, "18"],
+      [/\b(satrah|17th)\b/gi, "17"], [/\b(solah|16th)\b/gi, "16"],
+      [/\b(pandrah|ponero|ponoro|pandro|15th|पंद्रह|পনেরো|পনের)\b/gi, "15"],
+      [/\b(chaudah|14th)\b/gi, "14"], [/\b(terah|13th)\b/gi, "13"],
+      [/\b(barah|12th)\b/gi, "12"], [/\b(gyarah|11th)\b/gi, "11"],
+      [/\b(doshta|dosh|das|10th|দশটা|দশ|दस)\b/gi, "10"],
+      [/\b(noyta|nau|noy|9th|নয়টা|নয়|नौ)\b/gi, "9"],
+      [/\b(athta|aath|ath|8th|আটটা|আট|आठ)\b/gi, "8"],
+      [/\b(satta|saat|sat|7th|সাতটা|সাত|सात)\b/gi, "7"],
+      [/\b(choyta|choy|chhe|che|6th|ছয়টা|ছয়|छह|छे)\b/gi, "6"],
+      [/\b(panchta|panchti|paanch|panch|5th|পাঁচটা|পাঁচটি|পাঁচ|पांच|पाँच)\b/gi, "5"],
+      [/\b(charte|charti|char|chaar|4th|চারটে|চারটি|চার|चार)\b/gi, "4"],
+      [/\b(tinte|tinti|tin|teen|3rd|তিনটে|তিনটি|তিন|तीन)\b/gi, "3"],
+      [/\b(duto|duti|dui|do|2nd|দুটো|দুটি|দুই|दो)\b/gi, "2"],
+      [/\b(ekta|ekti|ek|ak|1st|pehli|pahli|একটা|একটি|এক|एक)\b/gi, "1"],
+      [/\b(adha|aadha|half|আধা|অর্ধেক|आधा)\b/gi, "0.5"],
+      [/\b(pao|pav|quarter|পোয়া|पाव)\b/gi, "0.25"]
+    ];
+    numWords.forEach(function(p) { s = s.replace(p[0], p[1]); });
+
+    // Regional product synonyms (Bengali + Hindi -> English catalog terms)
+    var prodSynonyms = [
+      [/\b(shosha|sosa|kheera|khira|শসা|खीरा)\b/gi, "cucumber"],
+      [/\b(begun|baingan|বেগুন|बैंगन)\b/gi, "brinjal"],
+      [/\b(phulkopi|fulkopi|gobhi|gobi|ফুলকপি|गोभी)\b/gi, "cauliflower"],
+      [/\b(bandhakopi|বাঁধাকপি|पत्ता गोभी)\b/gi, "cabbage"],
+      [/\b(dherosh|bhindi|ঢেঁড়স|भिंडी)\b/gi, "bhindi"],
+      [/\b(kacha\s*lonka|lonka|hari\s*mirch|লঙ্কা|मिर्च)\b/gi, "green chilli"],
+      [/\b(lebu|nimbu|লেবু|नींबू)\b/gi, "lemon"],
+      [/\b(alu|aloo|aalu|আলু|आलू)\b/gi, "potato"],
+      [/\b(peyaj|piyaj|pyaz|পেঁয়াজ|प्याज)\b/gi, "onion"],
+      [/\b(tamatar|টমেটো|टमाटर)\b/gi, "tomato"],
+      [/\b(roshun|lahsun|রসুন|लहसुन)\b/gi, "garlic"],
+      [/\b(ada|adrak|আদা|अदरक)\b/gi, "ginger"],
+      [/\b(aata|ata|atta|আটা|आटा)\b/gi, "atta"],
+      [/\b(chini|cheeni|shakkar|চিনি|चीनी)\b/gi, "sugar"],
+      [/\b(chal|chawal|bhat|চাল|चावल)\b/gi, "rice"],
+      [/\b(daal|dal|ডাল|दाल)\b/gi, "toor dal"],
+      [/\b(noon|namak|লবণ|নুন|नमक)\b/gi, "salt"],
+      [/\b(shorsher\s*tel|sarso\s*tel|sarson\s*tel|সরষের\s*তেল|सरसों\s*तेल)\b/gi, "mustard oil"],
+      [/\b(sada\s*tel|refined\s*tel|সাদা\s*তেল)\b/gi, "refined oil"],
+      [/\b(tel|oil|তেল|तेल)\b/gi, "mustard oil"],
+      [/\b(dudh|doodh|দুধ|दूध)\b/gi, "milk"],
+      [/\b(ponir|paneer|পনির|पनीर)\b/gi, "paneer"],
+      [/\b(doi|dahi|দই|दही)\b/gi, "dahi"],
+      [/\b(dim|anda|ande|ডিম|अंडा|अंडे)\b/gi, "egg"],
+      [/\b(pauruti|bread|পাউরুটি|ब्रेड)\b/gi, "bread"],
+      [/\b(kola|kela|কলা|केला)\b/gi, "banana"],
+      [/\b(biskut|biscuit|বিস্কুট|बिस्किट)\b/gi, "biscuit"],
+      [/\b(cha|chai|tea|চা|चाय)\b/gi, "tea"],
+      [/\b(saban|sabun|soap|সাবান|साबुन)\b/gi, "soap"]
+    ];
+    prodSynonyms.forEach(function(pair) { s = s.replace(pair[0], pair[1]); });
+
+    s = s.replace(/(\d+(?:\.\d+)?)\s*क(?=\s+(?:उसने|चीनी|आटा|चावल|दाल|आलू|तेल|pyaz|onion|sugar|atta|rice|dal))/gi, "$1 kg");
+    s = s.replace(/(^|\s)(?:वह|वो|उसने|उसका|उसकी|उसके|उनका|उनकी|उसे|उसको|यह|ये|সে|ও|তার|তাদের|dada|didi|bhai|bhaiya|uncle|kaku|sir|ji)(?=\s|$)/gi, " ");
+    s = s.replace(/\b(diye\s*dao|di\s*dao|didao|de\s*dao|de\s*do|de\s*dena|de\s*dijiye|daw|dao|din|lagbe|chai|chahiye|nikaal\s*do|nikal\s*do|দাও|দিয়ে\s*দাও|দিন|লাগবে|চাই|दे\s*दो|दीजिए|चाहिए)\b/gi, " ");
+    s = s.replace(/(\d+(?:\.\d+)?)\s*(?:ta|ti|to|টা|টি|টো)\b/gi, "$1");
+    s = s.replace(/(\d+(?:\.\d+)?)\s*(?:kilo|kilogram|kgs|কেজি|কিলো|केजी|किलो)\b/gi, "$1 kg");
+
+    return s.replace(/\s+/g, " ").trim();
+  };
+
+  var _baseToCleanEnglish = toCleanEnglish;
+  window.toCleanEnglish = function(text) {
+    return _baseToCleanEnglish(window.preNormalizeRegionalText(text));
+  };
+
+  // =========================================================================
+  // 3. SMART ROLL-OVER DUE DATE & PROMISE DETECTOR
+  // =========================================================================
+  window.extractSmartPromiseDueDate = function(rawText) {
+    var s = window.preNormalizeRegionalText(rawText).toLowerCase();
+    var now = new Date();
+    var todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+
+    var relDays = s.match(/(\d+)\s*(?:din|day|days)\s*(?:baad|bad|mein|me|later|after|pore)?/i);
+    if (relDays) return addDaysISO(parseInt(relDays[1], 10));
+    if (/\b(kal|tomorrow|agal\s*kal|আগামীকাল)\b/i.test(s)) return addDaysISO(1);
+    if (/\b(parso|parson|day\s*after\s*tomorrow)\b/i.test(s)) return addDaysISO(2);
+    if (/\b(agle\s*hafte|agla\s*hafta|next\s*week|porer\s*soptaho)\b/i.test(s)) return addDaysISO(7);
+    if (/\b(agle\s*mahine|agla\s*mahina|next\s*month|porer\s*mashe|salary\s*pe|tankhwah)\b/i.test(s)) return addDaysISO(30);
+
+    var monthMap = {
+      jan: 0, january: 0, janwari: 0, feb: 1, february: 1, farwari: 1, farvari: 1,
+      mar: 2, march: 2, apr: 3, april: 3, aprail: 3, may: 4, mai: 4,
+      jun: 5, june: 5, jul: 6, july: 6, julai: 6, aug: 7, august: 7, agast: 7,
+      sep: 8, sept: 8, september: 8, sitambar: 8, oct: 9, october: 9, aktubar: 9,
+      nov: 10, november: 10, navambar: 10, dec: 11, december: 11, disambar: 11
+    };
+    var monthKeys = Object.keys(monthMap).join("|");
+
+    function buildMonthDayDate(dayNum, mIdx) {
+      if (dayNum < 1 || dayNum > 31 || mIdx < 0 || mIdx > 11) return "";
+      var yr = now.getFullYear();
+      var dt = new Date(yr, mIdx, dayNum);
+      if (dt < todayMidnight) dt.setFullYear(yr + 1);
+      return toLocalISO(dt);
+    }
+
+    function buildRollOverDayOnly(dayNum) {
+      if (dayNum < 1 || dayNum > 31) return "";
+      var yr = now.getFullYear();
+      var mo = now.getMonth();
+      var candidate = new Date(yr, mo, dayNum);
+      if (candidate < todayMidnight) candidate = new Date(yr, mo + 1, dayNum);
+      return toLocalISO(candidate);
+    }
+
+    var mA = s.match(new RegExp("\\b(" + monthKeys + ")\\b\\s*(?:ke|ki|ka|ko|month|mahine|mahina|of|\\s)*\\s*(\\d{1,2})\\s*(?:tarikh|ko|ke|ka)?", "i"));
+    if (mA) return buildMonthDayDate(parseInt(mA[2], 10), monthMap[mA[1].toLowerCase()]);
+
+    var mB = s.match(new RegExp("(\\d{1,2})\\s*(?:tarikh|ko|ke|ka|of|\\s)*\\s*\\b(" + monthKeys + ")\\b", "i"));
+    if (mB) return buildMonthDayDate(parseInt(mB[1], 10), monthMap[mB[2].toLowerCase()]);
+
+    var mNextMonthDay = s.match(/(?:agle\s*mahine|next\s*month|porer\s*mashe)\s*(?:ki|ke|ka|ko)?\s*(\d{1,2})\s*(?:tarikh)?/i);
+    if (mNextMonthDay) {
+      var dNext = parseInt(mNextMonthDay[1], 10);
+      if (dNext >= 1 && dNext <= 31) return toLocalISO(new Date(now.getFullYear(), now.getMonth() + 1, dNext));
+    }
+
+    var mDayOnly = s.match(/\b(\d{1,2})\s*tarikh\b/i);
+    if (mDayOnly) return buildRollOverDayOnly(parseInt(mDayOnly[1], 10));
+
+    return "";
+  };
+  window.parseDueDateFromText = window.extractSmartPromiseDueDate;
+
+  window.hasFuturePaymentPromise = function(rawText) {
+    var s = window.preNormalizeRegionalText(rawText).toLowerCase();
+    return /\b(paisa|paise|payment|bill|rupaya|rupaye|rupees|taka|amount)?\s*(dega|degi|denge|debe|debo|dunga|doonga|chuka\s*dega|chukayega|pay\s*karega|pay\s*later|baad\s*mein\s*dega|baad\s*me\s*dega|baad\s*mein\s*dunga|pore\s*debe|pore\s*debo)\b/i.test(s) ||
+      /\b(udhari|udhar|credit|baaki|baki|khata|ধার|বাকি|उधार|उधारी|बाकी)\b/i.test(s);
+  };
+
+  // =========================================================================
+  // 4. CLEAN CUSTOMER NAME EXTRACTOR
+  // =========================================================================
+  var _baseExtractCust = extractDynamicCustomerName;
+  window.extractDynamicCustomerName = function(rawText, bd) {
+    var pre = window.preNormalizeRegionalText(rawText);
+    var cleaned = pre
+      .replace(/\b(?:january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec)\s*(?:ke|ki|ka|ko|of|\s)*\s*\d{1,2}\s*(?:tarikh|ko|ke|ka)?\b/gi, " ")
+      .replace(/\b\d{1,2}\s*(?:tarikh|ko|ke|ka)?\s*(?:january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec)\b/gi, " ")
+      .replace(/\b\d{1,2}\s*tarikh\b/gi, " ")
+      .replace(/\b(?:paisa|paise|taka|payment)?\s*(?:dega|degi|denge|debe|debo|dunga|doonga|baad\s*mein|baad\s*me|pore)\b/gi, " ")
+      .replace(/\b(?:vah|wah|wo|woh|usne|uska|uski|uske|unhone|disnbar|disambar|december|january|february|march|april|may|june|july|august|september|october|november)\b/gi, " ")
+      .replace(/\s+/g, " ").trim();
+
+    var startMatch = cleaned.match(/^([^\s\d,\.]+)(?:\s+(?:ne|ko|ka|ki|ke))?\s+\d/i);
+    if (startMatch) {
+      var candidate = toTitleCase(_baseToCleanEnglish(startMatch[1]).replace(/[^a-zA-Z]/g, ""));
+      var ignoreList = ["Walk", "Customer", "Cash", "Udhari", "Udhar", "Baki", "Add", "Bill", "Dada", "Bhai", "Sir", "Maine", "Mera", "Aaj", "Kal", "Parso"];
+      if (candidate.length >= 2 && ignoreList.indexOf(candidate) === -1) return candidate;
+    }
+
+    var res = _baseExtractCust ? _baseExtractCust(cleaned, bd) : "";
+    if (/^(vah|wah|wo|woh|usne|uska|uski|uske|disnbar|disambar|december|january|february|march|april|may|june|july|august|september|october|november|tarikh|paisa|dega)$/i.test(res)) {
+      return "";
+    }
+    return res;
+  };
+
+  // =========================================================================
+  // 5. TRAINED AI WEIGHT vs PACKET CLASSIFIER & SCHEMA INTEGRITY
+  // =========================================================================
+  window.sanitizeProductName = function(raw) {
+    var s = String(raw || "").trim();
+    s = s.replace(/^\d+[\.\)\-,]\s*/, "");
+    s = s.replace(/\(\s*(?:g|gm|gms|kg|kgs|l|ml)?\s*\)/gi, "");
+    return s.replace(/\s+/g, " ").trim();
+  };
+
+  window.detectSmartProductUnit = function(productName, currentUnit) {
+    var name = String(productName || "").toLowerCase();
+    // Packaged snacks/dairy/household with fixed pack size (e.g., 70g, 200g, 750ml) -> pack
+    if (/\b\d+\s*(g|gm|gms|ml)\b/i.test(name)) return "pack";
+    // Loose / weight staples & vegetables -> kg
+    if (/\b(kg|kgs|kilo|atta|aata|sugar|chini|cheeni|dal|daal|rice|chawal|besan|suji|rava|maida|poha|muri|salt|namak|potato|aloo|onion|pyaz|tomato|garlic|ginger|cucumber|shosha|brinjal|begun|bhindi|chilli|apple|carrot|chana|rajma|surf|detergent|loose)\b/i.test(name)) return "kg";
+    // Liquid items -> L
+    if (/\b(\d+\s*l|liter|litre|milk|doodh|oil|tel|ghee)\b/i.test(name)) return "L";
+    if (currentUnit && ["kg", "L", "pack", "pcs", "dozen"].indexOf(currentUnit) !== -1) return currentUnit;
+    return "pack";
+  };
+
+  // Trained AI Rule: Separates Weight/Volume items (kg/L) from Packet/Piece items (0 weight)
+  window.classifyItemMeasureType = function(prodName, prodUnit, spokenUnit) {
+    var n = String(prodName || "").toLowerCase();
+    var su = String(spokenUnit || "").toLowerCase();
+    var pu = String(prodUnit || "").toLowerCase();
+
+    var explicitWeightRx = /^(kg|kilo|kilos|g|gm|gram|grams|l|ltr|litre|liter|litres|ml)$/;
+    var explicitPackRx = /^(pack|packet|packets|pkt|pcs|pc|piece|pieces|dozen|darjan|bundle|peti|bori|carton|box|bottle|botal)$/;
+    var packetProductRx = /\b(biscuit|parle|britannia|good day|marie|maggi|noodles|chips|lays|kurkure|chocolate|dairy milk|cadbury|tea|coffee|cold drink|coke|pepsi|sprite|water|bisleri|soap|lifebuoy|dettol|shampoo|toothpaste|colgate|vim|harpic|agarbatti|pencil|notebook|pen|paneer|dahi|butter|bread|egg|banana|cauliflower|cabbage|lemon|horlicks|ketchup|soyabean|dhaniya|haldi|mirchi|jeera|garam masala|eraser)\b/;
+    var weightProductRx = /\b(atta|aata|flour|sugar|chini|cheeni|rice|basmati|miniket|chawal|dal|daal|besan|suji|rava|maida|poha|muri|salt|namak|mustard oil|refined oil|soyabean oil|ghee|potato|aloo|onion|pyaz|tomato|garlic|ginger|cucumber|shosha|brinjal|begun|bhindi|green chilli|apple|carrot|chana|rajma|milk|doodh|surf|detergent)\b/;
+
+    if (explicitWeightRx.test(su)) {
+      var wUnit = (su === "l" || su === "ltr" || su === "litre" || su === "liter" || su === "litres" || su === "ml" || pu === "l") ? "L" : "kg";
+      return { isWeight: true, weightUnit: wUnit, packUnit: "pack" };
+    }
+    if (packetProductRx.test(n) && !explicitWeightRx.test(su)) {
+      return { isWeight: false, weightUnit: "", packUnit: explicitPackRx.test(su) ? su : (pu === "pcs" ? "pcs" : "pack") };
+    }
+    if (pu === "kg" || pu === "l" || weightProductRx.test(n)) {
+      var wU = (pu === "l" || /\b(oil|milk|ghee)\b/.test(n)) ? "L" : "kg";
+      return { isWeight: true, weightUnit: wU, packUnit: "pack" };
+    }
+    return { isWeight: false, weightUnit: "", packUnit: explicitPackRx.test(su) ? su : (pu || "pack") };
+  };
+
+  var _baseAutoCat = autoDetectProductCategory;
+  window.autoDetectProductCategory = function(name, currentCat) {
+    var n = String(name || "").toLowerCase();
+    if (/(cucumber|shosha|brinjal|begun|cauliflower|phulkopi|cabbage|bandhakopi|bhindi|chilli|lonka|lemon|lebu|apple|carrot|gajar)/i.test(n)) return "Dairy & Fresh";
+    if (/(ketchup|sauce|horlicks|bournvita|marie)/i.test(n)) return "Snacks & Beverages";
+    if (/(dettol|coil|mosquito|good knight)/i.test(n)) return "Personal & Home Care";
+    if (/(eraser|sharpener|scale|geometry)/i.test(n)) return "Stationery";
+    return _baseAutoCat ? _baseAutoCat(name, currentCat) : (currentCat || "Grocery");
+  };
+
+  var _baseEnsureSchema = ensureBranchSchemaIntegrity;
+  window.ensureBranchSchemaIntegrity = function(bd) {
+    _baseEnsureSchema(bd);
+    if (!bd || !Array.isArray(bd.inventory)) return;
+    bd.inventory.forEach(function(item) {
+      if (!item) return;
+      item.name = window.sanitizeProductName(item.name);
+      item.unit = window.detectSmartProductUnit(item.name, item.unit);
+      if (!item.categoryManual) item.category = window.autoDetectProductCategory(item.name, item.category);
+      if (!Array.isArray(item.batches) || item.batches.length === 0) {
+        var fallbackQty = Number(item.stock || 0);
+        item.batches = [{ batchId: "B1", initialQty: fallbackQty, qty: fallbackQty, soldQty: 0, cost: Number(item.cost || 0), price: Number(item.price || 0), expiryDate: addDaysISO(180), addedDate: todayISO() }];
+      } else {
+        item.batches.forEach(function(b, idx) {
+          if (!b.batchId) b.batchId = "B" + (idx + 1);
+          var rem = Number(b.qty || 0);
+          var sld = Number(b.soldQty || 0);
+          if (b.initialQty === undefined || Number(b.initialQty) < rem) b.initialQty = +(rem + sld).toFixed(2);
+          b.soldQty = Math.max(0, +(Number(b.initialQty) - rem).toFixed(2));
+        });
+      }
+    });
+  };
+
+  window.deductStockFEFO = function(invItem, qtyToDeduct) {
+    if (!invItem || !Array.isArray(invItem.batches)) return;
+    invItem.batches.sort(function(a, b) { return daysUntil(a.expiryDate) - daysUntil(b.expiryDate); });
+    var rem = Number(qtyToDeduct || 0);
+    for (var i = 0; i < invItem.batches.length && rem > 0; i++) {
+      var b = invItem.batches[i];
+      var curQty = Number(b.qty || 0);
+      if (b.initialQty === undefined) b.initialQty = +(curQty + Number(b.soldQty || 0)).toFixed(2);
+      var take = Math.min(curQty, rem);
+      b.qty = +(curQty - take).toFixed(2);
+      b.soldQty = +(Number(b.soldQty || 0) + take).toFixed(2);
+      rem = +(rem - take).toFixed(2);
+    }
+    invItem.soldQty = +(Number(invItem.soldQty || 0) + Number(qtyToDeduct || 0)).toFixed(2);
+  };
+
+  // =========================================================================
+  // 6. CUSTOMER-WISE PENDING QUEUE + "SHOW ME" CHART + SEPARATE WEIGHT & PACKET
+  // =========================================================================
+  function getPendingConfirmQueue(bd) {
+    if (!bd) bd = getActiveBranchData();
+    if (!Array.isArray(bd.pendingConfirmBills)) bd.pendingConfirmBills = [];
+    return bd.pendingConfirmBills;
+  }
+
+  function ensurePendingQueueHost() {
+    var card = document.getElementById("confirmCard");
+    if (!card) return null;
+    var host = document.getElementById("pendingQueueHost");
+    if (!host) {
+      host = document.createElement("div");
+      host.id = "pendingQueueHost";
+      host.style.marginTop = "8px";
+      var billBody = document.getElementById("confirmBillBody");
+      if (billBody) card.insertBefore(host, billBody);
+      else card.appendChild(host);
+    }
+    return host;
+  }
+
+  function normalizeParsedRowsForQueue(rows) {
+    return (rows || []).map(function(r) {
+      var cls = window.classifyItemMeasureType(r.name, r.unit, r.spokenUnit || "");
+      var rate = Number(r.rate || 0);
+      if (!rate && r.qty > 0 && r.sellPrice > 0) rate = +(r.sellPrice / r.qty).toFixed(2);
+
+      var weightNum = 0;
+      var packNum = 1;
+      var totalQty = 1;
+
+      if (cls.isWeight) {
+        // Weight-based item (e.g., Atta 3 kg -> Weight = 3 kg, Quantity = 1 pack)
+        packNum = parseFloat(r.packCountOverride) || 1;
+        var rawW = parseFloat(r.weightDisplay) || Number(r.qty) || 1;
+        weightNum = packNum > 1 ? +(rawW / packNum).toFixed(2) : rawW;
+        if (weightNum <= 0) weightNum = 1;
+        totalQty = +(weightNum * packNum).toFixed(2);
+      } else {
+        // Packet/Piece item (e.g., Biscuit 5 -> Weight = 0, Quantity = 5 pack)
+        weightNum = 0;
+        packNum = parseFloat(r.packDisplay) || Number(r.qty) || 1;
+        if (packNum <= 0) packNum = 1;
+        totalQty = packNum;
+      }
+
+      var sellPrice = r.customTotalPrice ? Math.round(Number(r.sellPrice)) : Math.round(totalQty * rate);
+      return {
+        prodId: r.prodId || null,
+        name: r.name,
+        unit: cls.isWeight ? cls.weightUnit : cls.packUnit,
+        isWeight: cls.isWeight,
+        weightUnit: cls.weightUnit,
+        packUnit: cls.packUnit,
+        weightNum: weightNum,
+        packNum: packNum,
+        qty: totalQty,
+        rate: rate,
+        sellPrice: sellPrice,
+        costTotal: Number(r.costTotal || Math.round(sellPrice * 0.82))
+      };
+    });
+  }
+
+  window.renderPendingCustomerListUI = function() {
+    var card = document.getElementById("confirmCard");
+    var billBody = document.getElementById("confirmBillBody");
+    var actionBody = document.getElementById("confirmActionBody");
+    var host = ensurePendingQueueHost();
+    if (!card || !host) return;
+
+    // If a single-item modal confirmation (Price Update / Expense / Udhari Payment) is active, show standard body
+    if (pendingAIAction || pendingEntry) {
+      host.style.display = "none";
+      card.style.display = "block";
+      return;
+    }
+
+    var bd = getActiveBranchData();
+    var queue = getPendingConfirmQueue(bd);
+
+    if (!queue.length) {
+      host.style.display = "none";
+      card.style.display = "none";
+      return;
+    }
+
+    card.style.display = "block";
+    if (billBody) billBody.style.display = "none";
+    if (actionBody) actionBody.style.display = "none";
+    host.style.display = "block";
+
+    var titleEl = document.getElementById("confirmCardTitle");
+    if (titleEl) titleEl.textContent = "📋 Pending Customer Bills (Click 'Show Me' to View / Edit Chart)";
+    var badge = document.getElementById("confirmKindBadge");
+    if (badge) badge.textContent = queue.length + (queue.length === 1 ? " Customer" : " Customers");
+
+    var html = '<div style="max-height:540px;overflow-y:auto;padding-right:4px;display:flex;flex-direction:column;gap:10px;">';
+
+    queue.forEach(function(bill, bIdx) {
+      var isOpen = Boolean(bill.expanded);
+      var totalSell = (bill.rows || []).reduce(function(s, r) { return s + (Number(r.sellPrice) || 0); }, 0);
+      var isUdhari = bill.type === "Udhari";
+      var itemCount = (bill.rows || []).length;
+
+      html += '<div style="background:#ffffff;border:1.5px solid ' + (isOpen ? "#f59e0b" : "#fde68a") + ';border-radius:11px;padding:11px 13px;box-shadow:0 2px 6px rgba(0,0,0,0.03);">';
+
+      // Customer Row + Right-Side "Show Me" Button
+      html += '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">' +
+        '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' +
+          '<strong style="font-size:0.96rem;color:#0f172a;">👤 ' + esc(bill.customer || "Walk-in Customer") + '</strong>' +
+          '<span class="badge ' + (isUdhari ? "b-red" : "b-green") + '">' + (isUdhari ? "Udhari" : "Cash") + '</span>' +
+          '<span class="badge b-blue">' + itemCount + (itemCount === 1 ? " item" : " items") + ' • ₹' + totalSell + '</span>' +
+          (bill.dueDate ? '<span class="badge b-amber">Due: ' + esc(formatDateShort(bill.dueDate)) + '</span>' : '') +
+        '</div>' +
+        '<div style="display:flex;align-items:center;gap:6px;">' +
+          '<button type="button" class="' + (isOpen ? "btn-indigo" : "btn-primary") + '" style="padding:6px 13px;font-size:0.81rem;" onclick="togglePendingBillChart(' + bIdx + ')">' +
+            (isOpen ? "▲ Hide Chart" : "👁️ Show Me") +
+          '</button>' +
+          '<button type="button" class="btn-danger-soft" style="padding:5px 9px;font-size:0.8rem;" title="Remove Bill" onclick="removePendingQueueBill(' + bIdx + ')">✕</button>' +
+        '</div>' +
+      '</div>';
+
+      // Expanded Chart (Revealed on "Show Me" Click)
+      if (isOpen) {
+        html += '<div style="margin-top:11px;padding-top:11px;border-top:1px dashed #fde68a;">' +
+          '<div class="confirm-grid">' +
+            '<div><label>Customer Name</label><input type="text" value="' + esc(bill.customer || "Walk-in Customer") + '" onchange="updatePendingBillField(' + bIdx + ', \'customer\', this.value)" /></div>' +
+            '<div><label>Payment Type</label>' +
+              '<select onchange="updatePendingBillField(' + bIdx + ', \'type\', this.value)">' +
+                '<option value="Cash"' + (!isUdhari ? " selected" : "") + '>Cash / UPI</option>' +
+                '<option value="Udhari"' + (isUdhari ? " selected" : "") + '>Udhari (Credit)</option>' +
+              '</select>' +
+            '</div>' +
+            '<div style="display:' + (isUdhari ? "block" : "none") + ';"><label>Udhari Due Date</label>' +
+              '<input type="date" value="' + esc(bill.dueDate || "") + '" onchange="updatePendingBillField(' + bIdx + ', \'dueDate\', this.value)" />' +
+            '</div>' +
+            '<div><label>Total Selling Price (₹)</label><input type="number" value="' + totalSell + '" readonly style="background:#f8fafc;font-weight:800;color:var(--primary-dark);" /></div>' +
+          '</div>';
+
+        // Editable Table: Weight (0 for packet items) + Quantity (1 for weight items, spoken count for packets)
+        html += '<div style="overflow-x:auto;"><table style="width:100%;background:#fff;border-radius:8px;overflow:hidden;border:1px solid #fde68a;margin:8px 0;">' +
+          '<thead><tr style="background:#fef3c7;">' +
+            '<th style="color:#92400e;">Product Name</th>' +
+            '<th style="color:#92400e;">Weight (Kg/L)</th>' +
+            '<th style="color:#92400e;">Quantity (Pack/Bundle/Pcs)</th>' +
+            '<th style="color:#92400e;">Selling Price (₹)</th>' +
+            '<th style="color:#92400e;width:36px;"></th>' +
+          '</tr></thead><tbody>';
+
+        (bill.rows || []).forEach(function(r, rIdx) {
+          var rateLabel = r.isWeight ? (r.weightUnit || "kg") : (r.packUnit || "pack");
+          html += '<tr>' +
+            '<td><strong>' + esc(r.name) + '</strong><br><small style="color:var(--muted);">Rate: ₹' + r.rate + '/' + esc(rateLabel) + '</small></td>' +
+            '<td>' +
+              (r.isWeight
+                ? '<div style="display:inline-flex;align-items:center;gap:4px;"><input type="number" step="0.25" min="0.1" value="' + r.weightNum + '" style="width:74px;padding:4px 6px;font-weight:700;background:#eff6ff;border-color:#93c5fd;" oninput="updatePendingBillItem(' + bIdx + ',' + rIdx + ',\'weight\',this.value)" /> <small style="font-weight:700;color:#1d4ed8;">' + esc(r.weightUnit || "kg") + '</small></div>'
+                : '<span class="badge b-amber">0</span>') +
+            '</td>' +
+            '<td>' +
+              '<div style="display:inline-flex;align-items:center;gap:4px;"><input type="number" step="1" min="1" value="' + r.packNum + '" style="width:74px;padding:4px 6px;font-weight:700;" oninput="updatePendingBillItem(' + bIdx + ',' + rIdx + ',\'pack\',this.value)" /> <small style="color:var(--muted);">' + esc(r.packUnit || "pack") + '</small></div>' +
+            '</td>' +
+            '<td><input type="number" min="0" value="' + r.sellPrice + '" style="width:84px;padding:4px 7px;font-weight:700;" onchange="updatePendingBillItem(' + bIdx + ',' + rIdx + ',\'price\',this.value)" /></td>' +
+            '<td><button type="button" class="btn-danger-soft" style="padding:3px 7px;" onclick="removePendingBillItem(' + bIdx + ',' + rIdx + ')">✕</button></td>' +
+          '</tr>';
+        });
+
+        html += '</tbody></table></div>';
+
+        html += '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding-top:6px;">' +
+          '<div style="font-size:0.88rem;font-weight:700;">Final Payable: <span style="color:var(--primary-dark);">₹' + totalSell + '</span></div>' +
+          '<div style="display:flex;gap:7px;">' +
+            '<button type="button" class="btn-success" onclick="confirmSinglePendingBill(' + bIdx + ')">✅ Confirm & Add to Khata</button>' +
+            '<button type="button" class="btn-danger-soft" onclick="removePendingQueueBill(' + bIdx + ')">✕ Cancel</button>' +
+          '</div>' +
+        '</div></div>';
+      }
+
+      html += '</div>';
+    });
+
+    html += '</div>';
+    host.innerHTML = html;
+  };
+
+  window.togglePendingBillChart = function(bIdx) {
+    var bd = getActiveBranchData();
+    var queue = getPendingConfirmQueue(bd);
+    if (!queue[bIdx]) return;
+    queue[bIdx].expanded = !queue[bIdx].expanded;
+    saveState();
+    window.renderPendingCustomerListUI();
+  };
+
+  window.updatePendingBillField = function(bIdx, field, val) {
+    var bd = getActiveBranchData();
+    var queue = getPendingConfirmQueue(bd);
+    if (!queue[bIdx]) return;
+    if (field === "customer") queue[bIdx].customer = toTitleCase(val.trim()) || "Walk-in Customer";
+    else if (field === "type") queue[bIdx].type = val;
+    else if (field === "dueDate") queue[bIdx].dueDate = val;
+    saveState();
+    window.renderPendingCustomerListUI();
+  };
+
+  window.updatePendingBillItem = function(bIdx, rIdx, field, val) {
+    var bd = getActiveBranchData();
+    var queue = getPendingConfirmQueue(bd);
+    var bill = queue[bIdx];
+    if (!bill || !bill.rows[rIdx]) return;
+    var row = bill.rows[rIdx];
+    var num = parseFloat(val);
+    if (isNaN(num) || num < 0) return;
+
+    var prevQty = Math.max(0.01, Number(row.qty || 1));
+    var unitCost = row.costTotal > 0 ? (row.costTotal / prevQty) : Math.round(row.rate * 0.82);
+
+    if (field === "weight" && row.isWeight) {
+      row.weightNum = num;
+      row.qty = +(num * Math.max(1, row.packNum)).toFixed(2);
+      row.sellPrice = Math.round(row.qty * row.rate);
+      row.costTotal = Math.round(row.qty * unitCost);
+    } else if (field === "pack") {
+      row.packNum = num;
+      row.qty = row.isWeight ? +(Math.max(0.1, row.weightNum) * num).toFixed(2) : num;
+      row.sellPrice = Math.round(row.qty * row.rate);
+      row.costTotal = Math.round(row.qty * unitCost);
+    } else if (field === "price") {
+      row.sellPrice = Math.round(num);
+    }
+
+    saveState();
+    window.renderPendingCustomerListUI();
+  };
+
+  window.removePendingBillItem = function(bIdx, rIdx) {
+    var bd = getActiveBranchData();
+    var queue = getPendingConfirmQueue(bd);
+    if (!queue[bIdx]) return;
+    queue[bIdx].rows.splice(rIdx, 1);
+    if (!queue[bIdx].rows.length) queue.splice(bIdx, 1);
+    saveState();
+    window.renderPendingCustomerListUI();
+  };
+
+  window.removePendingQueueBill = function(bIdx) {
+    var bd = getActiveBranchData();
+    var queue = getPendingConfirmQueue(bd);
+    queue.splice(bIdx, 1);
+    saveState();
+    window.renderPendingCustomerListUI();
+    if (typeof setAIResponse === "function") setAIResponse("Removed entry from pending confirmation list.", []);
+  };
+
+  window.confirmSinglePendingBill = function(bIdx) {
+    var bd = getActiveBranchData();
+    var queue = getPendingConfirmQueue(bd);
+    var bill = queue[bIdx];
+    if (!bill || !bill.rows || !bill.rows.length) return;
+
+    var customer = (bill.customer || "Walk-in Customer").trim();
+    var type = bill.type || "Cash";
+    var dueDate = bill.dueDate || "";
+    var totalSell = bill.rows.reduce(function(s, r) { return s + (Number(r.sellPrice) || 0); }, 0);
+    var totalCost = bill.rows.reduce(function(s, r) { return s + (Number(r.costTotal) || Math.round(r.sellPrice * 0.82)); }, 0);
+
+    var itemsSummary = bill.rows.map(function(r) {
+      var qtyStr = r.isWeight ? (r.qty + " " + (r.weightUnit || "kg")) : (r.packNum + " " + (r.packUnit || "pack"));
+      return qtyStr + " " + r.name;
+    }).join(", ");
+
+    // Deduct stock batch-wise (FEFO) & update Sold Out Stock
+    bill.rows.forEach(function(r) {
+      var inv = (bd.inventory || []).filter(function(i) { return i.id === r.prodId || i.name.toLowerCase() === r.name.toLowerCase(); })[0];
+      if (inv) window.deductStockFEFO(inv, r.qty);
+    });
+
+    // Update Udhari Book if Udhari
+    if (type === "Udhari") {
+      var uk = Object.keys(bd.udhari || {}).filter(function(k) { return k.toLowerCase() === customer.toLowerCase(); })[0] || customer;
+      if (!bd.udhari[uk]) bd.udhari[uk] = { amount: 0, dueDate: "", phone: "", updatedAt: Date.now() };
+      bd.udhari[uk].amount = Number(bd.udhari[uk].amount || 0) + totalSell;
+      bd.udhari[uk].updatedAt = Date.now();
+      if (dueDate) bd.udhari[uk].dueDate = dueDate;
+    }
+
+    var txId = Date.now();
+    var txObj = {
+      id: txId,
+      createdAt: txId,
+      branch: accountState.activeBranch,
+      dateStr: todayISO(),
+      date: todayISO(),
+      time: getCurrentTime(),
+      customer: customer,
+      phone: "",
+      items: itemsSummary,
+      lineItems: bill.rows.map(function(r) {
+        return { prodId: r.prodId, name: r.name, qty: r.qty, unit: r.unit, rate: r.rate, cost: Math.round((r.costTotal || 0) / Math.max(0.1, r.qty)) };
+      }),
+      type: type,
+      baseAmount: totalSell,
+      discount: 0,
+      amount: totalSell,
+      profit: totalSell - totalCost
+    };
+
+    bd.transactions.unshift(txObj);
+    if (typeof lastWhatsAppBillTx !== "undefined") lastWhatsAppBillTx = txObj;
+    if (typeof upsertCustomerCRM === "function") upsertCustomerCRM(bd, customer, "", totalSell, todayISO());
+
+    queue.splice(bIdx, 1);
+    saveState();
+    renderAll();
+
+    if (typeof setAIResponse === "function") {
+      setAIResponse("✅ <strong>" + esc(customer) + "</strong> ka bill (₹" + totalSell + " • " + type + ") Khata mein add ho gaya!", []);
+    }
+    if (typeof speak === "function") speak(customer + ", " + totalSell + " rupees added to khata.");
+  };
+
+  // =========================================================================
+  // 7. SINGLE UNIFIED VOICE & COMMAND PROCESSOR (LIVE + WISPR + ALWAYS-ON)
+  // =========================================================================
+  var _baseProcessCommand = processCommand;
+  window.processCommand = function(rawText) {
+    var rawStr = String(rawText || "").trim();
+    if (!rawStr) return;
+
+    var normalized = window.preNormalizeRegionalText(rawStr);
+    var lower = normalized.toLowerCase();
+    var bd = getActiveBranchData();
+    var queue = getPendingConfirmQueue(bd);
+
+    // Voice Confirm for active bill
+    if (queue.length > 0 && /^(yes|haan|ha|confirm|ok|theek hai|save karo|kar do)\b/i.test(lower)) {
+      var openIdx = queue.findIndex(function(b) { return b.expanded; });
+      window.confirmSinglePendingBill(openIdx !== -1 ? openIdx : 0);
+      return;
+    }
+
+    var dueISO = window.extractSmartPromiseDueDate(normalized);
+    var isPromiseUdhari = Boolean(dueISO) || window.hasFuturePaymentPromise(normalized);
+    var hasNewItems = /\d+\s*(?:kg|kilo|g|gm|l|litre|pack|packet|pcs|dozen|bundle|peti|bori)/i.test(lower);
+
+    // Follow-up promise/date spoken for the top customer in the pending list
+    if (queue.length > 0 && !hasNewItems && (dueISO || isPromiseUdhari)) {
+      var targetBill = queue[0];
+      targetBill.type = "Udhari";
+      if (dueISO) targetBill.dueDate = dueISO;
+      saveState();
+      window.renderPendingCustomerListUI();
+      if (typeof setAIResponse === "function") {
+        setAIResponse("📅 <strong>" + esc(targetBill.customer) + "</strong> ka bill Udhari set ho gaya" + (dueISO ? " (Due: <strong>" + formatDateShort(dueISO) + "</strong>)" : "") + ".", []);
+      }
+      return;
+    }
+
+    // Strip date & promise clauses so "2 tarikh" never collides with product quantities
+    var itemsOnlyText = normalized
+      .replace(/\b(?:january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec)\s*(?:ke|ki|ka|ko|of|\s)*\s*\d{1,2}\s*(?:tarikh|ko|ke|ka)?\b/gi, " ")
+      .replace(/\b\d{1,2}\s*(?:tarikh|ko|ke|ka)?\s*(?:january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec)\b/gi, " ")
+      .replace(/\b\d{1,2}\s*tarikh\b/gi, " ")
+      .replace(/\b(?:paisa|paise|taka|payment)?\s*(?:dega|degi|denge|debe|debo|dunga|doonga|baad\s*mein|baad\s*me|pore)\b/gi, " ")
+      .replace(/\s+/g, " ").trim();
+
+    var parsed = typeof parseMultiItemOrder === "function" ? parseMultiItemOrder(itemsOnlyText, bd) : { rows: [] };
+    var detectedCust = window.extractDynamicCustomerName(normalized, bd) || parsed.customer || "Walk-in Customer";
+
+    if (parsed && parsed.rows && parsed.rows.length > 0) {
+      var finalType = (isPromiseUdhari || parsed.type === "Udhari") ? "Udhari" : "Cash";
+      var finalDue = dueISO || parsed.dueDate || "";
+      var editableRows = normalizeParsedRowsForQueue(parsed.rows);
+
+      // If Confirm Before Save is OFF, commit immediately
+      if (accountState && accountState.confirmBeforeSave === false) {
+        queue.unshift({
+          id: Date.now(),
+          customer: detectedCust,
+          type: finalType,
+          dueDate: finalDue,
+          expanded: false,
+          rows: editableRows
+        });
+        window.confirmSinglePendingBill(0);
+        return;
+      }
+
+      // Collapse any previously opened chart so the list stays clean
+      queue.forEach(function(b) { b.expanded = false; });
+
+      var existingCustBill = (detectedCust !== "Walk-in Customer")
+        ? queue.filter(function(b) { return b.customer.toLowerCase() === detectedCust.toLowerCase(); })[0]
+        : null;
+
+      if (existingCustBill) {
+        editableRows.forEach(function(nr) { existingCustBill.rows.push(nr); });
+        if (finalType === "Udhari") existingCustBill.type = "Udhari";
+        if (finalDue) existingCustBill.dueDate = finalDue;
+      } else {
+        queue.unshift({
+          id: Date.now(),
+          customer: detectedCust,
+          type: finalType,
+          dueDate: finalDue,
+          expanded: false,
+          rows: editableRows
+        });
+      }
+
+      saveState();
+      window.renderPendingCustomerListUI();
+      if (typeof setAIResponse === "function") {
+        setAIResponse(
+          "📋 <strong>" + esc(detectedCust) + "</strong> list mein add ho gaye hain! Chart dekhne aur edit karne ke liye <strong>Show Me</strong> dabayein.",
+          []
+        );
+      }
+      return;
+    }
+
+    // Fallback for Q&A, Owner Purchase, Price Update, Expenses, Udhari Payment
+    return _baseProcessCommand(itemsOnlyText || normalized);
+  };
+
+  window.runUnifiedVoiceBrain = function(rawTranscript, sourceMode) {
+    var cleaned = window.preNormalizeRegionalText(rawTranscript);
+    if (!cleaned) return;
+    if (sourceMode === "always_on") {
+      var bd = getActiveBranchData();
+      var parsed = parseMultiItemOrder(cleaned, bd);
+      if (parsed.rows && parsed.rows.length > 0) {
+        var normRows = normalizeParsedRowsForQueue(parsed.rows);
+        var tot = normRows.reduce(function(s, r) { return s + r.sellPrice; }, 0);
+        var costT = normRows.reduce(function(s, r) { return s + r.costTotal; }, 0);
+        var cust = window.extractDynamicCustomerName(cleaned, bd) || "Walk-in Customer";
+        var summary = normRows.map(function(r) { return (r.isWeight ? (r.qty + " " + r.weightUnit) : (r.packNum + " " + r.packUnit)) + " " + r.name; }).join(", ");
+        bd.reviewQueue.unshift({
+          id: Date.now(), kind: "sale", raw: cleaned, customer: cust,
+          txType: parsed.type || "Cash", dueDate: parsed.dueDate || "",
+          suggested: cust + " • " + summary + " [" + (parsed.type || "Cash") + "]",
+          amount: tot, lineItems: normRows, costTotal: costT
+        });
+        saveState(); renderQueues(); renderAlwaysOnPanel();
+      }
+      return;
+    }
+    window.processCommand(cleaned);
+  };
+
+  // =========================================================================
+  // 8. HOOK INTO RENDERALL & AUTOMATIC CLOUD SYNC (SINGLE CLEAN INSTANCE)
+  // =========================================================================
+  var _baseRenderAll = renderAll;
+  window.renderAll = function() {
+    _baseRenderAll();
+    window.renderPendingCustomerListUI();
+  };
+
+  window.triggerSilentSync = async function() {
+    try {
+      if (typeof saveCloudSyncCfg === "function") {
+        saveCloudSyncCfg({ dbUrl: DB_URL, syncKey: SYNC_KEY });
+      }
+      if (typeof getCloudEndpoint !== "function" || typeof accountState === "undefined" || !accountState) return;
+      var endpoint = getCloudEndpoint({ dbUrl: DB_URL, syncKey: SYNC_KEY });
+      accountState._lastModified = Date.now();
+      await fetch(endpoint, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          updatedAt: accountState._lastModified,
+          shopName: typeof currentUser !== "undefined" && currentUser ? currentUser.shopName : "Shop",
+          accountState: accountState
+        })
+      });
+    } catch (err) {
+      console.error("Auto-sync failed:", err);
+    }
+  };
+
+  var _baseSaveState = saveState;
+  window.saveState = function() {
+    _baseSaveState();
+    window.triggerSilentSync();
+  };
+
+  // Initial sync & render
+  if (typeof getActiveBranchData === "function") {
+    window.ensureBranchSchemaIntegrity(getActiveBranchData());
+    window.renderAll();
+  }
+  if (typeof pullStateFromCloud === "function") {
+    pullStateFromCloud(false);
+  }
+})();
   
 </script>
 </body>
