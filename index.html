@@ -8183,1044 +8183,6 @@ renderAll();
   }
 })();
 
-  (function autoCloudSync() {
-  var DB_URL = "https://nebulabyte-default-rtdb.asia-southeast1.firebasedatabase.app";
-  var SYNC_KEY = "test1";
-
-  window.triggerSilentSync = async function() {
-    try {
-      if (typeof saveCloudSyncCfg === "function") {
-        saveCloudSyncCfg({ dbUrl: DB_URL, syncKey: SYNC_KEY });
-      }
-      
-      var endpoint = getCloudEndpoint({ dbUrl: DB_URL, syncKey: SYNC_KEY });
-      if (accountState) accountState._lastModified = Date.now();
-      
-      await fetch(endpoint, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          updatedAt: accountState ? accountState._lastModified : Date.now(),
-          shopName: typeof currentUser !== 'undefined' && currentUser ? currentUser.shopName : "Shop",
-          accountState: accountState
-        })
-      });
-      console.log("Auto-sync successful");
-    } catch (err) {
-      console.error("Auto-sync failed:", err);
-    }
-  };
-
-  var originalSaveState = typeof saveState === 'function' ? saveState : function() {};
-  window.saveState = function() {
-    originalSaveState();
-    window.triggerSilentSync();
-  };
-
-  if (typeof pullStateFromCloud === "function") {
-    pullStateFromCloud(false);
-  }
-})();
-
-(function bolKhataUnifiedMasterEngine() {
-  var DB_URL = "https://nebulabyte-default-rtdb.asia-southeast1.firebasedatabase.app";
-  var SYNC_KEY = "test1";
-
-  // =========================================================================
-  // 1. EXPANDED INDIAN KIRANA, VEGETABLE, DAIRY & STATIONERY CATALOG (85+ ITEMS)
-  // =========================================================================
-  var EXTRA_INDIAN_PRODUCTS = [
-    { name: "Fresh Cucumber (Shosha / Kheera)", brand: "Farm Fresh", family: "cucumber", category: "Dairy & Fresh", unit: "kg", marketPrice: 40, price: 40, cost: 28, aliases: ["cucumber", "shosha", "sosa", "kheera", "khira"] },
-    { name: "Fresh Brinjal (Begun / Baingan)", brand: "Farm Fresh", family: "brinjal", category: "Dairy & Fresh", unit: "kg", marketPrice: 45, price: 45, cost: 32, aliases: ["brinjal", "begun", "baingan", "eggplant"] },
-    { name: "Fresh Cauliflower (Phulkopi / Gobhi)", brand: "Farm Fresh", family: "cauliflower", category: "Dairy & Fresh", unit: "pcs", marketPrice: 35, price: 35, cost: 24, aliases: ["cauliflower", "phulkopi", "fulkopi", "gobhi", "gobi"] },
-    { name: "Fresh Cabbage (Bandhakopi)", brand: "Farm Fresh", family: "cabbage", category: "Dairy & Fresh", unit: "pcs", marketPrice: 30, price: 30, cost: 20, aliases: ["cabbage", "bandhakopi", "patta gobhi"] },
-    { name: "Fresh Ladyfinger (Bhindi / Dherosh)", brand: "Farm Fresh", family: "bhindi", category: "Dairy & Fresh", unit: "kg", marketPrice: 50, price: 50, cost: 36, aliases: ["bhindi", "ladyfinger", "okra", "dherosh"] },
-    { name: "Fresh Green Chilli (Kacha Lonka / Hari Mirch)", brand: "Farm Fresh", family: "green chilli", category: "Dairy & Fresh", unit: "kg", marketPrice: 80, price: 80, cost: 60, aliases: ["green chilli", "hari mirch", "kacha lonka", "lonka", "mirch"] },
-    { name: "Fresh Lemon (Lebu / Nimbu)", brand: "Farm Fresh", family: "lemon", category: "Dairy & Fresh", unit: "pcs", marketPrice: 5, price: 5, cost: 3, aliases: ["lemon", "lebu", "nimbu"] },
-    { name: "Fresh Apple", brand: "Farm Fresh", family: "apple", category: "Dairy & Fresh", unit: "kg", marketPrice: 160, price: 160, cost: 130, aliases: ["apple", "seb", "apel"] },
-    { name: "Fresh Carrot (Gajar)", brand: "Farm Fresh", family: "carrot", category: "Dairy & Fresh", unit: "kg", marketPrice: 45, price: 45, cost: 32, aliases: ["carrot", "gajar"] },
-    { name: "Urad Dal (Biuli Dal)", brand: "Tata Sampann", family: "urad dal", category: "Grocery", unit: "kg", marketPrice: 140, price: 140, cost: 118, aliases: ["urad dal", "biuli dal", "kalai dal"] },
-    { name: "Kabuli Chana (Chickpeas)", brand: "Local", family: "kabuli chana", category: "Grocery", unit: "kg", marketPrice: 130, price: 130, cost: 110, aliases: ["kabuli chana", "chana", "chola"] },
-    { name: "Rajma (Kidney Beans)", brand: "Tata Sampann", family: "rajma", category: "Grocery", unit: "kg", marketPrice: 145, price: 145, cost: 122, aliases: ["rajma", "kidney beans"] },
-    { name: "Soyabean Chunks (Nutrela)", brand: "Nutrela", family: "soyabean", category: "Grocery", unit: "pack", marketPrice: 45, price: 45, cost: 36, aliases: ["soyabean", "soya chunks", "nutrela"] },
-    { name: "Coriander Powder (Dhaniya)", brand: "Everest", family: "dhaniya", category: "Grocery", unit: "pack", marketPrice: 40, price: 40, cost: 32, aliases: ["dhaniya", "coriander", "dhone"] },
-    { name: "Panch Phoron / Whole Spices", brand: "Local", family: "panch phoron", category: "Grocery", unit: "pack", marketPrice: 35, price: 35, cost: 26, aliases: ["panch phoron", "khada masala"] },
-    { name: "Tomato Ketchup (Maggi / Kissan)", brand: "Kissan", family: "ketchup", category: "Snacks & Beverages", unit: "pack", marketPrice: 95, price: 95, cost: 78, aliases: ["sauce", "ketchup", "tomato sauce", "kissan"] },
-    { name: "Horlicks / Bournvita Health Drink", brand: "GSK", family: "horlicks", category: "Snacks & Beverages", unit: "pack", marketPrice: 230, price: 230, cost: 198, aliases: ["horlicks", "bournvita", "health drink"] },
-    { name: "Marie Gold Biscuit", brand: "Britannia", family: "marie biscuit", category: "Snacks & Beverages", unit: "pack", marketPrice: 25, price: 25, cost: 20, aliases: ["marie", "marie gold", "marie biscuit"] },
-    { name: "Dettol Antiseptic / Handwash", brand: "Reckitt", family: "dettol", category: "Personal & Home Care", unit: "pcs", marketPrice: 85, price: 85, cost: 70, aliases: ["dettol", "handwash", "sanitizer"] },
-    { name: "Good Knight / Mosquito Coil", brand: "Godrej", family: "mosquito coil", category: "Personal & Home Care", unit: "pack", marketPrice: 42, price: 42, cost: 33, aliases: ["good knight", "coil", "mortin", "all out"] },
-    { name: "Eraser & Sharpener Set", brand: "Apsara", family: "eraser", category: "Stationery", unit: "pack", marketPrice: 15, price: 15, cost: 10, aliases: ["eraser", "rubber", "sharpener", "cutter"] }
-  ];
-
-  if (typeof INDIAN_MARKET_CATALOG !== "undefined" && Array.isArray(INDIAN_MARKET_CATALOG)) {
-    EXTRA_INDIAN_PRODUCTS.forEach(function(ep) {
-      var exists = INDIAN_MARKET_CATALOG.some(function(x) { return x.family === ep.family; });
-      if (!exists) INDIAN_MARKET_CATALOG.push(ep);
-    });
-  }
-
-  // =========================================================================
-  // 2. REGIONAL HINGLISH + BENGALI + HINDI NUMBER & FILLER CLEANER
-  // =========================================================================
-  window.cleanConversationalSpeech = function(raw) {
-    var s = String(raw || "");
-
-    // Convert Bengali & Hindi script digits to ASCII
-    var devDigits = "०१२३४५६७८९", benDigits = "০১২৩৪৫৬৭৮৯";
-    for (var d = 0; d < 10; d++) {
-      s = s.split(devDigits[d]).join(String(d));
-      s = s.split(benDigits[d]).join(String(d));
-    }
-
-    // Regional number words (Bengali + Hindi + Hinglish)
-    var numMap = [
-      [/\b(panchta|panchti|paanch|panch|পাঁচটা|পাঁচটি|পাঁচ|पांच|पाँच)\b/gi, "5"],
-      [/\b(duto|duti|dui|do|দুটো|দুটি|দুই|दो)\b/gi, "2"],
-      [/\b(tinte|tinti|tin|teen|তিনটে|তিনটি|তিন|तीन)\b/gi, "3"],
-      [/\b(charte|charti|char|chaar|চারটে|চারটি|চার|चार)\b/gi, "4"],
-      [/\b(ekta|ekti|ek|ak|একটা|একটি|এক|एक)\b/gi, "1"],
-      [/\b(choyta|choy|chhe|che|ছয়টা|ছয়|छह|छे)\b/gi, "6"],
-      [/\b(satta|saat|sat|সাতটা|সাত|सात)\b/gi, "7"],
-      [/\b(athta|aath|ath|আটটা|আট|आठ)\b/gi, "8"],
-      [/\b(noyta|nau|noy|নয়টা|নয়|नौ)\b/gi, "9"],
-      [/\b(doshta|dosh|das|দশটা|দশ|दस)\b/gi, "10"],
-      [/\b(ponero|ponoro|pandro|pandrah|पंद्रह|পনেরো|পনের)\b/gi, "15"],
-      [/\b(kuri|bish|bees|বিশ|কুড়ি|बीस)\b/gi, "20"],
-      [/\b(tirish|tees|ত্রিশ|तीस)\b/gi, "30"],
-      [/\b(chollish|chalis|চল্লিশ|चालीस)\b/gi, "40"],
-      [/\b(ponchash|pachas|পঞ্চাশ|पचास)\b/gi, "50"],
-      [/\b(eksho|ek\s*sho|sau|ek\s*sau|একশো|একশ|सौ)\b/gi, "100"],
-      [/\b(adha|aadha|half|আধা|অর্ধেক|आधा)\b/gi, "0.5"],
-      [/\b(pao|pav|quarter|পোয়া|पाव)\b/gi, "0.25"]
-    ];
-    numMap.forEach(function(pair) { s = s.replace(pair[0], pair[1]); });
-
-    // Regional product synonyms (Bengali + Hindi -> English catalog terms)
-    var prodSynonyms = [
-      [/\b(shosha|sosa|kheera|khira|শসা|खीरा)\b/gi, "cucumber"],
-      [/\b(begun|baingan|বেগুন|बैंगन)\b/gi, "brinjal"],
-      [/\b(phulkopi|fulkopi|gobhi|gobi|ফুলকপি|गोभी)\b/gi, "cauliflower"],
-      [/\b(bandhakopi|বাঁধাকপি|पत्ता गोभी)\b/gi, "cabbage"],
-      [/\b(dherosh|bhindi|ঢেঁড়স|भिंडी)\b/gi, "bhindi"],
-      [/\b(kacha\s*lonka|lonka|hari\s*mirch|লঙ্কা|मिर्च)\b/gi, "green chilli"],
-      [/\b(lebu|nimbu|লেবু|नींबू)\b/gi, "lemon"],
-      [/\b(alu|aloo|aalu|আলু|आलू)\b/gi, "potato"],
-      [/\b(peyaj|piyaj|pyaz|পেঁয়াজ|प्याज)\b/gi, "onion"],
-      [/\b(tamatar|টমেটো|टमाटर)\b/gi, "tomato"],
-      [/\b(roshun|lahsun|রসুন|लहसुन)\b/gi, "garlic"],
-      [/\b(ada|adrak|আদা|अदरक)\b/gi, "ginger"],
-      [/\b(aata|ata|atta|আটা|आटा)\b/gi, "atta"],
-      [/\b(chini|cheeni|shakkar|চিনি|चीनी)\b/gi, "sugar"],
-      [/\b(chal|chawal|bhat|চাল|चावल)\b/gi, "rice"],
-      [/\b(daal|dal|ডাল|दाल)\b/gi, "toor dal"],
-      [/\b(noon|namak|লবণ|নুন|नमक)\b/gi, "salt"],
-      [/\b(shorsher\s*tel|sarso\s*tel|sarson\s*tel|সরষের\s*তেল|सरसों\s*तेल)\b/gi, "mustard oil"],
-      [/\b(sada\s*tel|refined\s*tel|সাদা\s*তেল)\b/gi, "refined oil"],
-      [/\b(tel|oil|তেল|तेल)\b/gi, "mustard oil"],
-      [/\b(dudh|doodh|দুধ|दूध)\b/gi, "milk"],
-      [/\b(ponir|paneer|পনির|पनीर)\b/gi, "paneer"],
-      [/\b(doi|dahi|দই|दही)\b/gi, "dahi"],
-      [/\b(dim|anda|ande|ডিম|अंडा|अंडे)\b/gi, "egg"],
-      [/\b(pauruti|bread|পাউরুটি|ब्रेड)\b/gi, "bread"],
-      [/\b(kola|kela|কলা|केला)\b/gi, "banana"],
-      [/\b(biskut|biscuit|বিস্কুট|बिस्किट)\b/gi, "biscuit"],
-      [/\b(cha|chai|tea|চা|चाय)\b/gi, "tea"],
-      [/\b(saban|sabun|soap|সাবান|साबुन)\b/gi, "soap"]
-    ];
-    prodSynonyms.forEach(function(pair) { s = s.replace(pair[0], pair[1]); });
-
-    // Strip conversational filler phrases ("dada", "diye dao", "di dao", "de do", "lagbe", "chai", "dena")
-    s = s.replace(/\b(dada|didi|bhai|bhaiya|uncle|kaku|sir|ji|dokan|dokan\s*dar)\b/gi, " ");
-    s = s.replace(/\b(diye\s*dao|di\s*dao|didao|de\s*dao|de\s*do|de\s*dena|de\s*dijiye|daw|dao|din|lagbe|chai|chahiye|nikaal\s*do|nikal\s*do|pack\s*kar\s*do|pack\s*koro|tule\s*dao|দাও|দিয়ে\s*দাও|দিন|লাগবে|চাই|दे\s*दो|दीजिए|चाहिए)\b/gi, " ");
-    s = s.replace(/(\d+(?:\.\d+)?)\s*(?:ta|ti|to|টা|টি|টো)\b/gi, "$1");
-    s = s.replace(/(\d+(?:\.\d+)?)\s*(?:kilo|kilogram|kgs|কেজি|কিলো|केजी|किलो)\b/gi, "$1 kg");
-
-    return s.replace(/\s+/g, " ").trim();
-  };
-
-  // Hook into existing toCleanEnglish so EVERY voice & text parser automatically benefits
-  var _prevToCleanEnglish = typeof toCleanEnglish === "function" ? toCleanEnglish : function(x) { return String(x || ""); };
-  window.toCleanEnglish = function(text) {
-    var preCleaned = window.cleanConversationalSpeech(text);
-    return _prevToCleanEnglish(preCleaned);
-  };
-
-  // Prevent filler words from ever being mistaken as a Customer Name
-  var _prevExtractCust = typeof extractDynamicCustomerName === "function" ? extractDynamicCustomerName : null;
-  window.extractDynamicCustomerName = function(rawText, bd) {
-    var stripped = window.cleanConversationalSpeech(rawText);
-    return _prevExtractCust ? _prevExtractCust(stripped, bd) : "";
-  };
-
-  // =========================================================================
-  // 3. PRODUCT SANITIZER, AUTO-CATEGORY & SMART UNIT DETECTOR (kg / L / pack)
-  // =========================================================================
-  window.sanitizeProductName = function(raw) {
-    var s = String(raw || "").trim();
-    s = s.replace(/^\d+[\.\)\-,]\s*/, "");
-    s = s.replace(/\(\s*(?:g|gm|gms|kg|kgs|l|ml)?\s*\)/gi, "");
-    s = s.replace(/\s+/g, " ").trim();
-    return s;
-  };
-
-  window.detectSmartProductUnit = function(productName, currentUnit) {
-    var name = String(productName || "").toLowerCase();
-    // Small packaged gram/ml items (e.g., 70g, 100g, 200g, 400g, 500g, 750ml) -> pack
-    if (/\b\d+\s*(g|gm|gms|ml)\b/i.test(name)) {
-      return "pack";
-    }
-    // Loose / weight items & Atta / Sugar / Dal / Rice / Vegetables -> kg
-    if (/\b(kg|kgs|kilo|atta|aata|sugar|chini|cheeni|dal|daal|rice|chawal|besan|suji|rava|maida|poha|muri|salt|namak|potato|aloo|onion|pyaz|tomato|garlic|ginger|cucumber|shosha|brinjal|begun|bhindi|chilli|apple|carrot|chana|rajma|surf|detergent|loose)\b/i.test(name)) {
-      return "kg";
-    }
-    // Liquid items -> L
-    if (/\b(\d+\s*l|liter|litre|milk|doodh|oil|tel|ghee)\b/i.test(name)) {
-      return "L";
-    }
-    if (currentUnit && ["kg", "L", "pack", "pcs", "dozen"].indexOf(currentUnit) !== -1) {
-      return currentUnit;
-    }
-    return "pack";
-  };
-
-  var _prevAutoCat = typeof autoDetectProductCategory === "function" ? autoDetectProductCategory : null;
-  window.autoDetectProductCategory = function(name, currentCat) {
-    var n = String(name || "").toLowerCase();
-    if (/(cucumber|shosha|brinjal|begun|cauliflower|phulkopi|cabbage|bandhakopi|bhindi|chilli|lonka|lemon|lebu|apple|carrot|gajar)/i.test(n)) {
-      return "Dairy & Fresh";
-    }
-    if (/(ketchup|sauce|horlicks|bournvita|marie)/i.test(n)) {
-      return "Snacks & Beverages";
-    }
-    if (/(dettol|coil|mosquito|good knight)/i.test(n)) {
-      return "Personal & Home Care";
-    }
-    if (/(eraser|sharpener|scale|geometry)/i.test(n)) {
-      return "Stationery";
-    }
-    return _prevAutoCat ? _prevAutoCat(name, currentCat) : (currentCat || "Grocery");
-  };
-
-  // =========================================================================
-  // 4. SCHEMA INTEGRITY & BATCH-WISE SOLD OUT STOCK TRACKING
-  // =========================================================================
-  var _prevEnsureSchema = typeof ensureBranchSchemaIntegrity === "function" ? ensureBranchSchemaIntegrity : function() {};
-  window.ensureBranchSchemaIntegrity = function(bd) {
-    _prevEnsureSchema(bd);
-    if (!bd || !Array.isArray(bd.inventory)) return;
-
-    bd.inventory.forEach(function(item) {
-      if (!item) return;
-      item.name = window.sanitizeProductName(item.name);
-      item.unit = window.detectSmartProductUnit(item.name, item.unit);
-      if (!item.categoryManual) {
-        item.category = window.autoDetectProductCategory(item.name, item.category);
-      }
-
-      if (!Array.isArray(item.batches) || item.batches.length === 0) {
-        var fallbackQty = Number(item.stock || 0);
-        item.batches = [{
-          batchId: "B1",
-          initialQty: fallbackQty,
-          qty: fallbackQty,
-          soldQty: 0,
-          cost: Number(item.cost || 0),
-          price: Number(item.price || 0),
-          expiryDate: addDaysISO(180),
-          addedDate: todayISO()
-        }];
-      } else {
-        item.batches.forEach(function(b, idx) {
-          if (!b.batchId) b.batchId = "B" + (idx + 1);
-          var rem = Number(b.qty || 0);
-          var sld = Number(b.soldQty || 0);
-          if (b.initialQty === undefined || Number(b.initialQty) < rem) {
-            b.initialQty = +(rem + sld).toFixed(2);
-          }
-          b.soldQty = Math.max(0, +(Number(b.initialQty) - rem).toFixed(2));
-        });
-      }
-    });
-  };
-
-  window.deductStockFEFO = function(invItem, qtyToDeduct) {
-    if (!invItem || !Array.isArray(invItem.batches)) return;
-    invItem.batches.sort(function(a, b) {
-      return daysUntil(a.expiryDate) - daysUntil(b.expiryDate);
-    });
-    var rem = Number(qtyToDeduct || 0);
-    for (var i = 0; i < invItem.batches.length && rem > 0; i++) {
-      var b = invItem.batches[i];
-      var curQty = Number(b.qty || 0);
-      if (b.initialQty === undefined) {
-        b.initialQty = +(curQty + Number(b.soldQty || 0)).toFixed(2);
-      }
-      var take = Math.min(curQty, rem);
-      b.qty = +(curQty - take).toFixed(2);
-      b.soldQty = +(Number(b.soldQty || 0) + take).toFixed(2);
-      rem = +(rem - take).toFixed(2);
-    }
-    invItem.soldQty = +(Number(invItem.soldQty || 0) + Number(qtyToDeduct || 0)).toFixed(2);
-  };
-
-  var _prevUndo = typeof undoLastEntry === "function" ? undoLastEntry : null;
-  window.undoLastEntry = function() {
-    if (isOverallView()) return;
-    var bd = getActiveBranchData();
-    var lastTx = bd.transactions && bd.transactions[0];
-    if (lastTx && Array.isArray(lastTx.lineItems)) {
-      lastTx.lineItems.forEach(function(li) {
-        var inv = (bd.inventory || []).filter(function(i) { return i.id === li.prodId || i.name === li.name; })[0];
-        if (inv && Array.isArray(inv.batches) && inv.batches.length) {
-          var restore = Number(li.qty || 0);
-          for (var j = inv.batches.length - 1; j >= 0 && restore > 0; j--) {
-            var b = inv.batches[j];
-            var bSold = Number(b.soldQty || 0);
-            var giveBack = bSold > 0 ? Math.min(bSold, restore) : restore;
-            b.qty = +(Number(b.qty || 0) + giveBack).toFixed(2);
-            b.soldQty = Math.max(0, +(bSold - giveBack).toFixed(2));
-            restore = +(restore - giveBack).toFixed(2);
-          }
-          inv.soldQty = Math.max(0, +(Number(inv.soldQty || 0) - Number(li.qty || 0)).toFixed(2));
-        }
-      });
-    }
-    if (_prevUndo) _prevUndo();
-  };
-
-  var _prevAddBatch = typeof addNewBatch === "function" ? addNewBatch : null;
-  window.addNewBatch = function() {
-    var bd = getActiveBranchData();
-    var pid = Number((document.getElementById("bmProdId") || {}).value);
-    var p = (bd.inventory || []).filter(function(i) { return i.id === pid; })[0];
-    var prevLen = p && p.batches ? p.batches.length : 0;
-    if (_prevAddBatch) _prevAddBatch();
-    if (p && p.batches && p.batches.length > prevLen) {
-      var nb = p.batches[p.batches.length - 1];
-      nb.initialQty = Number(nb.qty || 0);
-      nb.soldQty = 0;
-      saveState();
-      renderAll();
-    }
-  };
-
-  var _prevSaveProdModal = typeof saveProductModal === "function" ? saveProductModal : null;
-  window.saveProductModal = function() {
-    if (_prevSaveProdModal) _prevSaveProdModal();
-    var bd = getActiveBranchData();
-    window.ensureBranchSchemaIntegrity(bd);
-    (bd.inventory || []).forEach(function(item) {
-      if (item.batches && item.batches.length === 1) {
-        var b0 = item.batches[0];
-        b0.initialQty = +(Number(b0.qty || 0) + Number(b0.soldQty || 0)).toFixed(2);
-      }
-    });
-    saveState();
-    renderAll();
-  };
-
-  // =========================================================================
-  // 5. UNIFY ALL 3 SPEAK MODES (LIVE PUSH-TO-TALK + WISPR FLOW + ALWAYS-ON)
-  // =========================================================================
-  var _prevUnifiedBrain = typeof runUnifiedVoiceBrain === "function" ? runUnifiedVoiceBrain : null;
-  window.runUnifiedVoiceBrain = function(rawTranscript, sourceMode) {
-    var cleaned = window.cleanConversationalSpeech(rawTranscript);
-    if (!cleaned) return;
-    if (_prevUnifiedBrain) {
-      return _prevUnifiedBrain(cleaned, sourceMode);
-    }
-    if (typeof processCommand === "function") {
-      return processCommand(cleaned);
-    }
-  };
-
-  // Ensure Live Push-to-Talk also routes through the exact same Unified Voice Brain
-  var _prevStartListening = typeof startListening === "function" ? startListening : null;
-  window.startListening = function(targetInputId, autoRun) {
-    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SR) {
-      if (_prevStartListening) return _prevStartListening(targetInputId, autoRun);
-      return;
-    }
-    var rec = new SR();
-    rec.lang = typeof getSelectedLang === "function" ? getSelectedLang() : "hi-IN";
-    rec.interimResults = false;
-    var btn = document.getElementById("micBtn");
-    if (btn) { btn.classList.add("listening"); btn.textContent = "🛑 Listening..."; }
-
-    rec.onresult = function(e) {
-      var transcript = e.results[0][0].transcript;
-      var cleaned = window.cleanConversationalSpeech(transcript);
-      var el = document.getElementById(targetInputId);
-      if (el) el.value = cleaned;
-
-      if (targetInputId === "reportVoiceInput" && typeof runReportVoiceQuery === "function") {
-        runReportVoiceQuery();
-      } else {
-        window.runUnifiedVoiceBrain(cleaned, "live");
-        if (autoRun && targetInputId === "productVoiceInput" && typeof switchTab === "function") {
-          switchTab("home");
-        }
-      }
-    };
-    rec.onerror = function() {
-      if (typeof setAIResponse === "function") {
-        setAIResponse("⚠️ Mic audio unclear — try speaking again or use Wispr Flow Direct.", []);
-      }
-    };
-    rec.onend = function() {
-      if (btn) { btn.classList.remove("listening"); btn.textContent = "🎤 Tap & Speak"; }
-    };
-    rec.start();
-  };
-
-  // Ensure Wispr Flow & Always-On Counter call the exact same Unified Voice Brain
-  window.parseWisprNow = function() {
-    if (typeof wisprTimer !== "undefined") clearTimeout(wisprTimer);
-    var inp = document.getElementById("wisprInput");
-    if (!inp) return;
-    var rawTxt = inp.value.trim();
-    if (!rawTxt) return;
-    var cleaned = window.cleanConversationalSpeech(rawTxt);
-    var status = document.getElementById("wisprStatus");
-    if (status) status.textContent = '✅ Processed: "' + cleaned + '"';
-    inp.value = "";
-    window.runUnifiedVoiceBrain(cleaned, "wispr");
-    setTimeout(function() {
-      if (typeof accountState !== "undefined" && accountState && accountState.mode === "wispr") inp.focus();
-    }, 100);
-  };
-
-  window.handleCounterCapture = function(transcript) {
-    window.runUnifiedVoiceBrain(transcript, "always_on");
-  };
-
-  // =========================================================================
-  // 6. PRODUCTS TABLE RENDERER (PACKET/WEIGHT LABEL + BATCH SOLD OUT STOCK)
-  // =========================================================================
-  window.renderProductsTab = function() {
-    var bd = getActiveBranchData();
-    window.ensureBranchSchemaIntegrity(bd);
-    bd.inventory.sort(function(a, b) { return String(a.name || "").localeCompare(String(b.name || "")); });
-
-    var canEdit = productMasterEdit && !isOverallView();
-    var prodCard = document.querySelector("#tab-products .card");
-    var editBanner = document.getElementById("dynamicEditModeBanner");
-    if (prodCard) {
-      if (!editBanner) {
-        editBanner = document.createElement("div");
-        editBanner.id = "dynamicEditModeBanner";
-        editBanner.style.cssText = "display:none;background:#fffbeb;border:1.5px solid #f59e0b;border-radius:10px;padding:9px 14px;margin-bottom:10px;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;";
-        prodCard.insertBefore(editBanner, prodCard.firstChild);
-      }
-      editBanner.style.display = canEdit ? "flex" : "none";
-      if (canEdit) {
-        editBanner.innerHTML = '<strong style="color:#92400e;font-size:0.86rem;">✏️ Product Edit Mode Active</strong><button class="btn-success" onclick="productMasterEdit=false;saveState();renderAll();">✅ Done Editing</button>';
-      }
-    }
-
-    var theadRow = document.querySelector("#tab-products table thead tr");
-    if (theadRow) {
-      theadRow.innerHTML =
-        '<th>Product & Category</th>' +
-        '<th>Purchase Rate (Khareed)</th>' +
-        '<th>Shop Selling Price (Bech)</th>' +
-        '<th>Margin</th>' +
-        '<th>Active Batches</th>' +
-        '<th>Total Stock</th>' +
-        '<th>Sold Out Stock</th>' +
-        (canEdit ? '<th>Edit / Batch / Delete</th>' : '');
-    }
-
-    var q = (document.getElementById("productSearch").value || "").toLowerCase();
-    var list = bd.inventory.filter(function(i) {
-      return i.name.toLowerCase().indexOf(q) !== -1 ||
-        (i.category || "").toLowerCase().indexOf(q) !== -1 ||
-        (i.aliases || []).some(function(a) { return a.indexOf(q) !== -1; });
-    });
-    if (productFilter === "expiring") list = list.filter(function(i) { return daysUntil(getEarliestExpiry(i)) <= 7; });
-    if (productFilter === "low") list = list.filter(function(i) { return getTotalBatchStock(i) <= 5; });
-
-    document.getElementById("inventoryTableBody").innerHTML = list.length ? list.map(function(i) {
-      var totStock = getTotalBatchStock(i);
-      var unit = i.unit || "pack";
-      var catName = i.category || window.autoDetectProductCategory(i.name, "");
-      var buyCost = Number(i.cost || 0);
-      var sellPrice = Number(i.price || 0);
-      var diff = +(sellPrice - buyCost).toFixed(1);
-      var pct = sellPrice > 0 ? Math.round((diff / sellPrice) * 100) : 0;
-
-      var batchHtml = (i.batches || []).map(function(b) {
-        var dL = daysUntil(b.expiryDate);
-        var color = dL <= 3 ? "#dc2626" : (dL <= 7 ? "#d97706" : "#16a34a");
-        return '<span class="batch-pill" style="border-color:' + color + ';"><strong>' + esc(b.batchId) + ':</strong> ' + b.qty + ' ' + esc(unit) + ' • ' + formatDateShort(b.expiryDate) + '</span>';
-      }).join("");
-
-      var soldBatchHtml = (i.batches || []).map(function(b) {
-        var bSold = Math.max(0, +(Number(b.soldQty !== undefined ? b.soldQty : ((b.initialQty || b.qty) - b.qty))).toFixed(2));
-        if (bSold > 0) {
-          return '<span class="batch-pill" style="background:#fef2f2;border-color:#fecaca;color:#dc2626;font-weight:700;"><strong>' + esc(b.batchId) + ':</strong> ' + bSold + ' ' + esc(unit) + ' sold</span>';
-        }
-        return '<span class="batch-pill" style="background:#f8fafc;border-color:#e2e8f0;color:#64748b;"><strong>' + esc(b.batchId) + ':</strong> 0 ' + esc(unit) + ' sold</span>';
-      }).join("");
-
-      var unitModeLabel = unit === "kg" ? "Weight (kg)" : (unit === "L" ? "Volume (L)" : "Packet (" + unit + ")");
-      var unitBadge = '<span class="badge b-blue" style="margin-top:3px;">Packet / Weight: ' + esc(unitModeLabel) + ' • ' + totStock + ' ' + esc(unit) + ' left</span>';
-
-      var catPart = canEdit
-        ? '<select style="padding:3px 6px;font-size:0.75rem;margin-top:4px;background:#fff;" onchange="updateProductCategoryQuick(' + i.id + ', this.value)">' +
-            VALID_CATEGORIES.map(function(c) { return '<option value="' + c + '"' + (c === catName ? ' selected' : '') + '>' + c + '</option>'; }).join("") +
-          '</select>'
-        : '<small style="color:var(--muted);">' + esc(catName) + ' • Cost ₹' + buyCost + '</small>';
-
-      var costCell = canEdit
-        ? '<input type="number" value="' + buyCost + '" style="width:74px;padding:5px 7px;font-weight:700;" onchange="quickEditBuyCost(' + i.id + ', this.value)" />'
-        : '<strong style="color:#475569;">₹' + buyCost + '</strong><small style="color:var(--muted);">/' + esc(unit) + '</small>';
-
-      var sellCell = canEdit
-        ? '<input type="number" value="' + sellPrice + '" style="width:74px;padding:5px 7px;font-weight:700;color:var(--primary-dark);" onchange="quickEditShopPrice(' + i.id + ', this.value)" />'
-        : '<strong style="color:var(--primary-dark);">₹' + sellPrice + '</strong><small style="color:var(--muted);">/' + esc(unit) + '</small>';
-
-      var marginCell = '<span class="badge ' + (diff >= 0 ? "b-green" : "b-red") + '">' + (diff >= 0 ? "+₹" : "−₹") + Math.abs(diff) + ' (' + pct + '%)</span>';
-      var actionsCell = canEdit
-        ? '<td><div style="display:flex;gap:5px;flex-wrap:wrap;">' +
-            '<button class="btn-soft" onclick="openProductModal(' + i.id + ')">✏️ Details</button>' +
-            '<button class="btn-soft" onclick="openBatchModal(' + i.id + ')">+ Batch</button>' +
-            '<button class="btn-danger-soft" style="padding:5px 9px;" title="Delete Product" onclick="deleteProduct(' + i.id + ')">✕</button>' +
-          '</div></td>'
-        : '';
-
-      return '<tr>' +
-        '<td><strong>' + esc(i.name) + '</strong><br>' + catPart + '<br>' + unitBadge + '</td>' +
-        '<td>' + costCell + '</td>' +
-        '<td>' + sellCell + '</td>' +
-        '<td>' + marginCell + '</td>' +
-        '<td>' + (batchHtml || '<small>No Stock</small>') + '</td>' +
-        '<td><span class="badge ' + (totStock <= 5 ? "b-red" : "b-green") + '">' + totStock + ' ' + esc(unit) + '</span></td>' +
-        '<td>' + (soldBatchHtml || '<small style="color:var(--muted);">0 sold</small>') + '</td>' +
-        actionsCell +
-      '</tr>';
-    }).join("") : '<tr><td colspan="' + (canEdit ? 8 : 7) + '" style="text-align:center;color:var(--muted);">No products matched.</td></tr>';
-
-    renderComboStudio();
-    if (typeof renderProductBuyerHistory === "function") renderProductBuyerHistory();
-  };
-
-  // =========================================================================
-  // 7. BULLETPROOF BULK PASTE PARSER (SUPPORTS | AND , AND AUTO-UNITS)
-  // =========================================================================
-  window.parseAndApplyBulkProductLines = function(rawText) {
-    var bd = getActiveBranchData();
-    var lines = String(rawText || "").split(/\r?\n/);
-    var updatedCount = 0;
-
-    function normalizeExpDate(str) {
-      var s = String(str || "").trim();
-      var iso = s.match(/^(20\d{2})[-\/](\d{1,2})[-\/](\d{1,2})$/);
-      if (iso) return iso[1] + "-" + iso[2].padStart(2, "0") + "-" + iso[3].padStart(2, "0");
-      var dmy = s.match(/^(\d{1,2})[-\/](\d{1,2})[-\/](20\d{2})$/);
-      if (dmy) return dmy[3] + "-" + dmy[2].padStart(2, "0") + "-" + dmy[1].padStart(2, "0");
-      return addDaysISO(180);
-    }
-
-    lines.forEach(function(line) {
-      var trimmed = line.trim();
-      if (!trimmed || trimmed.length < 4) return;
-      if (/^(product\s*name|purchasing|purchase|quantity|expiry|---|===|#\s*\|)/i.test(trimmed)) return;
-
-      var parts = null;
-      if (trimmed.indexOf("|") !== -1) {
-        parts = trimmed.split("|").map(function(p) { return p.trim(); }).filter(function(p, idx, arr) {
-          return !(p === "" && (idx === 0 || idx === arr.length - 1));
-        });
-      } else if (trimmed.split(",").length >= 3) {
-        parts = trimmed.split(",").map(function(p) { return p.trim(); });
-      }
-
-      var prodName = "", cost = 0, sellPrice = 0, qty = 10, expDate = addDaysISO(180);
-
-      if (parts && parts.length >= 3) {
-        if (/^\d+$/.test(parts[0]) && parts.length >= 4) parts.shift();
-        prodName = window.sanitizeProductName(toCleanEnglish(parts[0]));
-        if (parts.length >= 5) {
-          cost = parseFloat(String(parts[1]).replace(/[^\d\.]/g, "")) || 0;
-          sellPrice = parseFloat(String(parts[2]).replace(/[^\d\.]/g, "")) || 0;
-          var q5 = String(parts[3]).match(/(\d+(?:\.\d+)?)/);
-          if (q5) qty = parseFloat(q5[1]) || 10;
-          expDate = normalizeExpDate(parts[4]);
-        } else if (parts.length === 4) {
-          cost = parseFloat(String(parts[1]).replace(/[^\d\.]/g, "")) || 0;
-          var q4 = String(parts[2]).match(/(\d+(?:\.\d+)?)/);
-          if (q4) qty = parseFloat(q4[1]) || 10;
-          expDate = normalizeExpDate(parts[3]);
-        } else if (parts.length === 3) {
-          cost = parseFloat(String(parts[1]).replace(/[^\d\.]/g, "")) || 0;
-          var q3 = String(parts[2]).match(/(\d+(?:\.\d+)?)/);
-          if (q3) qty = parseFloat(q3[1]) || 10;
-        }
-      } else {
-        var cl = trimmed;
-        var isoM = cl.match(/\b(20\d{2}[-\/]\d{1,2}[-\/]\d{1,2})\b/);
-        if (isoM) { expDate = normalizeExpDate(isoM[1]); cl = cl.replace(isoM[0], " "); }
-        var nums = cl.match(/(?:^|\s)(\d+(?:\.\d+)?)(?=\s|$)/g);
-        if (nums && nums.length >= 2) {
-          cost = parseFloat(nums[0]) || 0;
-          qty = parseFloat(nums[nums.length - 1]) || 10;
-          cl = cl.replace(/(?:^|\s)\d+(?:\.\d+)?(?=\s|$)/g, " ");
-        }
-        prodName = window.sanitizeProductName(toCleanEnglish(cl));
-      }
-
-      if (!prodName || prodName.length < 2) return;
-      if (!sellPrice && cost > 0) sellPrice = Math.round(cost * 1.18);
-      var unit = window.detectSmartProductUnit(prodName, "");
-
-      var existing = bd.inventory.filter(function(x) { return x.name.toLowerCase() === prodName.toLowerCase(); })[0];
-      if (!existing) {
-        existing = {
-          id: Date.now() + Math.floor(Math.random() * 100000),
-          name: toTitleCase(prodName),
-          brand: prodName.split(" ")[0] || "General",
-          family: prodName.toLowerCase(),
-          category: window.autoDetectProductCategory(prodName, "Grocery"),
-          unit: unit,
-          marketPrice: sellPrice,
-          price: sellPrice,
-          cost: cost,
-          aliases: [prodName.toLowerCase()],
-          batches: [],
-          soldQty: 0
-        };
-        bd.inventory.push(existing);
-      } else {
-        if (cost > 0) existing.cost = cost;
-        if (sellPrice > 0) { existing.price = sellPrice; existing.marketPrice = sellPrice; }
-        existing.unit = unit;
-      }
-
-      existing.batches = existing.batches || [];
-      existing.batches.push({
-        batchId: "B" + (existing.batches.length + 1),
-        initialQty: qty,
-        qty: qty,
-        soldQty: 0,
-        cost: cost > 0 ? cost : Number(existing.cost || 0),
-        price: sellPrice > 0 ? sellPrice : Number(existing.price || 0),
-        expiryDate: expDate,
-        addedDate: todayISO()
-      });
-      updatedCount++;
-    });
-
-    window.ensureBranchSchemaIntegrity(bd);
-    saveState();
-    renderAll();
-
-    var st = document.getElementById("unifiedUploadStatus");
-    if (st) {
-      st.style.display = "block";
-      st.innerHTML = updatedCount > 0
-        ? '✅ <strong>' + updatedCount + ' Products Updated!</strong> Units (kg / L / pack), Purchase Rate, Selling Price, Stock & Expiry synced.'
-        : '⚠️ Koi valid product row nahi mili.';
-    }
-  };
-
-  // =========================================================================
-  // 8. AUTOMATIC FIREBASE CLOUD SYNC
-  // =========================================================================
-  window.triggerSilentSync = async function() {
-    try {
-      if (typeof saveCloudSyncCfg === "function") {
-        saveCloudSyncCfg({ dbUrl: DB_URL, syncKey: SYNC_KEY });
-      }
-      if (typeof getCloudEndpoint !== "function" || typeof accountState === "undefined" || !accountState) return;
-      var endpoint = getCloudEndpoint({ dbUrl: DB_URL, syncKey: SYNC_KEY });
-      accountState._lastModified = Date.now();
-      await fetch(endpoint, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          updatedAt: accountState._lastModified,
-          shopName: typeof currentUser !== "undefined" && currentUser ? currentUser.shopName : "Shop",
-          accountState: accountState
-        })
-      });
-    } catch (err) {
-      console.error("Auto-sync failed:", err);
-    }
-  };
-
-  var originalSaveState = typeof saveState === "function" ? saveState : function() {};
-  window.saveState = function() {
-    originalSaveState();
-    window.triggerSilentSync();
-  };
-
-  // Run immediate cleanup & sync on load
-  if (typeof getActiveBranchData === "function") {
-    window.ensureBranchSchemaIntegrity(getActiveBranchData());
-    saveState();
-    if (typeof renderAll === "function") renderAll();
-  }
-  if (typeof pullStateFromCloud === "function") {
-    pullStateFromCloud(false);
-  }
-})();
-
-(function bolKhataUltimateSpeechAndPromiseEngine() {
-  var DB_URL = "https://nebulabyte-default-rtdb.asia-southeast1.firebasedatabase.app";
-  var SYNC_KEY = "test1";
-
-  // 1. Pre-normalize Hindi/Bengali Months, Pronouns & Colloquial Units BEFORE Transliteration
-  window.preNormalizeRegionalText = function(raw) {
-    var s = String(raw || "");
-
-    // Convert Devanagari & Bengali digits to standard 0-9
-    var devDigits = "०१२३४५६७८९", benDigits = "০১২৩৪৫৬৭৮৯";
-    for (var d = 0; d < 10; d++) {
-      s = s.split(devDigits[d]).join(String(d));
-      s = s.split(benDigits[d]).join(String(d));
-    }
-
-    // Replace Hindi & Bengali month names directly into clean English BEFORE phonetic conversion
-    var scriptMonths = [
-      [/जनवरी|জানুয়ারি|জানুয়ারী/g, " january "],
-      [/फ़रवरी|फरवरी|ফেব্রুয়ারি|ফেব্রুয়ারী/g, " february "],
-      [/मार्च|মার্চ/g, " march "],
-      [/अप्रैल|এপ্রিল/g, " april "],
-      [/मई|মে/g, " may "],
-      [/जून|জুন/g, " june "],
-      [/जुलाई|জুলাই/g, " july "],
-      [/अगस्त|আগস্ট|অগাস্ট/g, " august "],
-      [/सितंबर|सितम्बर|সেপ্টেম্বর/g, " september "],
-      [/अक्टूबर|অক্টোবর/g, " october "],
-      [/नवंबर|नवम्बर|নভেম্বর/g, " november "],
-      [/दिसंबर|दिसम्बर|ডিসেম্বর/g, " december "]
-    ];
-    scriptMonths.forEach(function(pair) { s = s.replace(pair[0], pair[1]); });
-
-    // Normalize regional "tarikh / date" words
-    s = s.replace(/तारीख|तारिख|তারিখ|\b(tareek|tareekh|tarikh|tariq|tarik)\b/gi, " tarikh ");
-
-    // Normalize regional number words (1 to 31 + common quantities)
-    var numWords = [
-      [/\b(ikattis|ektis|31st)\b/gi, "31"], [/\b(tees|30th|tirish|ত্রিশ|तीस)\b/gi, "30"],
-      [/\b(unatees|untis|29th)\b/gi, "29"], [/\b(atthais|athais|28th)\b/gi, "28"],
-      [/\b(sattais|27th)\b/gi, "27"], [/\b(chhabbis|26th)\b/gi, "26"],
-      [/\b(pachis|pachchis|25th)\b/gi, "25"], [/\b(chaubis|24th)\b/gi, "24"],
-      [/\b(teis|23rd)\b/gi, "23"], [/\b(bais|22nd)\b/gi, "22"],
-      [/\b(ikkis|ekkis|21st)\b/gi, "21"], [/\b(bees|bish|20th|kuri|বিশ|কুড়ি|बीस)\b/gi, "20"],
-      [/\b(unnis|19th)\b/gi, "19"], [/\b(atharah|18th)\b/gi, "18"],
-      [/\b(satrah|17th)\b/gi, "17"], [/\b(solah|16th)\b/gi, "16"],
-      [/\b(pandrah|ponero|ponoro|pandro|15th|पंद्रह|পনেরো|পনের)\b/gi, "15"],
-      [/\b(chaudah|14th)\b/gi, "14"], [/\b(terah|13th)\b/gi, "13"],
-      [/\b(barah|12th)\b/gi, "12"], [/\b(gyarah|11th)\b/gi, "11"],
-      [/\b(doshta|dosh|das|10th|দশটা|দশ|दस)\b/gi, "10"],
-      [/\b(noyta|nau|noy|9th|নয়টা|নয়|नौ)\b/gi, "9"],
-      [/\b(athta|aath|ath|8th|আটটা|আট|आठ)\b/gi, "8"],
-      [/\b(satta|saat|sat|7th|সাতটা|সাত|सात)\b/gi, "7"],
-      [/\b(choyta|choy|chhe|che|6th|ছয়টা|ছয়|छह|छे)\b/gi, "6"],
-      [/\b(panchta|panchti|paanch|panch|5th|পাঁচটা|পাঁচটি|পাঁচ|पांच|पाँच)\b/gi, "5"],
-      [/\b(charte|charti|char|chaar|4th|চারটে|চারটি|চার|चार)\b/gi, "4"],
-      [/\b(tinte|tinti|tin|teen|3rd|তিনটে|তিনটি|তিন|तीन)\b/gi, "3"],
-      [/\b(duto|duti|dui|do|2nd|দুটো|দুটি|দুই|दो)\b/gi, "2"],
-      [/\b(ekta|ekti|ek|ak|1st|pehli|pahli|একটা|একটি|এক|एक)\b/gi, "1"],
-      [/\b(adha|aadha|half|আধা|অর্ধেক|आधा)\b/gi, "0.5"],
-      [/\b(pao|pav|quarter|পোয়া|पाव)\b/gi, "0.25"]
-    ];
-    numWords.forEach(function(p) { s = s.replace(p[0], p[1]); });
-
-    // Fix STT slip-up "2 क उसने चीनी" -> "2 kg sugar"
-    s = s.replace(/(\d+(?:\.\d+)?)\s*क(?=\s+(?:उसने|चीनी|आटा|चावल|दाल|आलू|तेल|pyaz|onion|sugar|atta|rice|dal))/gi, "$1 kg");
-
-    // Strip Hindi/Bengali pronouns & conversational fillers so they never pollute customer names
-    s = s.replace(/(^|\s)(?:वह|वो|उसने|उसका|उसकी|उसके|उनका|उनकी|उसे|उसको|यह|ये|সে|ও|তার|তাদের|dada|didi|bhai|bhaiya|uncle|kaku|sir|ji)(?=\s|$)/gi, " ");
-    s = s.replace(/\b(diye\s*dao|di\s*dao|didao|de\s*dao|de\s*do|de\s*dena|de\s*dijiye|daw|dao|din|lagbe|chai|chahiye|nikaal\s*do|nikal\s*do|দাও|দিয়ে\s*দাও|দিন|লাগবে|চাই|दे\s*दो|दीजिए|चाहिए)\b/gi, " ");
-    s = s.replace(/(\d+(?:\.\d+)?)\s*(?:ta|ti|to|টা|টি|টো)\b/gi, "$1");
-    s = s.replace(/(\d+(?:\.\d+)?)\s*(?:kilo|kilogram|kgs|কেজি|কিলো|केजी|किलो)\b/gi, "$1 kg");
-
-    return s.replace(/\s+/g, " ").trim();
-  };
-
-  // Hook into existing cleanConversationalSpeech if present
-  var _prevCleanSpeech = typeof window.cleanConversationalSpeech === "function" ? window.cleanConversationalSpeech : null;
-  window.cleanConversationalSpeech = function(raw) {
-    var step1 = window.preNormalizeRegionalText(raw);
-    return _prevCleanSpeech ? _prevCleanSpeech(step1) : step1;
-  };
-
-  // 2. Smart Roll-Over Date Engine (Handles "December ke 2 tarikh" & auto-rolls past day to NEXT MONTH)
-  window.extractSmartPromiseDueDate = function(rawText) {
-    var s = window.preNormalizeRegionalText(rawText).toLowerCase();
-    var now = new Date();
-    var todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-
-    // Relative human phrases: kal, parso, agle hafte, agle mahine, X din baad
-    var relDays = s.match(/(\d+)\s*(?:din|day|days)\s*(?:baad|bad|mein|me|later|after|pore)?/i);
-    if (relDays) return addDaysISO(parseInt(relDays[1], 10));
-    if (/\b(kal|tomorrow|agal\s*kal|আগামীকাল)\b/i.test(s)) return addDaysISO(1);
-    if (/\b(parso|parson|day\s*after\s*tomorrow)\b/i.test(s)) return addDaysISO(2);
-    if (/\b(agle\s*hafte|agla\s*hafta|next\s*week|porer\s*soptaho)\b/i.test(s)) return addDaysISO(7);
-    if (/\b(agle\s*mahine|agla\s*mahina|next\s*month|porer\s*mashe|salary\s*pe|tankhwah)\b/i.test(s)) return addDaysISO(30);
-
-    var monthMap = {
-      jan: 0, january: 0, janwari: 0,
-      feb: 1, february: 1, farwari: 1, farvari: 1,
-      mar: 2, march: 2,
-      apr: 3, april: 3, aprail: 3,
-      may: 4, mai: 4,
-      jun: 5, june: 5,
-      jul: 6, july: 6, julai: 6,
-      aug: 7, august: 7, agast: 7,
-      sep: 8, sept: 8, september: 8, sitambar: 8,
-      oct: 9, october: 9, aktubar: 9,
-      nov: 10, november: 10, navambar: 10,
-      dec: 11, december: 11, disambar: 11
-    };
-    var monthKeys = Object.keys(monthMap).join("|");
-
-    // Helper when BOTH month and day are specified -> if already passed this year, roll to next year
-    function buildMonthDayDate(dayNum, mIdx) {
-      if (dayNum < 1 || dayNum > 31 || mIdx < 0 || mIdx > 11) return "";
-      var yr = now.getFullYear();
-      var dt = new Date(yr, mIdx, dayNum);
-      if (dt < todayMidnight) dt.setFullYear(yr + 1);
-      return toLocalISO(dt);
-    }
-
-    // Helper when ONLY day is specified (e.g. today is 5 Dec, user says "2 tarikh ko dunga" -> auto rolls to 2 Jan next month!)
-    function buildRollOverDayOnly(dayNum) {
-      if (dayNum < 1 || dayNum > 31) return "";
-      var yr = now.getFullYear();
-      var mo = now.getMonth();
-      var candidate = new Date(yr, mo, dayNum);
-      // If dayNum is earlier than today (e.g., today 5th, spoken 2nd), move to next month automatically!
-      if (candidate < todayMidnight) {
-        candidate = new Date(yr, mo + 1, dayNum);
-      }
-      return toLocalISO(candidate);
-    }
-
-    // Pattern A: Month BEFORE Day -> "december ke 2 tarikh", "december ki 10", "dec 2"
-    var rxMonthFirst = new RegExp("\\b(" + monthKeys + ")\\b\\s*(?:ke|ki|ka|ko|month|mahine|mahina|of|\\s)*\\s*(\\d{1,2})\\s*(?:tarikh|ko|ke|ka)?", "i");
-    var mA = s.match(rxMonthFirst);
-    if (mA) {
-      return buildMonthDayDate(parseInt(mA[2], 10), monthMap[mA[1].toLowerCase()]);
-    }
-
-    // Pattern B: Day BEFORE Month -> "2 tarikh december ko", "10 december", "2nd of dec"
-    var rxDayFirst = new RegExp("(\\d{1,2})\\s*(?:tarikh|ko|ke|ka|of|\\s)*\\s*\\b(" + monthKeys + ")\\b", "i");
-    var mB = s.match(rxDayFirst);
-    if (mB) {
-      return buildMonthDayDate(parseInt(mB[1], 10), monthMap[mB[2].toLowerCase()]);
-    }
-
-    // Pattern C: "agle mahine ki 2 tarikh" -> Next month's specific day
-    var mNextMonthDay = s.match(/(?:agle\s*mahine|next\s*month|porer\s*mashe)\s*(?:ki|ke|ka|ko)?\s*(\d{1,2})\s*(?:tarikh)?/i);
-    if (mNextMonthDay) {
-      var dNext = parseInt(mNextMonthDay[1], 10);
-      if (dNext >= 1 && dNext <= 31) {
-        return toLocalISO(new Date(now.getFullYear(), now.getMonth() + 1, dNext));
-      }
-    }
-
-    // Pattern D: Only Day mentioned with "tarikh" (e.g. "2 tarikh ko paisa dega") -> Smart roll-over to next month if passed!
-    var mDayOnly = s.match(/\b(\d{1,2})\s*tarikh\b/i);
-    if (mDayOnly) {
-      return buildRollOverDayOnly(parseInt(mDayOnly[1], 10));
-    }
-
-    return "";
-  };
-
-  window.parseDueDateFromText = window.extractSmartPromiseDueDate;
-
-  // 3. Human Future Payment Promise Detector
-  window.hasFuturePaymentPromise = function(rawText) {
-    var s = window.preNormalizeRegionalText(rawText).toLowerCase();
-    return /\b(paisa|paise|payment|bill|rupaya|rupaye|rupees|taka|amount)?\s*(dega|degi|denge|debe|debo|dunga|doonga|chuka\s*dega|chukayega|pay\s*karega|pay\s*later|baad\s*mein\s*dega|baad\s*me\s*dega|baad\s*mein\s*dunga|pore\s*debe|pore\s*debo)\b/i.test(s) ||
-      /\b(udhari|udhar|credit|baaki|baki|khata|ধার|বাকি|उधार|उधारी|बाकी)\b/i.test(s);
-  };
-
-  // 4. Clean Customer Name Extractor (Never picks months, pronouns, or item words)
-  var _prevExtractName = typeof window.extractDynamicCustomerName === "function" ? window.extractDynamicCustomerName : null;
-  window.extractDynamicCustomerName = function(rawText, bd) {
-    var pre = window.preNormalizeRegionalText(rawText);
-
-    // Strip date & promise clauses completely before looking for person's name
-    var cleaned = pre
-      .replace(/\b(?:january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec)\s*(?:ke|ki|ka|ko|of|\s)*\s*\d{1,2}\s*(?:tarikh|ko|ke|ka)?\b/gi, " ")
-      .replace(/\b\d{1,2}\s*(?:tarikh|ko|ke|ka)?\s*(?:january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec)\b/gi, " ")
-      .replace(/\b\d{1,2}\s*tarikh\b/gi, " ")
-      .replace(/\b(?:paisa|paise|taka|payment)?\s*(?:dega|degi|denge|debe|debo|dunga|doonga|baad\s*mein|baad\s*me|pore)\b/gi, " ")
-      .replace(/\b(?:vah|wah|wo|woh|usne|uska|uski|uske|unhone|disnbar|disambar|december|january|february|march|april|may|june|july|august|september|october|november)\b/gi, " ")
-      .replace(/\s+/g, " ").trim();
-
-    // Check first token if sentence starts with "<CustomerName> [ne/ko] <number> <unit>..."
-    var startMatch = cleaned.match(/^([^\s\d,\.]+)(?:\s+(?:ne|ko|ka|ki|ke))?\s+\d/i);
-    if (startMatch) {
-      var candidate = toTitleCase(toCleanEnglish(startMatch[1]).replace(/[^a-zA-Z]/g, ""));
-      var ignoreList = ["Walk", "Customer", "Cash", "Udhari", "Udhar", "Baki", "Add", "Bill", "Dada", "Bhai", "Sir", "Maine", "Mera", "Aaj", "Kal", "Parso"];
-      if (candidate.length >= 2 && ignoreList.indexOf(candidate) === -1) {
-        return candidate;
-      }
-    }
-
-    var res = _prevExtractName ? _prevExtractName(cleaned, bd) : "";
-    if (/^(vah|wah|wo|woh|usne|uska|uski|uske|disnbar|disambar|december|january|february|march|april|may|june|july|august|september|october|november|tarikh|paisa|dega)$/i.test(res)) {
-      return "";
-    }
-    return res;
-  };
-
-  // 5. Unified Command Processor (No Duplicate Rows + Guaranteed Udhari & Due Date Sync)
-  var _prevProcessCommand = typeof window.processCommand === "function" ? window.processCommand : null;
-  window.processCommand = function(rawText) {
-    var rawStr = String(rawText || "").trim();
-    if (!rawStr) return;
-
-    var normalized = window.preNormalizeRegionalText(rawStr);
-    var dueISO = window.extractSmartPromiseDueDate(normalized);
-    var isPromiseUdhari = Boolean(dueISO) || window.hasFuturePaymentPromise(normalized);
-
-    var confirmOpen = document.getElementById("confirmCard") &&
-      document.getElementById("confirmCard").style.display === "block" &&
-      typeof pendingEntry !== "undefined" && pendingEntry !== null;
-
-    var hasNewItems = /\d+\s*(?:kg|kilo|g|gm|l|litre|pack|packet|pcs|dozen|केजी|किलो|लीटर|पैकेट)/i.test(normalized);
-    var isAddMore = /^(?:aur|and|also|plus|ek aur|is mein|isme)\b/i.test(normalized);
-
-    // Case A: User only spoke a follow-up promise/date while confirmation card is already open (e.g. "wo 2 tarikh ko paisa dega")
-    if (confirmOpen && !hasNewItems && (dueISO || isPromiseUdhari)) {
-      var tSel = document.getElementById("cfType");
-      var dWrap = document.getElementById("cfDueDateWrap");
-      var dInp = document.getElementById("cfDueDate");
-      if (tSel) tSel.value = "Udhari";
-      if (dWrap) dWrap.style.display = "block";
-      if (dInp && dueISO) dInp.value = dueISO;
-      if (pendingEntry) {
-        pendingEntry.type = "Udhari";
-        pendingEntry.kind = "Udhari (Credit)";
-        if (dueISO) pendingEntry.dueDate = dueISO;
-      }
-      if (typeof setAIResponse === "function") {
-        setAIResponse(
-          "📅 <strong>Udhari & Due Date Updated:</strong> Payment Due Date <strong>" +
-          (dueISO ? formatDateShort(dueISO) : "Set") +
-          "</strong> set kar di gayi hai!",
-          []
-        );
-      }
-      return;
-    }
-
-    // Case B: Fresh complete order spoken -> clear previous open confirmation card so items NEVER duplicate
-    if (hasNewItems && !isAddMore && confirmOpen) {
-      pendingEntry = null;
-      if (typeof activeConfirmRows !== "undefined") activeConfirmRows = [];
-      var card = document.getElementById("confirmCard");
-      if (card) card.style.display = "none";
-    }
-
-    // Strip date & promise clause before item extraction so "2 tarikh" never collides with product quantities
-    var itemsOnlyText = normalized
-      .replace(/\b(?:january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec)\s*(?:ke|ki|ka|ko|of|\s)*\s*\d{1,2}\s*(?:tarikh|ko|ke|ka)?\b/gi, " ")
-      .replace(/\b\d{1,2}\s*(?:tarikh|ko|ke|ka)?\s*(?:january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec)\b/gi, " ")
-      .replace(/\b\d{1,2}\s*tarikh\b/gi, " ")
-      .replace(/\b(?:paisa|paise|taka|payment)?\s*(?:dega|degi|denge|debe|debo|dunga|doonga|baad\s*mein|baad\s*me|pore)\b/gi, " ")
-      .replace(/\s+/g, " ").trim();
-
-    if (_prevProcessCommand) _prevProcessCommand(itemsOnlyText);
-
-    // Apply Customer Name, Udhari Type & Due Date directly onto the open Confirmation Card
-    var detectedCust = window.extractDynamicCustomerName(normalized, typeof getActiveBranchData === "function" ? getActiveBranchData() : null);
-    var openCard = document.getElementById("confirmCard");
-    if (openCard && openCard.style.display === "block") {
-      if (detectedCust) {
-        var cInp = document.getElementById("cfCustomer");
-        if (cInp) cInp.value = detectedCust;
-        if (pendingEntry) pendingEntry.customer = detectedCust;
-      }
-      if (isPromiseUdhari || dueISO) {
-        var typeEl = document.getElementById("cfType");
-        var wrapEl = document.getElementById("cfDueDateWrap");
-        var dateEl = document.getElementById("cfDueDate");
-        if (typeEl) typeEl.value = "Udhari";
-        if (wrapEl) wrapEl.style.display = "block";
-        if (dateEl && dueISO) dateEl.value = dueISO;
-        if (pendingEntry) {
-          pendingEntry.type = "Udhari";
-          pendingEntry.kind = "Udhari (Credit)";
-          if (dueISO) pendingEntry.dueDate = dueISO;
-        }
-        if (dueISO && typeof setAIResponse === "function") {
-          setAIResponse(
-            "📝 <strong>Udhari & Due Date Auto-Set:</strong> Customer <strong>" +
-            esc(detectedCust || (pendingEntry && pendingEntry.customer) || "Customer") +
-            "</strong> • Due Date: <strong>" + formatDateShort(dueISO) + "</strong>.",
-            []
-          );
-        }
-      }
-    }
-  };
-
-  // 6. Guarantee Due Date Persists into Customer Udhari Book on Save
-  var _prevCommit = typeof window.commitPendingEntry === "function" ? window.commitPendingEntry : null;
-  window.commitPendingEntry = function(openBillAfter) {
-    var savedDue = (document.getElementById("cfDueDate") && document.getElementById("cfDueDate").value) ||
-      (pendingEntry && pendingEntry.dueDate) || "";
-    var savedType = (document.getElementById("cfType") && document.getElementById("cfType").value) ||
-      (pendingEntry && pendingEntry.type) || "Cash";
-    var savedCust = (document.getElementById("cfCustomer") && document.getElementById("cfCustomer").value.trim()) ||
-      (pendingEntry && pendingEntry.customer) || "";
-
-    if (_prevCommit) _prevCommit(openBillAfter);
-
-    if (savedType === "Udhari" && savedDue && savedCust && typeof getActiveBranchData === "function") {
-      var bd = getActiveBranchData();
-      var uk = Object.keys(bd.udhari || {}).filter(function(k) {
-        return k.toLowerCase() === savedCust.toLowerCase();
-      })[0];
-      if (uk && bd.udhari[uk]) {
-        bd.udhari[uk].dueDate = savedDue;
-        saveState();
-        renderAll();
-      }
-    }
-  };
-
-  // 7. Keep All 3 Speak Buttons Connected & Auto-Sync Active
-  window.triggerSilentSync = async function() {
-    try {
-      if (typeof saveCloudSyncCfg === "function") {
-        saveCloudSyncCfg({ dbUrl: DB_URL, syncKey: SYNC_KEY });
-      }
-      if (typeof getCloudEndpoint !== "function" || typeof accountState === "undefined" || !accountState) return;
-      var endpoint = getCloudEndpoint({ dbUrl: DB_URL, syncKey: SYNC_KEY });
-      accountState._lastModified = Date.now();
-      await fetch(endpoint, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          updatedAt: accountState._lastModified,
-          shopName: typeof currentUser !== "undefined" && currentUser ? currentUser.shopName : "Shop",
-          accountState: accountState
-        })
-      });
-    } catch (err) {
-      console.error("Auto-sync failed:", err);
-    }
-  };
-
-  var originalSaveState = typeof saveState === "function" ? saveState : function() {};
-  window.saveState = function() {
-    originalSaveState();
-    window.triggerSilentSync();
-  };
-})();
-
 (function bolKhataFinalConsolidatedEngine() {
   var DB_URL = "https://nebulabyte-default-rtdb.asia-southeast1.firebasedatabase.app";
   var SYNC_KEY = "test1";
@@ -10449,7 +9411,228 @@ renderAll();
     };
   }
 
-  // 6. Highlight Zero-Stock
+// 6. Highlight Zero-Stock Products as "🚫 SOLD OUT" in Products Tab
+  if (typeof window.renderProductsTab === "function") {
+    var _prevRenderProds = window.renderProductsTab;
+    window.renderProductsTab = function() {
+      _prevRenderProds();
+      var tbody = document.getElementById("inventoryTableBody");
+      if (!tbody) return;
+      tbody.querySelectorAll("tr").forEach(function(tr) {
+        var badges = tr.querySelectorAll("span.badge.b-red");
+        badges.forEach(function(badge) {
+          var txt = (badge.textContent || "").trim();
+          if (/^0(?:\.0+)?\s+[a-zA-Z]+$/.test(txt)) {
+            badge.textContent = "🚫 SOLD OUT";
+            badge.style.fontWeight = "800";
+          }
+        });
+      });
+    };
+  }
+
+  // Run reconciliation immediately on load for already-imported bills
+  window.syncDiaryAndSalesToInventory();
+  if (typeof renderAll === "function") renderAll();
+})();
+
+(function fixMobileWhatsAppSyncUI() {
+  // 1. Mobile-Only CSS Fix for WhatsApp Auto-Bill & UPI Payment Sync
+  if (!document.getElementById("bkMobileWhatsAppFixCSS")) {
+    var st = document.createElement("style");
+    st.id = "bkMobileWhatsAppFixCSS";
+    st.innerHTML =
+      "@media (max-width: 768px) {" +
+        "#whatsapp-sync-card { padding: 12px !important; margin-top: 12px !important; }" +
+        "#whatsapp-sync-card > div:first-child { gap: 8px !important; margin-bottom: 10px !important; }" +
+        "#wa-sync-action-btn { width: 100% !important; padding: 8px 10px !important; font-size: 12px !important; text-align: center !important; }" +
+        "#wa-three-layer-list { border: 1px solid #a7f3d0 !important; border-radius: 10px !important; background: #ffffff !important; }" +
+        ".wa-reg-row { display: grid !important; grid-template-columns: minmax(0, 1fr) auto !important; gap: 5px 10px !important; padding: 10px 11px !important; align-items: center !important; }" +
+        ".wa-reg-row > div:nth-child(2) { grid-column: 1 !important; grid-row: 1 !important; text-align: left !important; min-width: 0; font-size: 0.84rem !important; line-height: 1.25; }" +
+        ".wa-reg-row > .wa-col-dt { grid-column: 2 !important; grid-row: 1 !important; text-align: right !important; font-size: 0.69rem !important; white-space: nowrap !important; color: #64748b !important; }" +
+        ".wa-reg-row > .wa-col-items { grid-column: 1 !important; grid-row: 2 !important; text-align: left !important; margin-top: 0 !important; min-width: 0; line-height: 1.35; }" +
+        ".wa-reg-row > div:nth-child(4) { grid-column: 2 !important; grid-row: 2 !important; text-align: right !important; align-self: center !important; white-space: nowrap !important; }" +
+      "}";
+    document.head.appendChild(st);
+  }
+
+  // 2. Fix Duplicate Alias Item Count
+  function getUniqueTxItemCount(tx) {
+    if (!tx || tx.type === "Paid" || tx.type === "Expense") return 0;
+    if (/udhari\s*(cleared|payment|entry)|register\s*entry/i.test(String(tx.items || ""))) return 0;
+    if (typeof getMobileShortItemsText === "function") {
+      var shortTxt = getMobileShortItemsText(tx);
+      if (shortTxt) {
+        var uniqueNames = shortTxt.split(",").map(function(s) { return s.trim(); }).filter(Boolean);
+        if (uniqueNames.length) return uniqueNames.length;
+      }
+    }
+    return typeof getTxItemCount === "function" ? getTxItemCount(tx) : 1;
+  }
+
+  // 3. Re-render WhatsApp Sync Box
+  window.syncKhataToWhatsAppBox = function() {
+    var list = document.getElementById("wa-three-layer-list");
+    if (!list) return;
+    if (list.previousElementSibling) list.previousElementSibling.classList.add("wa-reg-header");
+
+    var m = computeMetrics();
+    var newestTxs = (m.branchTxs || []).filter(function(t) { return t.type !== "Expense"; });
+
+    if (!newestTxs.length) {
+      list.innerHTML = '<div style="padding:12px; font-size:13px; color:#6b7280; text-align:center;">No bills yet — recent orders & WhatsApp UPI status will appear here (newest on top).</div>';
+      return;
+    }
+
+    var visitMap = {};
+    newestTxs.forEach(function(tx) {
+      var key = String(tx.customer || "Walk-in Customer").trim().toLowerCase();
+      visitMap[key] = (visitMap[key] || 0) + 1;
+    });
+
+    list.innerHTML = newestTxs.map(function(tx) {
+      var custName = String(tx.customer || "Walk-in Customer").trim();
+      var visits = visitMap[custName.toLowerCase()] || 1;
+      var isPending = tx.type === "Udhari";
+      var cnt = getUniqueTxItemCount(tx);
+      var itemBadge = cnt > 0
+        ? '<span class="badge b-indigo">' + cnt + (cnt === 1 ? " item" : " items") + '</span> '
+        : '<span class="badge b-amber">Payment</span> ';
+      var deskDt = formatDateShort(tx.dateStr || tx.date) + " • " + (tx.time || "");
+      var mobDt = (typeof formatCompactDate === "function" ? formatCompactDate(tx.dateStr || tx.date) : formatDateShort(tx.dateStr || tx.date)) + " • " + (tx.time || "");
+      var statusBadge = isPending ? '<span class="badge b-red">⏳ Pending</span>' : '<span class="badge b-green">✅ Paid</span>';
+      var visitBadge = (custName !== "Walk-in Customer" && visits > 1) ? ' <span class="badge b-blue">' + visits + ' visits</span>' : '';
+      var shortItems = typeof getMobileShortItemsText === "function" ? getMobileShortItemsText(tx) : tx.items;
+
+      return '<div class="wa-reg-row" style="background:#ffffff; padding:10px 12px; border-bottom:1px solid #e2e8f0; font-size:13px;">' +
+        '<div class="wa-col-dt" style="color:#475569; font-size:12px; font-weight:600;"><span class="bk-desk-items">' + esc(deskDt) + '</span><span class="bk-mob-items">' + esc(mobDt) + '</span></div>' +
+        '<div><strong style="color:#0f172a;">' + esc(custName) + '</strong>' + visitBadge + '</div>' +
+        '<div class="wa-col-items">' + itemBadge + '<strong>₹' + Number(tx.amount || 0).toLocaleString("en-IN") + '</strong><br><small style="color:#334155;"><span class="bk-desk-items">' + esc(tx.items) + '</span><span class="bk-mob-items">' + esc(shortItems) + '</span></small></div>' +
+        '<div style="text-align:right;">' + statusBadge + '</div>' +
+      '</div>';
+    }).join("");
+  };
+
+  window.syncKhataToWhatsAppBox();
+})();
+
+(function bolKhataCleanAutoSyncFix() {
+  var DB_URL = "https://nebulabyte-default-rtdb.asia-southeast1.firebasedatabase.app";
+  var SYNC_KEY = "test1";
+  var _bootPullDone = false;
+  var _pushTimer = null;
+  var _isPulling = false;
+
+  if (typeof saveCloudSyncCfg === "function") {
+    saveCloudSyncCfg({ dbUrl: DB_URL, syncKey: SYNC_KEY });
+  }
+
+  function getEndpoint() {
+    return DB_URL.replace(/\/+$/, "") + "/bolkhata_sync/" + SYNC_KEY + ".json";
+  }
+
+  function countTotalBills(st) {
+    if (!st || !st.branchData) return 0;
+    return Object.keys(st.branchData).reduce(function(sum, b) {
+      var txs = st.branchData[b] && st.branchData[b].transactions;
+      return sum + (Array.isArray(txs) ? txs.length : 0);
+    }, 0);
+  }
+
+  async function pushCleanToCloud() {
+    if (!_bootPullDone || _isPulling || _skipCloudPush || !accountState) return;
+    try {
+      var ts = Number(accountState._lastModified || Date.now());
+      accountState._lastModified = ts;
+      await fetch(getEndpoint(), {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          updatedAt: ts,
+          shopName: (typeof currentUser !== "undefined" && currentUser) ? currentUser.shopName : "Shop",
+          accountState: accountState
+        })
+      });
+    } catch (err) {
+      console.error("Cloud push failed:", err);
+    }
+  }
+
+  window.triggerSilentSync = function() {
+    if (!_bootPullDone || _isPulling || _skipCloudPush) return;
+    clearTimeout(_pushTimer);
+    _pushTimer = setTimeout(pushCleanToCloud, 600);
+  };
+
+  window.pushStateToCloud = function(forceNow) {
+    if (!_bootPullDone || _isPulling || _skipCloudPush) return;
+    clearTimeout(_pushTimer);
+    if (forceNow) pushCleanToCloud();
+    else _pushTimer = setTimeout(pushCleanToCloud, 600);
+  };
+
+  // Single clean saveState (kills all duplicate stacked wrappers)
+  window.saveState = function() {
+    if (!currentUser || !accountState) return;
+    if (!_skipCloudPush && !_isPulling) {
+      accountState._lastModified = Date.now();
+    }
+    safeStore.set("bolkhata_acct_v9_" + currentUser.id, JSON.stringify(accountState));
+    if (!_skipCloudPush && !_isPulling && _bootPullDone) {
+      window.triggerSilentSync();
+    }
+  };
+
+  // Safe pull that never overwrites cloud while pulling
+  window.pullStateFromCloud = async function(forceApply) {
+    if (_isPulling) return;
+    _isPulling = true;
+    try {
+      var res = await fetch(getEndpoint() + "?t=" + Date.now());
+      var data = await res.json();
+      var remote = data && data.accountState;
+      if (remote && remote.branchData) {
+        var remoteTs = Number((data && data.updatedAt) || remote._lastModified || 0);
+        var localTs = Number((accountState && accountState._lastModified) || 0);
+        var localBills = countTotalBills(accountState);
+        var remoteBills = countTotalBills(remote);
+
+        if (forceApply || remoteTs > localTs || (localBills === 0 && remoteBills > 0)) {
+          _skipCloudPush = true;
+          accountState = remote;
+          accountState._lastModified = remoteTs || Date.now();
+          Object.keys(accountState.branchData).forEach(function(bn) {
+            if (typeof ensureBranchSchemaIntegrity === "function") {
+              ensureBranchSchemaIntegrity(accountState.branchData[bn]);
+            }
+          });
+          if (typeof syncDiaryAndSalesToInventory === "function") {
+            syncDiaryAndSalesToInventory();
+          }
+          safeStore.set("bolkhata_acct_v9_" + currentUser.id, JSON.stringify(accountState));
+          if (typeof renderBranchDropdown === "function") renderBranchDropdown();
+          if (typeof renderAll === "function") renderAll();
+          _skipCloudPush = false;
+        }
+      }
+    } catch (err) {
+      console.error("Cloud pull failed:", err);
+    } finally {
+      _isPulling = false;
+      _bootPullDone = true;
+    }
+  };
+
+  // Initial pull first, then auto-poll every 5 seconds + on tab switch
+  window.pullStateFromCloud(false);
+  if (window._bkCloudPollTimer) clearInterval(window._bkCloudPollTimer);
+  window._bkCloudPollTimer = setInterval(function() {
+    if (document.visibilityState === "visible") window.pullStateFromCloud(false);
+  }, 5000);
+  document.addEventListener("visibilitychange", function() {
+    if (document.visibilityState === "visible") window.pullStateFromCloud(false);
+  });
+})();
   
 </script>
 </body>
