@@ -8221,6 +8221,652 @@ renderAll();
     pullStateFromCloud(false);
   }
 })();
+
+(function bolKhataUnifiedMasterEngine() {
+  var DB_URL = "https://nebulabyte-default-rtdb.asia-southeast1.firebasedatabase.app";
+  var SYNC_KEY = "test1";
+
+  // =========================================================================
+  // 1. EXPANDED INDIAN KIRANA, VEGETABLE, DAIRY & STATIONERY CATALOG (85+ ITEMS)
+  // =========================================================================
+  var EXTRA_INDIAN_PRODUCTS = [
+    { name: "Fresh Cucumber (Shosha / Kheera)", brand: "Farm Fresh", family: "cucumber", category: "Dairy & Fresh", unit: "kg", marketPrice: 40, price: 40, cost: 28, aliases: ["cucumber", "shosha", "sosa", "kheera", "khira"] },
+    { name: "Fresh Brinjal (Begun / Baingan)", brand: "Farm Fresh", family: "brinjal", category: "Dairy & Fresh", unit: "kg", marketPrice: 45, price: 45, cost: 32, aliases: ["brinjal", "begun", "baingan", "eggplant"] },
+    { name: "Fresh Cauliflower (Phulkopi / Gobhi)", brand: "Farm Fresh", family: "cauliflower", category: "Dairy & Fresh", unit: "pcs", marketPrice: 35, price: 35, cost: 24, aliases: ["cauliflower", "phulkopi", "fulkopi", "gobhi", "gobi"] },
+    { name: "Fresh Cabbage (Bandhakopi)", brand: "Farm Fresh", family: "cabbage", category: "Dairy & Fresh", unit: "pcs", marketPrice: 30, price: 30, cost: 20, aliases: ["cabbage", "bandhakopi", "patta gobhi"] },
+    { name: "Fresh Ladyfinger (Bhindi / Dherosh)", brand: "Farm Fresh", family: "bhindi", category: "Dairy & Fresh", unit: "kg", marketPrice: 50, price: 50, cost: 36, aliases: ["bhindi", "ladyfinger", "okra", "dherosh"] },
+    { name: "Fresh Green Chilli (Kacha Lonka / Hari Mirch)", brand: "Farm Fresh", family: "green chilli", category: "Dairy & Fresh", unit: "kg", marketPrice: 80, price: 80, cost: 60, aliases: ["green chilli", "hari mirch", "kacha lonka", "lonka", "mirch"] },
+    { name: "Fresh Lemon (Lebu / Nimbu)", brand: "Farm Fresh", family: "lemon", category: "Dairy & Fresh", unit: "pcs", marketPrice: 5, price: 5, cost: 3, aliases: ["lemon", "lebu", "nimbu"] },
+    { name: "Fresh Apple", brand: "Farm Fresh", family: "apple", category: "Dairy & Fresh", unit: "kg", marketPrice: 160, price: 160, cost: 130, aliases: ["apple", "seb", "apel"] },
+    { name: "Fresh Carrot (Gajar)", brand: "Farm Fresh", family: "carrot", category: "Dairy & Fresh", unit: "kg", marketPrice: 45, price: 45, cost: 32, aliases: ["carrot", "gajar"] },
+    { name: "Urad Dal (Biuli Dal)", brand: "Tata Sampann", family: "urad dal", category: "Grocery", unit: "kg", marketPrice: 140, price: 140, cost: 118, aliases: ["urad dal", "biuli dal", "kalai dal"] },
+    { name: "Kabuli Chana (Chickpeas)", brand: "Local", family: "kabuli chana", category: "Grocery", unit: "kg", marketPrice: 130, price: 130, cost: 110, aliases: ["kabuli chana", "chana", "chola"] },
+    { name: "Rajma (Kidney Beans)", brand: "Tata Sampann", family: "rajma", category: "Grocery", unit: "kg", marketPrice: 145, price: 145, cost: 122, aliases: ["rajma", "kidney beans"] },
+    { name: "Soyabean Chunks (Nutrela)", brand: "Nutrela", family: "soyabean", category: "Grocery", unit: "pack", marketPrice: 45, price: 45, cost: 36, aliases: ["soyabean", "soya chunks", "nutrela"] },
+    { name: "Coriander Powder (Dhaniya)", brand: "Everest", family: "dhaniya", category: "Grocery", unit: "pack", marketPrice: 40, price: 40, cost: 32, aliases: ["dhaniya", "coriander", "dhone"] },
+    { name: "Panch Phoron / Whole Spices", brand: "Local", family: "panch phoron", category: "Grocery", unit: "pack", marketPrice: 35, price: 35, cost: 26, aliases: ["panch phoron", "khada masala"] },
+    { name: "Tomato Ketchup (Maggi / Kissan)", brand: "Kissan", family: "ketchup", category: "Snacks & Beverages", unit: "pack", marketPrice: 95, price: 95, cost: 78, aliases: ["sauce", "ketchup", "tomato sauce", "kissan"] },
+    { name: "Horlicks / Bournvita Health Drink", brand: "GSK", family: "horlicks", category: "Snacks & Beverages", unit: "pack", marketPrice: 230, price: 230, cost: 198, aliases: ["horlicks", "bournvita", "health drink"] },
+    { name: "Marie Gold Biscuit", brand: "Britannia", family: "marie biscuit", category: "Snacks & Beverages", unit: "pack", marketPrice: 25, price: 25, cost: 20, aliases: ["marie", "marie gold", "marie biscuit"] },
+    { name: "Dettol Antiseptic / Handwash", brand: "Reckitt", family: "dettol", category: "Personal & Home Care", unit: "pcs", marketPrice: 85, price: 85, cost: 70, aliases: ["dettol", "handwash", "sanitizer"] },
+    { name: "Good Knight / Mosquito Coil", brand: "Godrej", family: "mosquito coil", category: "Personal & Home Care", unit: "pack", marketPrice: 42, price: 42, cost: 33, aliases: ["good knight", "coil", "mortin", "all out"] },
+    { name: "Eraser & Sharpener Set", brand: "Apsara", family: "eraser", category: "Stationery", unit: "pack", marketPrice: 15, price: 15, cost: 10, aliases: ["eraser", "rubber", "sharpener", "cutter"] }
+  ];
+
+  if (typeof INDIAN_MARKET_CATALOG !== "undefined" && Array.isArray(INDIAN_MARKET_CATALOG)) {
+    EXTRA_INDIAN_PRODUCTS.forEach(function(ep) {
+      var exists = INDIAN_MARKET_CATALOG.some(function(x) { return x.family === ep.family; });
+      if (!exists) INDIAN_MARKET_CATALOG.push(ep);
+    });
+  }
+
+  // =========================================================================
+  // 2. REGIONAL HINGLISH + BENGALI + HINDI NUMBER & FILLER CLEANER
+  // =========================================================================
+  window.cleanConversationalSpeech = function(raw) {
+    var s = String(raw || "");
+
+    // Convert Bengali & Hindi script digits to ASCII
+    var devDigits = "०१२३४५६७८९", benDigits = "০১২৩৪৫৬৭৮৯";
+    for (var d = 0; d < 10; d++) {
+      s = s.split(devDigits[d]).join(String(d));
+      s = s.split(benDigits[d]).join(String(d));
+    }
+
+    // Regional number words (Bengali + Hindi + Hinglish)
+    var numMap = [
+      [/\b(panchta|panchti|paanch|panch|পাঁচটা|পাঁচটি|পাঁচ|पांच|पाँच)\b/gi, "5"],
+      [/\b(duto|duti|dui|do|দুটো|দুটি|দুই|दो)\b/gi, "2"],
+      [/\b(tinte|tinti|tin|teen|তিনটে|তিনটি|তিন|तीन)\b/gi, "3"],
+      [/\b(charte|charti|char|chaar|চারটে|চারটি|চার|चार)\b/gi, "4"],
+      [/\b(ekta|ekti|ek|ak|একটা|একটি|এক|एक)\b/gi, "1"],
+      [/\b(choyta|choy|chhe|che|ছয়টা|ছয়|छह|छे)\b/gi, "6"],
+      [/\b(satta|saat|sat|সাতটা|সাত|सात)\b/gi, "7"],
+      [/\b(athta|aath|ath|আটটা|আট|आठ)\b/gi, "8"],
+      [/\b(noyta|nau|noy|নয়টা|নয়|नौ)\b/gi, "9"],
+      [/\b(doshta|dosh|das|দশটা|দশ|दस)\b/gi, "10"],
+      [/\b(ponero|ponoro|pandro|pandrah|पंद्रह|পনেরো|পনের)\b/gi, "15"],
+      [/\b(kuri|bish|bees|বিশ|কুড়ি|बीस)\b/gi, "20"],
+      [/\b(tirish|tees|ত্রিশ|तीस)\b/gi, "30"],
+      [/\b(chollish|chalis|চল্লিশ|चालीस)\b/gi, "40"],
+      [/\b(ponchash|pachas|পঞ্চাশ|पचास)\b/gi, "50"],
+      [/\b(eksho|ek\s*sho|sau|ek\s*sau|একশো|একশ|सौ)\b/gi, "100"],
+      [/\b(adha|aadha|half|আধা|অর্ধেক|आधा)\b/gi, "0.5"],
+      [/\b(pao|pav|quarter|পোয়া|पाव)\b/gi, "0.25"]
+    ];
+    numMap.forEach(function(pair) { s = s.replace(pair[0], pair[1]); });
+
+    // Regional product synonyms (Bengali + Hindi -> English catalog terms)
+    var prodSynonyms = [
+      [/\b(shosha|sosa|kheera|khira|শসা|खीरा)\b/gi, "cucumber"],
+      [/\b(begun|baingan|বেগুন|बैंगन)\b/gi, "brinjal"],
+      [/\b(phulkopi|fulkopi|gobhi|gobi|ফুলকপি|गोभी)\b/gi, "cauliflower"],
+      [/\b(bandhakopi|বাঁধাকপি|पत्ता गोभी)\b/gi, "cabbage"],
+      [/\b(dherosh|bhindi|ঢেঁড়স|भिंडी)\b/gi, "bhindi"],
+      [/\b(kacha\s*lonka|lonka|hari\s*mirch|লঙ্কা|मिर्च)\b/gi, "green chilli"],
+      [/\b(lebu|nimbu|লেবু|नींबू)\b/gi, "lemon"],
+      [/\b(alu|aloo|aalu|আলু|आलू)\b/gi, "potato"],
+      [/\b(peyaj|piyaj|pyaz|পেঁয়াজ|प्याज)\b/gi, "onion"],
+      [/\b(tamatar|টমেটো|टमाटर)\b/gi, "tomato"],
+      [/\b(roshun|lahsun|রসুন|लहसुन)\b/gi, "garlic"],
+      [/\b(ada|adrak|আদা|अदरक)\b/gi, "ginger"],
+      [/\b(aata|ata|atta|আটা|आटा)\b/gi, "atta"],
+      [/\b(chini|cheeni|shakkar|চিনি|चीनी)\b/gi, "sugar"],
+      [/\b(chal|chawal|bhat|চাল|चावल)\b/gi, "rice"],
+      [/\b(daal|dal|ডাল|दाल)\b/gi, "toor dal"],
+      [/\b(noon|namak|লবণ|নুন|नमक)\b/gi, "salt"],
+      [/\b(shorsher\s*tel|sarso\s*tel|sarson\s*tel|সরষের\s*তেল|सरसों\s*तेल)\b/gi, "mustard oil"],
+      [/\b(sada\s*tel|refined\s*tel|সাদা\s*তেল)\b/gi, "refined oil"],
+      [/\b(tel|oil|তেল|तेल)\b/gi, "mustard oil"],
+      [/\b(dudh|doodh|দুধ|दूध)\b/gi, "milk"],
+      [/\b(ponir|paneer|পনির|पनीर)\b/gi, "paneer"],
+      [/\b(doi|dahi|দই|दही)\b/gi, "dahi"],
+      [/\b(dim|anda|ande|ডিম|अंडा|अंडे)\b/gi, "egg"],
+      [/\b(pauruti|bread|পাউরুটি|ब्रेड)\b/gi, "bread"],
+      [/\b(kola|kela|কলা|केला)\b/gi, "banana"],
+      [/\b(biskut|biscuit|বিস্কুট|बिस्किट)\b/gi, "biscuit"],
+      [/\b(cha|chai|tea|চা|चाय)\b/gi, "tea"],
+      [/\b(saban|sabun|soap|সাবান|साबुन)\b/gi, "soap"]
+    ];
+    prodSynonyms.forEach(function(pair) { s = s.replace(pair[0], pair[1]); });
+
+    // Strip conversational filler phrases ("dada", "diye dao", "di dao", "de do", "lagbe", "chai", "dena")
+    s = s.replace(/\b(dada|didi|bhai|bhaiya|uncle|kaku|sir|ji|dokan|dokan\s*dar)\b/gi, " ");
+    s = s.replace(/\b(diye\s*dao|di\s*dao|didao|de\s*dao|de\s*do|de\s*dena|de\s*dijiye|daw|dao|din|lagbe|chai|chahiye|nikaal\s*do|nikal\s*do|pack\s*kar\s*do|pack\s*koro|tule\s*dao|দাও|দিয়ে\s*দাও|দিন|লাগবে|চাই|दे\s*दो|दीजिए|चाहिए)\b/gi, " ");
+    s = s.replace(/(\d+(?:\.\d+)?)\s*(?:ta|ti|to|টা|টি|টো)\b/gi, "$1");
+    s = s.replace(/(\d+(?:\.\d+)?)\s*(?:kilo|kilogram|kgs|কেজি|কিলো|केजी|किलो)\b/gi, "$1 kg");
+
+    return s.replace(/\s+/g, " ").trim();
+  };
+
+  // Hook into existing toCleanEnglish so EVERY voice & text parser automatically benefits
+  var _prevToCleanEnglish = typeof toCleanEnglish === "function" ? toCleanEnglish : function(x) { return String(x || ""); };
+  window.toCleanEnglish = function(text) {
+    var preCleaned = window.cleanConversationalSpeech(text);
+    return _prevToCleanEnglish(preCleaned);
+  };
+
+  // Prevent filler words from ever being mistaken as a Customer Name
+  var _prevExtractCust = typeof extractDynamicCustomerName === "function" ? extractDynamicCustomerName : null;
+  window.extractDynamicCustomerName = function(rawText, bd) {
+    var stripped = window.cleanConversationalSpeech(rawText);
+    return _prevExtractCust ? _prevExtractCust(stripped, bd) : "";
+  };
+
+  // =========================================================================
+  // 3. PRODUCT SANITIZER, AUTO-CATEGORY & SMART UNIT DETECTOR (kg / L / pack)
+  // =========================================================================
+  window.sanitizeProductName = function(raw) {
+    var s = String(raw || "").trim();
+    s = s.replace(/^\d+[\.\)\-,]\s*/, "");
+    s = s.replace(/\(\s*(?:g|gm|gms|kg|kgs|l|ml)?\s*\)/gi, "");
+    s = s.replace(/\s+/g, " ").trim();
+    return s;
+  };
+
+  window.detectSmartProductUnit = function(productName, currentUnit) {
+    var name = String(productName || "").toLowerCase();
+    // Small packaged gram/ml items (e.g., 70g, 100g, 200g, 400g, 500g, 750ml) -> pack
+    if (/\b\d+\s*(g|gm|gms|ml)\b/i.test(name)) {
+      return "pack";
+    }
+    // Loose / weight items & Atta / Sugar / Dal / Rice / Vegetables -> kg
+    if (/\b(kg|kgs|kilo|atta|aata|sugar|chini|cheeni|dal|daal|rice|chawal|besan|suji|rava|maida|poha|muri|salt|namak|potato|aloo|onion|pyaz|tomato|garlic|ginger|cucumber|shosha|brinjal|begun|bhindi|chilli|apple|carrot|chana|rajma|surf|detergent|loose)\b/i.test(name)) {
+      return "kg";
+    }
+    // Liquid items -> L
+    if (/\b(\d+\s*l|liter|litre|milk|doodh|oil|tel|ghee)\b/i.test(name)) {
+      return "L";
+    }
+    if (currentUnit && ["kg", "L", "pack", "pcs", "dozen"].indexOf(currentUnit) !== -1) {
+      return currentUnit;
+    }
+    return "pack";
+  };
+
+  var _prevAutoCat = typeof autoDetectProductCategory === "function" ? autoDetectProductCategory : null;
+  window.autoDetectProductCategory = function(name, currentCat) {
+    var n = String(name || "").toLowerCase();
+    if (/(cucumber|shosha|brinjal|begun|cauliflower|phulkopi|cabbage|bandhakopi|bhindi|chilli|lonka|lemon|lebu|apple|carrot|gajar)/i.test(n)) {
+      return "Dairy & Fresh";
+    }
+    if (/(ketchup|sauce|horlicks|bournvita|marie)/i.test(n)) {
+      return "Snacks & Beverages";
+    }
+    if (/(dettol|coil|mosquito|good knight)/i.test(n)) {
+      return "Personal & Home Care";
+    }
+    if (/(eraser|sharpener|scale|geometry)/i.test(n)) {
+      return "Stationery";
+    }
+    return _prevAutoCat ? _prevAutoCat(name, currentCat) : (currentCat || "Grocery");
+  };
+
+  // =========================================================================
+  // 4. SCHEMA INTEGRITY & BATCH-WISE SOLD OUT STOCK TRACKING
+  // =========================================================================
+  var _prevEnsureSchema = typeof ensureBranchSchemaIntegrity === "function" ? ensureBranchSchemaIntegrity : function() {};
+  window.ensureBranchSchemaIntegrity = function(bd) {
+    _prevEnsureSchema(bd);
+    if (!bd || !Array.isArray(bd.inventory)) return;
+
+    bd.inventory.forEach(function(item) {
+      if (!item) return;
+      item.name = window.sanitizeProductName(item.name);
+      item.unit = window.detectSmartProductUnit(item.name, item.unit);
+      if (!item.categoryManual) {
+        item.category = window.autoDetectProductCategory(item.name, item.category);
+      }
+
+      if (!Array.isArray(item.batches) || item.batches.length === 0) {
+        var fallbackQty = Number(item.stock || 0);
+        item.batches = [{
+          batchId: "B1",
+          initialQty: fallbackQty,
+          qty: fallbackQty,
+          soldQty: 0,
+          cost: Number(item.cost || 0),
+          price: Number(item.price || 0),
+          expiryDate: addDaysISO(180),
+          addedDate: todayISO()
+        }];
+      } else {
+        item.batches.forEach(function(b, idx) {
+          if (!b.batchId) b.batchId = "B" + (idx + 1);
+          var rem = Number(b.qty || 0);
+          var sld = Number(b.soldQty || 0);
+          if (b.initialQty === undefined || Number(b.initialQty) < rem) {
+            b.initialQty = +(rem + sld).toFixed(2);
+          }
+          b.soldQty = Math.max(0, +(Number(b.initialQty) - rem).toFixed(2));
+        });
+      }
+    });
+  };
+
+  window.deductStockFEFO = function(invItem, qtyToDeduct) {
+    if (!invItem || !Array.isArray(invItem.batches)) return;
+    invItem.batches.sort(function(a, b) {
+      return daysUntil(a.expiryDate) - daysUntil(b.expiryDate);
+    });
+    var rem = Number(qtyToDeduct || 0);
+    for (var i = 0; i < invItem.batches.length && rem > 0; i++) {
+      var b = invItem.batches[i];
+      var curQty = Number(b.qty || 0);
+      if (b.initialQty === undefined) {
+        b.initialQty = +(curQty + Number(b.soldQty || 0)).toFixed(2);
+      }
+      var take = Math.min(curQty, rem);
+      b.qty = +(curQty - take).toFixed(2);
+      b.soldQty = +(Number(b.soldQty || 0) + take).toFixed(2);
+      rem = +(rem - take).toFixed(2);
+    }
+    invItem.soldQty = +(Number(invItem.soldQty || 0) + Number(qtyToDeduct || 0)).toFixed(2);
+  };
+
+  var _prevUndo = typeof undoLastEntry === "function" ? undoLastEntry : null;
+  window.undoLastEntry = function() {
+    if (isOverallView()) return;
+    var bd = getActiveBranchData();
+    var lastTx = bd.transactions && bd.transactions[0];
+    if (lastTx && Array.isArray(lastTx.lineItems)) {
+      lastTx.lineItems.forEach(function(li) {
+        var inv = (bd.inventory || []).filter(function(i) { return i.id === li.prodId || i.name === li.name; })[0];
+        if (inv && Array.isArray(inv.batches) && inv.batches.length) {
+          var restore = Number(li.qty || 0);
+          for (var j = inv.batches.length - 1; j >= 0 && restore > 0; j--) {
+            var b = inv.batches[j];
+            var bSold = Number(b.soldQty || 0);
+            var giveBack = bSold > 0 ? Math.min(bSold, restore) : restore;
+            b.qty = +(Number(b.qty || 0) + giveBack).toFixed(2);
+            b.soldQty = Math.max(0, +(bSold - giveBack).toFixed(2));
+            restore = +(restore - giveBack).toFixed(2);
+          }
+          inv.soldQty = Math.max(0, +(Number(inv.soldQty || 0) - Number(li.qty || 0)).toFixed(2));
+        }
+      });
+    }
+    if (_prevUndo) _prevUndo();
+  };
+
+  var _prevAddBatch = typeof addNewBatch === "function" ? addNewBatch : null;
+  window.addNewBatch = function() {
+    var bd = getActiveBranchData();
+    var pid = Number((document.getElementById("bmProdId") || {}).value);
+    var p = (bd.inventory || []).filter(function(i) { return i.id === pid; })[0];
+    var prevLen = p && p.batches ? p.batches.length : 0;
+    if (_prevAddBatch) _prevAddBatch();
+    if (p && p.batches && p.batches.length > prevLen) {
+      var nb = p.batches[p.batches.length - 1];
+      nb.initialQty = Number(nb.qty || 0);
+      nb.soldQty = 0;
+      saveState();
+      renderAll();
+    }
+  };
+
+  var _prevSaveProdModal = typeof saveProductModal === "function" ? saveProductModal : null;
+  window.saveProductModal = function() {
+    if (_prevSaveProdModal) _prevSaveProdModal();
+    var bd = getActiveBranchData();
+    window.ensureBranchSchemaIntegrity(bd);
+    (bd.inventory || []).forEach(function(item) {
+      if (item.batches && item.batches.length === 1) {
+        var b0 = item.batches[0];
+        b0.initialQty = +(Number(b0.qty || 0) + Number(b0.soldQty || 0)).toFixed(2);
+      }
+    });
+    saveState();
+    renderAll();
+  };
+
+  // =========================================================================
+  // 5. UNIFY ALL 3 SPEAK MODES (LIVE PUSH-TO-TALK + WISPR FLOW + ALWAYS-ON)
+  // =========================================================================
+  var _prevUnifiedBrain = typeof runUnifiedVoiceBrain === "function" ? runUnifiedVoiceBrain : null;
+  window.runUnifiedVoiceBrain = function(rawTranscript, sourceMode) {
+    var cleaned = window.cleanConversationalSpeech(rawTranscript);
+    if (!cleaned) return;
+    if (_prevUnifiedBrain) {
+      return _prevUnifiedBrain(cleaned, sourceMode);
+    }
+    if (typeof processCommand === "function") {
+      return processCommand(cleaned);
+    }
+  };
+
+  // Ensure Live Push-to-Talk also routes through the exact same Unified Voice Brain
+  var _prevStartListening = typeof startListening === "function" ? startListening : null;
+  window.startListening = function(targetInputId, autoRun) {
+    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) {
+      if (_prevStartListening) return _prevStartListening(targetInputId, autoRun);
+      return;
+    }
+    var rec = new SR();
+    rec.lang = typeof getSelectedLang === "function" ? getSelectedLang() : "hi-IN";
+    rec.interimResults = false;
+    var btn = document.getElementById("micBtn");
+    if (btn) { btn.classList.add("listening"); btn.textContent = "🛑 Listening..."; }
+
+    rec.onresult = function(e) {
+      var transcript = e.results[0][0].transcript;
+      var cleaned = window.cleanConversationalSpeech(transcript);
+      var el = document.getElementById(targetInputId);
+      if (el) el.value = cleaned;
+
+      if (targetInputId === "reportVoiceInput" && typeof runReportVoiceQuery === "function") {
+        runReportVoiceQuery();
+      } else {
+        window.runUnifiedVoiceBrain(cleaned, "live");
+        if (autoRun && targetInputId === "productVoiceInput" && typeof switchTab === "function") {
+          switchTab("home");
+        }
+      }
+    };
+    rec.onerror = function() {
+      if (typeof setAIResponse === "function") {
+        setAIResponse("⚠️ Mic audio unclear — try speaking again or use Wispr Flow Direct.", []);
+      }
+    };
+    rec.onend = function() {
+      if (btn) { btn.classList.remove("listening"); btn.textContent = "🎤 Tap & Speak"; }
+    };
+    rec.start();
+  };
+
+  // Ensure Wispr Flow & Always-On Counter call the exact same Unified Voice Brain
+  window.parseWisprNow = function() {
+    if (typeof wisprTimer !== "undefined") clearTimeout(wisprTimer);
+    var inp = document.getElementById("wisprInput");
+    if (!inp) return;
+    var rawTxt = inp.value.trim();
+    if (!rawTxt) return;
+    var cleaned = window.cleanConversationalSpeech(rawTxt);
+    var status = document.getElementById("wisprStatus");
+    if (status) status.textContent = '✅ Processed: "' + cleaned + '"';
+    inp.value = "";
+    window.runUnifiedVoiceBrain(cleaned, "wispr");
+    setTimeout(function() {
+      if (typeof accountState !== "undefined" && accountState && accountState.mode === "wispr") inp.focus();
+    }, 100);
+  };
+
+  window.handleCounterCapture = function(transcript) {
+    window.runUnifiedVoiceBrain(transcript, "always_on");
+  };
+
+  // =========================================================================
+  // 6. PRODUCTS TABLE RENDERER (PACKET/WEIGHT LABEL + BATCH SOLD OUT STOCK)
+  // =========================================================================
+  window.renderProductsTab = function() {
+    var bd = getActiveBranchData();
+    window.ensureBranchSchemaIntegrity(bd);
+    bd.inventory.sort(function(a, b) { return String(a.name || "").localeCompare(String(b.name || "")); });
+
+    var canEdit = productMasterEdit && !isOverallView();
+    var prodCard = document.querySelector("#tab-products .card");
+    var editBanner = document.getElementById("dynamicEditModeBanner");
+    if (prodCard) {
+      if (!editBanner) {
+        editBanner = document.createElement("div");
+        editBanner.id = "dynamicEditModeBanner";
+        editBanner.style.cssText = "display:none;background:#fffbeb;border:1.5px solid #f59e0b;border-radius:10px;padding:9px 14px;margin-bottom:10px;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;";
+        prodCard.insertBefore(editBanner, prodCard.firstChild);
+      }
+      editBanner.style.display = canEdit ? "flex" : "none";
+      if (canEdit) {
+        editBanner.innerHTML = '<strong style="color:#92400e;font-size:0.86rem;">✏️ Product Edit Mode Active</strong><button class="btn-success" onclick="productMasterEdit=false;saveState();renderAll();">✅ Done Editing</button>';
+      }
+    }
+
+    var theadRow = document.querySelector("#tab-products table thead tr");
+    if (theadRow) {
+      theadRow.innerHTML =
+        '<th>Product & Category</th>' +
+        '<th>Purchase Rate (Khareed)</th>' +
+        '<th>Shop Selling Price (Bech)</th>' +
+        '<th>Margin</th>' +
+        '<th>Active Batches</th>' +
+        '<th>Total Stock</th>' +
+        '<th>Sold Out Stock</th>' +
+        (canEdit ? '<th>Edit / Batch / Delete</th>' : '');
+    }
+
+    var q = (document.getElementById("productSearch").value || "").toLowerCase();
+    var list = bd.inventory.filter(function(i) {
+      return i.name.toLowerCase().indexOf(q) !== -1 ||
+        (i.category || "").toLowerCase().indexOf(q) !== -1 ||
+        (i.aliases || []).some(function(a) { return a.indexOf(q) !== -1; });
+    });
+    if (productFilter === "expiring") list = list.filter(function(i) { return daysUntil(getEarliestExpiry(i)) <= 7; });
+    if (productFilter === "low") list = list.filter(function(i) { return getTotalBatchStock(i) <= 5; });
+
+    document.getElementById("inventoryTableBody").innerHTML = list.length ? list.map(function(i) {
+      var totStock = getTotalBatchStock(i);
+      var unit = i.unit || "pack";
+      var catName = i.category || window.autoDetectProductCategory(i.name, "");
+      var buyCost = Number(i.cost || 0);
+      var sellPrice = Number(i.price || 0);
+      var diff = +(sellPrice - buyCost).toFixed(1);
+      var pct = sellPrice > 0 ? Math.round((diff / sellPrice) * 100) : 0;
+
+      var batchHtml = (i.batches || []).map(function(b) {
+        var dL = daysUntil(b.expiryDate);
+        var color = dL <= 3 ? "#dc2626" : (dL <= 7 ? "#d97706" : "#16a34a");
+        return '<span class="batch-pill" style="border-color:' + color + ';"><strong>' + esc(b.batchId) + ':</strong> ' + b.qty + ' ' + esc(unit) + ' • ' + formatDateShort(b.expiryDate) + '</span>';
+      }).join("");
+
+      var soldBatchHtml = (i.batches || []).map(function(b) {
+        var bSold = Math.max(0, +(Number(b.soldQty !== undefined ? b.soldQty : ((b.initialQty || b.qty) - b.qty))).toFixed(2));
+        if (bSold > 0) {
+          return '<span class="batch-pill" style="background:#fef2f2;border-color:#fecaca;color:#dc2626;font-weight:700;"><strong>' + esc(b.batchId) + ':</strong> ' + bSold + ' ' + esc(unit) + ' sold</span>';
+        }
+        return '<span class="batch-pill" style="background:#f8fafc;border-color:#e2e8f0;color:#64748b;"><strong>' + esc(b.batchId) + ':</strong> 0 ' + esc(unit) + ' sold</span>';
+      }).join("");
+
+      var unitModeLabel = unit === "kg" ? "Weight (kg)" : (unit === "L" ? "Volume (L)" : "Packet (" + unit + ")");
+      var unitBadge = '<span class="badge b-blue" style="margin-top:3px;">Packet / Weight: ' + esc(unitModeLabel) + ' • ' + totStock + ' ' + esc(unit) + ' left</span>';
+
+      var catPart = canEdit
+        ? '<select style="padding:3px 6px;font-size:0.75rem;margin-top:4px;background:#fff;" onchange="updateProductCategoryQuick(' + i.id + ', this.value)">' +
+            VALID_CATEGORIES.map(function(c) { return '<option value="' + c + '"' + (c === catName ? ' selected' : '') + '>' + c + '</option>'; }).join("") +
+          '</select>'
+        : '<small style="color:var(--muted);">' + esc(catName) + ' • Cost ₹' + buyCost + '</small>';
+
+      var costCell = canEdit
+        ? '<input type="number" value="' + buyCost + '" style="width:74px;padding:5px 7px;font-weight:700;" onchange="quickEditBuyCost(' + i.id + ', this.value)" />'
+        : '<strong style="color:#475569;">₹' + buyCost + '</strong><small style="color:var(--muted);">/' + esc(unit) + '</small>';
+
+      var sellCell = canEdit
+        ? '<input type="number" value="' + sellPrice + '" style="width:74px;padding:5px 7px;font-weight:700;color:var(--primary-dark);" onchange="quickEditShopPrice(' + i.id + ', this.value)" />'
+        : '<strong style="color:var(--primary-dark);">₹' + sellPrice + '</strong><small style="color:var(--muted);">/' + esc(unit) + '</small>';
+
+      var marginCell = '<span class="badge ' + (diff >= 0 ? "b-green" : "b-red") + '">' + (diff >= 0 ? "+₹" : "−₹") + Math.abs(diff) + ' (' + pct + '%)</span>';
+      var actionsCell = canEdit
+        ? '<td><div style="display:flex;gap:5px;flex-wrap:wrap;">' +
+            '<button class="btn-soft" onclick="openProductModal(' + i.id + ')">✏️ Details</button>' +
+            '<button class="btn-soft" onclick="openBatchModal(' + i.id + ')">+ Batch</button>' +
+            '<button class="btn-danger-soft" style="padding:5px 9px;" title="Delete Product" onclick="deleteProduct(' + i.id + ')">✕</button>' +
+          '</div></td>'
+        : '';
+
+      return '<tr>' +
+        '<td><strong>' + esc(i.name) + '</strong><br>' + catPart + '<br>' + unitBadge + '</td>' +
+        '<td>' + costCell + '</td>' +
+        '<td>' + sellCell + '</td>' +
+        '<td>' + marginCell + '</td>' +
+        '<td>' + (batchHtml || '<small>No Stock</small>') + '</td>' +
+        '<td><span class="badge ' + (totStock <= 5 ? "b-red" : "b-green") + '">' + totStock + ' ' + esc(unit) + '</span></td>' +
+        '<td>' + (soldBatchHtml || '<small style="color:var(--muted);">0 sold</small>') + '</td>' +
+        actionsCell +
+      '</tr>';
+    }).join("") : '<tr><td colspan="' + (canEdit ? 8 : 7) + '" style="text-align:center;color:var(--muted);">No products matched.</td></tr>';
+
+    renderComboStudio();
+    if (typeof renderProductBuyerHistory === "function") renderProductBuyerHistory();
+  };
+
+  // =========================================================================
+  // 7. BULLETPROOF BULK PASTE PARSER (SUPPORTS | AND , AND AUTO-UNITS)
+  // =========================================================================
+  window.parseAndApplyBulkProductLines = function(rawText) {
+    var bd = getActiveBranchData();
+    var lines = String(rawText || "").split(/\r?\n/);
+    var updatedCount = 0;
+
+    function normalizeExpDate(str) {
+      var s = String(str || "").trim();
+      var iso = s.match(/^(20\d{2})[-\/](\d{1,2})[-\/](\d{1,2})$/);
+      if (iso) return iso[1] + "-" + iso[2].padStart(2, "0") + "-" + iso[3].padStart(2, "0");
+      var dmy = s.match(/^(\d{1,2})[-\/](\d{1,2})[-\/](20\d{2})$/);
+      if (dmy) return dmy[3] + "-" + dmy[2].padStart(2, "0") + "-" + dmy[1].padStart(2, "0");
+      return addDaysISO(180);
+    }
+
+    lines.forEach(function(line) {
+      var trimmed = line.trim();
+      if (!trimmed || trimmed.length < 4) return;
+      if (/^(product\s*name|purchasing|purchase|quantity|expiry|---|===|#\s*\|)/i.test(trimmed)) return;
+
+      var parts = null;
+      if (trimmed.indexOf("|") !== -1) {
+        parts = trimmed.split("|").map(function(p) { return p.trim(); }).filter(function(p, idx, arr) {
+          return !(p === "" && (idx === 0 || idx === arr.length - 1));
+        });
+      } else if (trimmed.split(",").length >= 3) {
+        parts = trimmed.split(",").map(function(p) { return p.trim(); });
+      }
+
+      var prodName = "", cost = 0, sellPrice = 0, qty = 10, expDate = addDaysISO(180);
+
+      if (parts && parts.length >= 3) {
+        if (/^\d+$/.test(parts[0]) && parts.length >= 4) parts.shift();
+        prodName = window.sanitizeProductName(toCleanEnglish(parts[0]));
+        if (parts.length >= 5) {
+          cost = parseFloat(String(parts[1]).replace(/[^\d\.]/g, "")) || 0;
+          sellPrice = parseFloat(String(parts[2]).replace(/[^\d\.]/g, "")) || 0;
+          var q5 = String(parts[3]).match(/(\d+(?:\.\d+)?)/);
+          if (q5) qty = parseFloat(q5[1]) || 10;
+          expDate = normalizeExpDate(parts[4]);
+        } else if (parts.length === 4) {
+          cost = parseFloat(String(parts[1]).replace(/[^\d\.]/g, "")) || 0;
+          var q4 = String(parts[2]).match(/(\d+(?:\.\d+)?)/);
+          if (q4) qty = parseFloat(q4[1]) || 10;
+          expDate = normalizeExpDate(parts[3]);
+        } else if (parts.length === 3) {
+          cost = parseFloat(String(parts[1]).replace(/[^\d\.]/g, "")) || 0;
+          var q3 = String(parts[2]).match(/(\d+(?:\.\d+)?)/);
+          if (q3) qty = parseFloat(q3[1]) || 10;
+        }
+      } else {
+        var cl = trimmed;
+        var isoM = cl.match(/\b(20\d{2}[-\/]\d{1,2}[-\/]\d{1,2})\b/);
+        if (isoM) { expDate = normalizeExpDate(isoM[1]); cl = cl.replace(isoM[0], " "); }
+        var nums = cl.match(/(?:^|\s)(\d+(?:\.\d+)?)(?=\s|$)/g);
+        if (nums && nums.length >= 2) {
+          cost = parseFloat(nums[0]) || 0;
+          qty = parseFloat(nums[nums.length - 1]) || 10;
+          cl = cl.replace(/(?:^|\s)\d+(?:\.\d+)?(?=\s|$)/g, " ");
+        }
+        prodName = window.sanitizeProductName(toCleanEnglish(cl));
+      }
+
+      if (!prodName || prodName.length < 2) return;
+      if (!sellPrice && cost > 0) sellPrice = Math.round(cost * 1.18);
+      var unit = window.detectSmartProductUnit(prodName, "");
+
+      var existing = bd.inventory.filter(function(x) { return x.name.toLowerCase() === prodName.toLowerCase(); })[0];
+      if (!existing) {
+        existing = {
+          id: Date.now() + Math.floor(Math.random() * 100000),
+          name: toTitleCase(prodName),
+          brand: prodName.split(" ")[0] || "General",
+          family: prodName.toLowerCase(),
+          category: window.autoDetectProductCategory(prodName, "Grocery"),
+          unit: unit,
+          marketPrice: sellPrice,
+          price: sellPrice,
+          cost: cost,
+          aliases: [prodName.toLowerCase()],
+          batches: [],
+          soldQty: 0
+        };
+        bd.inventory.push(existing);
+      } else {
+        if (cost > 0) existing.cost = cost;
+        if (sellPrice > 0) { existing.price = sellPrice; existing.marketPrice = sellPrice; }
+        existing.unit = unit;
+      }
+
+      existing.batches = existing.batches || [];
+      existing.batches.push({
+        batchId: "B" + (existing.batches.length + 1),
+        initialQty: qty,
+        qty: qty,
+        soldQty: 0,
+        cost: cost > 0 ? cost : Number(existing.cost || 0),
+        price: sellPrice > 0 ? sellPrice : Number(existing.price || 0),
+        expiryDate: expDate,
+        addedDate: todayISO()
+      });
+      updatedCount++;
+    });
+
+    window.ensureBranchSchemaIntegrity(bd);
+    saveState();
+    renderAll();
+
+    var st = document.getElementById("unifiedUploadStatus");
+    if (st) {
+      st.style.display = "block";
+      st.innerHTML = updatedCount > 0
+        ? '✅ <strong>' + updatedCount + ' Products Updated!</strong> Units (kg / L / pack), Purchase Rate, Selling Price, Stock & Expiry synced.'
+        : '⚠️ Koi valid product row nahi mili.';
+    }
+  };
+
+  // =========================================================================
+  // 8. AUTOMATIC FIREBASE CLOUD SYNC
+  // =========================================================================
+  window.triggerSilentSync = async function() {
+    try {
+      if (typeof saveCloudSyncCfg === "function") {
+        saveCloudSyncCfg({ dbUrl: DB_URL, syncKey: SYNC_KEY });
+      }
+      if (typeof getCloudEndpoint !== "function" || typeof accountState === "undefined" || !accountState) return;
+      var endpoint = getCloudEndpoint({ dbUrl: DB_URL, syncKey: SYNC_KEY });
+      accountState._lastModified = Date.now();
+      await fetch(endpoint, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          updatedAt: accountState._lastModified,
+          shopName: typeof currentUser !== "undefined" && currentUser ? currentUser.shopName : "Shop",
+          accountState: accountState
+        })
+      });
+    } catch (err) {
+      console.error("Auto-sync failed:", err);
+    }
+  };
+
+  var originalSaveState = typeof saveState === "function" ? saveState : function() {};
+  window.saveState = function() {
+    originalSaveState();
+    window.triggerSilentSync();
+  };
+
+  // Run immediate cleanup & sync on load
+  if (typeof getActiveBranchData === "function") {
+    window.ensureBranchSchemaIntegrity(getActiveBranchData());
+    saveState();
+    if (typeof renderAll === "function") renderAll();
+  }
+  if (typeof pullStateFromCloud === "function") {
+    pullStateFromCloud(false);
+  }
+})();
   
 </script>
 </body>
