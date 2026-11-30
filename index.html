@@ -8182,6 +8182,45 @@ renderAll();
     pullStateFromCloud(false);
   }
 })();
+
+  (function autoCloudSync() {
+  var DB_URL = "https://nebulabyte-default-rtdb.asia-southeast1.firebasedatabase.app";
+  var SYNC_KEY = "test1";
+
+  window.triggerSilentSync = async function() {
+    try {
+      if (typeof saveCloudSyncCfg === "function") {
+        saveCloudSyncCfg({ dbUrl: DB_URL, syncKey: SYNC_KEY });
+      }
+      
+      var endpoint = getCloudEndpoint({ dbUrl: DB_URL, syncKey: SYNC_KEY });
+      if (accountState) accountState._lastModified = Date.now();
+      
+      await fetch(endpoint, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          updatedAt: accountState ? accountState._lastModified : Date.now(),
+          shopName: typeof currentUser !== 'undefined' && currentUser ? currentUser.shopName : "Shop",
+          accountState: accountState
+        })
+      });
+      console.log("Auto-sync successful");
+    } catch (err) {
+      console.error("Auto-sync failed:", err);
+    }
+  };
+
+  var originalSaveState = typeof saveState === 'function' ? saveState : function() {};
+  window.saveState = function() {
+    originalSaveState();
+    window.triggerSilentSync();
+  };
+
+  if (typeof pullStateFromCloud === "function") {
+    pullStateFromCloud(false);
+  }
+})();
   
 </script>
 </body>
