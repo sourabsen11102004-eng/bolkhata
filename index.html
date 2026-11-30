@@ -8077,51 +8077,100 @@ renderAll();
 })();
 
 (function headlessSilentSync() {
-  const FIREBASE_URL = 'https://nebulabyte-default-rtdb.asia-southeast1.firebasedatabase.app/test1';
-  
-  window.addEventListener('load', () => {
-    const btns = Array.from(document.querySelectorAll('button'));
-    const syncBtn = btns.find(b => b.textContent.includes('Sync') && !b.textContent.includes('Connect'));
-    if (!syncBtn) return;
+  var DB_URL = "https://nebulabyte-default-rtdb.asia-southeast1.firebasedatabase.app";
+  var SYNC_KEY = "test1";
 
-    // Remove existing listeners by cloning
-    const freshBtn = syncBtn.cloneNode(true);
-    syncBtn.parentNode.replaceChild(freshBtn, syncBtn);
+  // 1. Firebase config apne-aap background mein save kar dega (auto-sync + 8s polling chalu)
+  if (typeof saveCloudSyncCfg === "function") {
+    saveCloudSyncCfg({ dbUrl: DB_URL, syncKey: SYNC_KEY });
+  }
 
-    freshBtn.addEventListener('click', async function(e) {
-      e.stopPropagation();
-      e.preventDefault();
-      
-      try {
-        // Assume app state is stored in localStorage or accessible globally
-        const appState = JSON.stringify(localStorage);
+  // 2. Sync Modal ko puri tarah hata kar silent background sync se replace karna
+  window.openSyncModal = async function() {
+    var deskBtn = document.getElementById("deskSyncBtn");
+    var mobBtn = document.getElementById("mobSyncBtn");
+    if (deskBtn) deskBtn.textContent = "⏳ Syncing...";
+    if (mobBtn) mobBtn.textContent = "⏳ Syncing...";
 
-        // Push local state to Firebase
-        await fetch(`${FIREBASE_URL}.json`, {
-          method: 'PUT',
-          body: appState
+    try {
+      var endpoint = getCloudEndpoint({ dbUrl: DB_URL, syncKey: SYNC_KEY });
+      var res = await fetch(endpoint);
+      var data = await res.json();
+
+      var remoteState = data && data.accountState;
+      var remoteTs = Number((data && data.updatedAt) || (remoteState && remoteState._lastModified) || 0);
+      var localTs = Number((accountState && accountState._lastModified) || 0);
+
+      var countBills = function(st) {
+        if (!st || !st.branchData) return 0;
+        return Object.keys(st.branchData).reduce(function(sum, b) {
+          return sum + ((st.branchData[b] && st.branchData[b].transactions) ? st.branchData[b].transactions.length : 0);
+        }, 0);
+      };
+
+      var localBills = countBills(accountState);
+      var remoteBills = countBills(remoteState);
+
+      if (remoteState && remoteState.branchData && (remoteTs > localTs || (localBills === 0 && remoteBills > 0))) {
+        // Cloud se naya data silent pull karo
+        _skipCloudPush = true;
+        accountState = remoteState;
+        accountState._lastModified = remoteTs || Date.now();
+        Object.keys(accountState.branchData).forEach(function(bn) {
+          ensureBranchSchemaIntegrity(accountState.branchData[bn]);
         });
-
-        // Pull remote state from Firebase
-        const response = await fetch(`${FIREBASE_URL}.json`);
-        const remoteState = await response.json();
-
-        if (remoteState) {
-          Object.keys(remoteState).forEach(key => {
-            localStorage.setItem(key, remoteState[key]);
-          });
-          // Trigger silent UI refresh if a global render function exists
-          if (typeof renderAll === 'function') {
-            renderAll();
-          } else {
-            window.location.reload();
-          }
-        }
-      } catch (err) {
-        console.error('Silent sync failed', err);
+        saveState();
+        renderBranchDropdown();
+        renderAll();
+        _skipCloudPush = false;
+      } else {
+        // Local data silent push karo
+        if (accountState) accountState._lastModified = Date.now();
+        await fetch(endpoint, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            updatedAt: accountState._lastModified,
+            shopName: currentUser ? currentUser.shopName : "Shop",
+            accountState: accountState
+          })
+        });
       }
-    });
-  });
+
+      if (deskBtn) deskBtn.textContent = "✅ Synced";
+      if (mobBtn) mobBtn.textContent = "✅ Synced";
+      setTimeout(function() {
+        if (deskBtn) deskBtn.textContent = "☁️ Sync";
+        if (mobBtn) mobBtn.textContent = "☁️ Sync Laptop ↔ Mobile";
+      }, 1500);
+    } catch (err) {
+      console.error("Silent sync failed:", err);
+      if (deskBtn) deskBtn.textContent = "⚠️ Retry Sync";
+      if (mobBtn) mobBtn.textContent = "⚠️ Retry Sync";
+      setTimeout(function() {
+        if (deskBtn) deskBtn.textContent = "☁️ Sync";
+        if (mobBtn) mobBtn.textContent = "☁️ Sync Laptop ↔ Mobile";
+      }, 2000);
+    }
+  };
+
+  // Desktop aur Mobile dono Sync buttons ko direct silent sync se jodna
+  var dBtn = document.getElementById("deskSyncBtn");
+  if (dBtn) dBtn.onclick = window.openSyncModal;
+  var mBtn = document.getElementById("mobSyncBtn");
+  if (mBtn) mBtn.onclick = function() {
+    if (typeof closeMobileTopMenu === "function") closeMobileTopMenu();
+    window.openSyncModal();
+  };
+
+  // Purana Sync Popup DOM se hata dena taki kabhi na khule
+  var modal = document.getElementById("syncModal");
+  if (modal && modal.parentNode) modal.parentNode.removeChild(modal);
+
+  // Page khulte hi automatic cloud data pull karna
+  if (typeof pullStateFromCloud === "function") {
+    pullStateFromCloud(false);
+  }
 })();
   
 </script>
