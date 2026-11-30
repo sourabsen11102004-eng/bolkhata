@@ -1216,11 +1216,21 @@
   /* Helpers for Isolated Branch vs Overall View */
   function isOverallView() { return accountState && accountState.activeBranch === "ALL"; }
   function getActiveBranchData() {
-    if (!accountState) return createFreshBranchData();
-    var bName = isOverallView() ? accountState.branches[0].name : accountState.activeBranch;
-    if (!accountState.branchData[bName]) accountState.branchData[bName] = createFreshBranchData();
-    return accountState.branchData[bName];
-  }
+  if (!accountState) return createFreshBranchData();
+  var bName = isOverallView() ? accountState.branches[0].name : accountState.activeBranch;
+  if (!accountState.branchData[bName]) accountState.branchData[bName] = createFreshBranchData();
+  var bd = accountState.branchData[bName];
+  if (!Array.isArray(bd.inventory)) bd.inventory = [];
+  if (!Array.isArray(bd.transactions)) bd.transactions = [];
+  if (!Array.isArray(bd.customers)) bd.customers = [];
+  if (!bd.udhari || Array.isArray(bd.udhari)) bd.udhari = {};
+  if (!Array.isArray(bd.expenses)) bd.expenses = [];
+  if (!Array.isArray(bd.combos)) bd.combos = [];
+  if (!Array.isArray(bd.customOffers)) bd.customOffers = [];
+  if (!Array.isArray(bd.offlineQueue)) bd.offlineQueue = [];
+  if (!Array.isArray(bd.reviewQueue)) bd.reviewQueue = [];
+  return bd;
+}
   function getBranchNamesToAggregate() {
     if (isOverallView()) return accountState.branches.map(function(b) { return b.name; });
     return [accountState.activeBranch];
