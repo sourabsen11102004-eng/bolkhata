@@ -10262,6 +10262,194 @@ renderAll();
     if (typeof renderAll === "function") renderAll();
   }
 })();
+
+(function bolKhataStockSyncAndSoldOutFix() {
+  // 1. Preserve batch soldQty cleanly (never overwrite soldQty back to 0)
+  var _prevEnsure = typeof window.ensureBranchSchemaIntegrity === "function"
+    ? window.ensureBranchSchemaIntegrity
+    : function() {};
+
+  window.ensureBranchSchemaIntegrity = function(bd) {
+    // Snapshot existing soldQty values before parent schema check runs
+    var soldSnapshot = {};
+    if (bd && Array.isArray(bd.inventory)) {
+      bd.inventory.forEach(function(item) {
+        if (!item || !Array.isArray(item.batches)) return;
+        soldSnapshot[item.id] = item.batches.map(function(b) {
+          return Math.max(0, Number(b.soldQty || 0));
+        });
+      });
+    }
+
+    _prevEnsure(bd);
+
+    if (!bd || !Array.isArray(bd.inventory)) return;
+    bd.inventory.forEach(function(item) {
+      if (!item || !Array.isArray(item.batches)) return;
+      var snap = soldSnapshot[item.id] || [];
+      var totalSold = 0;
+      item.batches.forEach(function(b, idx) {
+        var rem = Math.max(0, Number(b.qty || 0));
+        var sld = Math.max(Number(b.soldQty || 0), Number(snap[idx] || 0));
+        b.qty = +rem.toFixed(2);
+        b.soldQty = +sld.toFixed(2);
+        b.initialQty = +(rem + sld).toFixed(2);
+        totalSold += sld;
+      });
+      item.soldQty = +totalSold.toFixed(2);
+    });
+  };
+
+  // 2. Improved FEFO Stock Deduction (tracks full soldQty even if stock hits 0)
+  window.deductStockFEFO = function(invItem, qtyToDeduct) {
+    if (!invItem || !Array.isArray(invItem.batches) || !invItem.batches.length) return;
+    var qty = Number(qtyToDeduct || 0);
+    if (qty <= 0) return;
+
+    invItem.batches.sort(function(a, b) {
+      return daysUntil(a.expiryDate) - daysUntil(b.expiryDate);
+    });
+
+    var rem = qty;
+    for (var i = 0; i < invItem.batches.length && rem > 0; i++) {
+      var b = invItem.batches[i];
+      var curQty = Math.max(0, Number(b.qty || 0));
+      var take = Math.min(curQty, rem);
+      b.qty = +(curQty - take).toFixed(2);
+      b.soldQty = +(Number(b.soldQty || 0) + take).toFixed(2);
+      b.initialQty = +(b.qty + b.soldQty).toFixed(2);
+      rem = +(rem - take).toFixed(2);
+    }
+
+    // If sold qty exceeded remaining batch stock, still record the full sold count on the last batch
+    if (rem > 0) {
+      var lastB = invItem.batches[invItem.batches.length - 1];
+      lastB.soldQty = +(Number(lastB.soldQty || 0) + rem).toFixed(2);
+      lastB.initialQty = +(Number(lastB.qty || 0) + lastB.soldQty).toFixed(2);
+    }
+
+    invItem.soldQty = +invItem.batches.reduce(function(sum, b) {
+      return sum + Number(b.soldQty || 0);
+    }, 0).toFixed(2);
+  };
+
+  // Helper: Find matching inventory item by ID, clean name, or alias
+  function findInventoryItem(bd, li) {
+    if (!bd || !Array.isArray(bd.inventory) || !li) return null;
+    var strip = typeof window.sanitizeProductName === "function"
+      ? window.sanitizeProductName
+      : function(x) { return String(x || "").trim(); };
+
+    if (li.prodId) {
+      var byId = bd.inventory.filter(function(i) { return i.id === li.prodId; })[0];
+      if (byId) return byId;
+    }
+
+    var target = strip(li.name).toLowerCase();
+    if (!target) return null;
+
+    var byExact = bd.inventory.filter(function(i) {
+      return strip(i.name).toLowerCase() === target;
+    })[0];
+    if (byExact) return byExact;
+
+    return bd.inventory.filter(function(i) {
+      var iname = strip(i.name).toLowerCase();
+      if (iname.indexOf(target) !== -1 || target.indexOf(iname) !== -1) return true;
+      return (i.aliases || []).some(function(a) { return String(a || "").toLowerCase() === target; });
+    })[0] || null;
+  }
+
+  // 3. Reconcile All Undeducted Sales (Diary Imports + Past Unflagged Sales) Into Active Batches
+  window.syncDiaryAndSalesToInventory = function() {
+    if (typeof getActiveBranchData !== "function") return;
+    var bd = getActiveBranchData();
+    if (!bd || !Array.isArray(bd.transactions) || !Array.isArray(bd.inventory)) return;
+
+    var changed = false;
+    // Process oldest to newest so FEFO batches deduct in chronological order
+    var chronoTxs = bd.transactions.slice().reverse();
+
+    chronoTxs.forEach(function(tx) {
+      if (!tx || tx._stockDeducted) return;
+      if (tx.type === "Paid" || tx.type === "Expense") {
+        tx._stockDeducted = true;
+        return;
+      }
+      if (/udhari\s*(cleared|payment|entry)|register\s*entry/i.test(String(tx.items || ""))) {
+        tx._stockDeducted = true;
+        return;
+      }
+
+      var itemsToDeduct = Array.isArray(tx.lineItems) && tx.lineItems.length
+        ? tx.lineItems
+        : [];
+
+      // Fallback parse from tx.items if lineItems was empty
+      if (!itemsToDeduct.length && tx.items && typeof parseMultiItemOrder === "function") {
+        var parsed = parseMultiItemOrder(tx.items, bd);
+        if (parsed && Array.isArray(parsed.rows) && parsed.rows.length) {
+          itemsToDeduct = parsed.rows.map(function(r) {
+            return { prodId: r.prodId, name: r.name, qty: r.qty, unit: r.unit, rate: r.rate, cost: Math.round((r.costTotal || 0) / Math.max(0.1, r.qty)) };
+          });
+          tx.lineItems = itemsToDeduct;
+        }
+      }
+
+      itemsToDeduct.forEach(function(li) {
+        var inv = findInventoryItem(bd, li);
+        if (inv && Number(li.qty || 0) > 0) {
+          window.deductStockFEFO(inv, Number(li.qty));
+          changed = true;
+        }
+      });
+
+      tx._stockDeducted = true;
+    });
+
+    if (changed) {
+      if (typeof saveState === "function") saveState();
+      if (typeof renderAll === "function") renderAll();
+    }
+  };
+
+  // 4. Hook Customer Diary Importer so future imports deduct stock immediately
+  if (typeof window.parseAndImportCustomerDiary === "function") {
+    var _prevDiaryImport = window.parseAndImportCustomerDiary;
+    window.parseAndImportCustomerDiary = function(rawText) {
+      _prevDiaryImport(rawText);
+      window.syncDiaryAndSalesToInventory();
+    };
+  }
+
+  // 5. Stamp live bills with _stockDeducted = true so they are never double-deducted
+  if (typeof window.confirmSinglePendingBill === "function") {
+    var _prevConfirmSingle = window.confirmSinglePendingBill;
+    window.confirmSinglePendingBill = function(bIdx) {
+      var bd = getActiveBranchData();
+      var prevTopId = bd && bd.transactions && bd.transactions[0] ? bd.transactions[0].id : null;
+      _prevConfirmSingle(bIdx);
+      if (bd && bd.transactions && bd.transactions[0] && bd.transactions[0].id !== prevTopId) {
+        bd.transactions[0]._stockDeducted = true;
+        if (typeof saveState === "function") saveState();
+      }
+    };
+  }
+
+  if (typeof window.commitPendingEntry === "function") {
+    var _prevCommitEntry = window.commitPendingEntry;
+    window.commitPendingEntry = function(openBillAfter) {
+      var bd = getActiveBranchData();
+      var prevTopId = bd && bd.transactions && bd.transactions[0] ? bd.transactions[0].id : null;
+      _prevCommitEntry(openBillAfter);
+      if (bd && bd.transactions && bd.transactions[0] && bd.transactions[0].id !== prevTopId) {
+        bd.transactions[0]._stockDeducted = true;
+        if (typeof saveState === "function") saveState();
+      }
+    };
+  }
+
+  // 6. Highlight Zero-Stock
   
 </script>
 </body>
