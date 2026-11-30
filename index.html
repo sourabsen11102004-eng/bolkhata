@@ -8867,6 +8867,359 @@ renderAll();
     pullStateFromCloud(false);
   }
 })();
+
+(function bolKhataUltimateSpeechAndPromiseEngine() {
+  var DB_URL = "https://nebulabyte-default-rtdb.asia-southeast1.firebasedatabase.app";
+  var SYNC_KEY = "test1";
+
+  // 1. Pre-normalize Hindi/Bengali Months, Pronouns & Colloquial Units BEFORE Transliteration
+  window.preNormalizeRegionalText = function(raw) {
+    var s = String(raw || "");
+
+    // Convert Devanagari & Bengali digits to standard 0-9
+    var devDigits = "०१२३४५६७८९", benDigits = "০১২৩৪৫৬৭৮৯";
+    for (var d = 0; d < 10; d++) {
+      s = s.split(devDigits[d]).join(String(d));
+      s = s.split(benDigits[d]).join(String(d));
+    }
+
+    // Replace Hindi & Bengali month names directly into clean English BEFORE phonetic conversion
+    var scriptMonths = [
+      [/जनवरी|জানুয়ারি|জানুয়ারী/g, " january "],
+      [/फ़रवरी|फरवरी|ফেব্রুয়ারি|ফেব্রুয়ারী/g, " february "],
+      [/मार्च|মার্চ/g, " march "],
+      [/अप्रैल|এপ্রিল/g, " april "],
+      [/मई|মে/g, " may "],
+      [/जून|জুন/g, " june "],
+      [/जुलाई|জুলাই/g, " july "],
+      [/अगस्त|আগস্ট|অগাস্ট/g, " august "],
+      [/सितंबर|सितम्बर|সেপ্টেম্বর/g, " september "],
+      [/अक्टूबर|অক্টোবর/g, " october "],
+      [/नवंबर|नवम्बर|নভেম্বর/g, " november "],
+      [/दिसंबर|दिसम्बर|ডিসেম্বর/g, " december "]
+    ];
+    scriptMonths.forEach(function(pair) { s = s.replace(pair[0], pair[1]); });
+
+    // Normalize regional "tarikh / date" words
+    s = s.replace(/तारीख|तारिख|তারিখ|\b(tareek|tareekh|tarikh|tariq|tarik)\b/gi, " tarikh ");
+
+    // Normalize regional number words (1 to 31 + common quantities)
+    var numWords = [
+      [/\b(ikattis|ektis|31st)\b/gi, "31"], [/\b(tees|30th|tirish|ত্রিশ|तीस)\b/gi, "30"],
+      [/\b(unatees|untis|29th)\b/gi, "29"], [/\b(atthais|athais|28th)\b/gi, "28"],
+      [/\b(sattais|27th)\b/gi, "27"], [/\b(chhabbis|26th)\b/gi, "26"],
+      [/\b(pachis|pachchis|25th)\b/gi, "25"], [/\b(chaubis|24th)\b/gi, "24"],
+      [/\b(teis|23rd)\b/gi, "23"], [/\b(bais|22nd)\b/gi, "22"],
+      [/\b(ikkis|ekkis|21st)\b/gi, "21"], [/\b(bees|bish|20th|kuri|বিশ|কুড়ি|बीस)\b/gi, "20"],
+      [/\b(unnis|19th)\b/gi, "19"], [/\b(atharah|18th)\b/gi, "18"],
+      [/\b(satrah|17th)\b/gi, "17"], [/\b(solah|16th)\b/gi, "16"],
+      [/\b(pandrah|ponero|ponoro|pandro|15th|पंद्रह|পনেরো|পনের)\b/gi, "15"],
+      [/\b(chaudah|14th)\b/gi, "14"], [/\b(terah|13th)\b/gi, "13"],
+      [/\b(barah|12th)\b/gi, "12"], [/\b(gyarah|11th)\b/gi, "11"],
+      [/\b(doshta|dosh|das|10th|দশটা|দশ|दस)\b/gi, "10"],
+      [/\b(noyta|nau|noy|9th|নয়টা|নয়|नौ)\b/gi, "9"],
+      [/\b(athta|aath|ath|8th|আটটা|আট|आठ)\b/gi, "8"],
+      [/\b(satta|saat|sat|7th|সাতটা|সাত|सात)\b/gi, "7"],
+      [/\b(choyta|choy|chhe|che|6th|ছয়টা|ছয়|छह|छे)\b/gi, "6"],
+      [/\b(panchta|panchti|paanch|panch|5th|পাঁচটা|পাঁচটি|পাঁচ|पांच|पाँच)\b/gi, "5"],
+      [/\b(charte|charti|char|chaar|4th|চারটে|চারটি|চার|चार)\b/gi, "4"],
+      [/\b(tinte|tinti|tin|teen|3rd|তিনটে|তিনটি|তিন|तीन)\b/gi, "3"],
+      [/\b(duto|duti|dui|do|2nd|দুটো|দুটি|দুই|दो)\b/gi, "2"],
+      [/\b(ekta|ekti|ek|ak|1st|pehli|pahli|একটা|একটি|এক|एक)\b/gi, "1"],
+      [/\b(adha|aadha|half|আধা|অর্ধেক|आधा)\b/gi, "0.5"],
+      [/\b(pao|pav|quarter|পোয়া|पाव)\b/gi, "0.25"]
+    ];
+    numWords.forEach(function(p) { s = s.replace(p[0], p[1]); });
+
+    // Fix STT slip-up "2 क उसने चीनी" -> "2 kg sugar"
+    s = s.replace(/(\d+(?:\.\d+)?)\s*क(?=\s+(?:उसने|चीनी|आटा|चावल|दाल|आलू|तेल|pyaz|onion|sugar|atta|rice|dal))/gi, "$1 kg");
+
+    // Strip Hindi/Bengali pronouns & conversational fillers so they never pollute customer names
+    s = s.replace(/(^|\s)(?:वह|वो|उसने|उसका|उसकी|उसके|उनका|उनकी|उसे|उसको|यह|ये|সে|ও|তার|তাদের|dada|didi|bhai|bhaiya|uncle|kaku|sir|ji)(?=\s|$)/gi, " ");
+    s = s.replace(/\b(diye\s*dao|di\s*dao|didao|de\s*dao|de\s*do|de\s*dena|de\s*dijiye|daw|dao|din|lagbe|chai|chahiye|nikaal\s*do|nikal\s*do|দাও|দিয়ে\s*দাও|দিন|লাগবে|চাই|दे\s*दो|दीजिए|चाहिए)\b/gi, " ");
+    s = s.replace(/(\d+(?:\.\d+)?)\s*(?:ta|ti|to|টা|টি|টো)\b/gi, "$1");
+    s = s.replace(/(\d+(?:\.\d+)?)\s*(?:kilo|kilogram|kgs|কেজি|কিলো|केजी|किलो)\b/gi, "$1 kg");
+
+    return s.replace(/\s+/g, " ").trim();
+  };
+
+  // Hook into existing cleanConversationalSpeech if present
+  var _prevCleanSpeech = typeof window.cleanConversationalSpeech === "function" ? window.cleanConversationalSpeech : null;
+  window.cleanConversationalSpeech = function(raw) {
+    var step1 = window.preNormalizeRegionalText(raw);
+    return _prevCleanSpeech ? _prevCleanSpeech(step1) : step1;
+  };
+
+  // 2. Smart Roll-Over Date Engine (Handles "December ke 2 tarikh" & auto-rolls past day to NEXT MONTH)
+  window.extractSmartPromiseDueDate = function(rawText) {
+    var s = window.preNormalizeRegionalText(rawText).toLowerCase();
+    var now = new Date();
+    var todayMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+
+    // Relative human phrases: kal, parso, agle hafte, agle mahine, X din baad
+    var relDays = s.match(/(\d+)\s*(?:din|day|days)\s*(?:baad|bad|mein|me|later|after|pore)?/i);
+    if (relDays) return addDaysISO(parseInt(relDays[1], 10));
+    if (/\b(kal|tomorrow|agal\s*kal|আগামীকাল)\b/i.test(s)) return addDaysISO(1);
+    if (/\b(parso|parson|day\s*after\s*tomorrow)\b/i.test(s)) return addDaysISO(2);
+    if (/\b(agle\s*hafte|agla\s*hafta|next\s*week|porer\s*soptaho)\b/i.test(s)) return addDaysISO(7);
+    if (/\b(agle\s*mahine|agla\s*mahina|next\s*month|porer\s*mashe|salary\s*pe|tankhwah)\b/i.test(s)) return addDaysISO(30);
+
+    var monthMap = {
+      jan: 0, january: 0, janwari: 0,
+      feb: 1, february: 1, farwari: 1, farvari: 1,
+      mar: 2, march: 2,
+      apr: 3, april: 3, aprail: 3,
+      may: 4, mai: 4,
+      jun: 5, june: 5,
+      jul: 6, july: 6, julai: 6,
+      aug: 7, august: 7, agast: 7,
+      sep: 8, sept: 8, september: 8, sitambar: 8,
+      oct: 9, october: 9, aktubar: 9,
+      nov: 10, november: 10, navambar: 10,
+      dec: 11, december: 11, disambar: 11
+    };
+    var monthKeys = Object.keys(monthMap).join("|");
+
+    // Helper when BOTH month and day are specified -> if already passed this year, roll to next year
+    function buildMonthDayDate(dayNum, mIdx) {
+      if (dayNum < 1 || dayNum > 31 || mIdx < 0 || mIdx > 11) return "";
+      var yr = now.getFullYear();
+      var dt = new Date(yr, mIdx, dayNum);
+      if (dt < todayMidnight) dt.setFullYear(yr + 1);
+      return toLocalISO(dt);
+    }
+
+    // Helper when ONLY day is specified (e.g. today is 5 Dec, user says "2 tarikh ko dunga" -> auto rolls to 2 Jan next month!)
+    function buildRollOverDayOnly(dayNum) {
+      if (dayNum < 1 || dayNum > 31) return "";
+      var yr = now.getFullYear();
+      var mo = now.getMonth();
+      var candidate = new Date(yr, mo, dayNum);
+      // If dayNum is earlier than today (e.g., today 5th, spoken 2nd), move to next month automatically!
+      if (candidate < todayMidnight) {
+        candidate = new Date(yr, mo + 1, dayNum);
+      }
+      return toLocalISO(candidate);
+    }
+
+    // Pattern A: Month BEFORE Day -> "december ke 2 tarikh", "december ki 10", "dec 2"
+    var rxMonthFirst = new RegExp("\\b(" + monthKeys + ")\\b\\s*(?:ke|ki|ka|ko|month|mahine|mahina|of|\\s)*\\s*(\\d{1,2})\\s*(?:tarikh|ko|ke|ka)?", "i");
+    var mA = s.match(rxMonthFirst);
+    if (mA) {
+      return buildMonthDayDate(parseInt(mA[2], 10), monthMap[mA[1].toLowerCase()]);
+    }
+
+    // Pattern B: Day BEFORE Month -> "2 tarikh december ko", "10 december", "2nd of dec"
+    var rxDayFirst = new RegExp("(\\d{1,2})\\s*(?:tarikh|ko|ke|ka|of|\\s)*\\s*\\b(" + monthKeys + ")\\b", "i");
+    var mB = s.match(rxDayFirst);
+    if (mB) {
+      return buildMonthDayDate(parseInt(mB[1], 10), monthMap[mB[2].toLowerCase()]);
+    }
+
+    // Pattern C: "agle mahine ki 2 tarikh" -> Next month's specific day
+    var mNextMonthDay = s.match(/(?:agle\s*mahine|next\s*month|porer\s*mashe)\s*(?:ki|ke|ka|ko)?\s*(\d{1,2})\s*(?:tarikh)?/i);
+    if (mNextMonthDay) {
+      var dNext = parseInt(mNextMonthDay[1], 10);
+      if (dNext >= 1 && dNext <= 31) {
+        return toLocalISO(new Date(now.getFullYear(), now.getMonth() + 1, dNext));
+      }
+    }
+
+    // Pattern D: Only Day mentioned with "tarikh" (e.g. "2 tarikh ko paisa dega") -> Smart roll-over to next month if passed!
+    var mDayOnly = s.match(/\b(\d{1,2})\s*tarikh\b/i);
+    if (mDayOnly) {
+      return buildRollOverDayOnly(parseInt(mDayOnly[1], 10));
+    }
+
+    return "";
+  };
+
+  window.parseDueDateFromText = window.extractSmartPromiseDueDate;
+
+  // 3. Human Future Payment Promise Detector
+  window.hasFuturePaymentPromise = function(rawText) {
+    var s = window.preNormalizeRegionalText(rawText).toLowerCase();
+    return /\b(paisa|paise|payment|bill|rupaya|rupaye|rupees|taka|amount)?\s*(dega|degi|denge|debe|debo|dunga|doonga|chuka\s*dega|chukayega|pay\s*karega|pay\s*later|baad\s*mein\s*dega|baad\s*me\s*dega|baad\s*mein\s*dunga|pore\s*debe|pore\s*debo)\b/i.test(s) ||
+      /\b(udhari|udhar|credit|baaki|baki|khata|ধার|বাকি|उधार|उधारी|बाकी)\b/i.test(s);
+  };
+
+  // 4. Clean Customer Name Extractor (Never picks months, pronouns, or item words)
+  var _prevExtractName = typeof window.extractDynamicCustomerName === "function" ? window.extractDynamicCustomerName : null;
+  window.extractDynamicCustomerName = function(rawText, bd) {
+    var pre = window.preNormalizeRegionalText(rawText);
+
+    // Strip date & promise clauses completely before looking for person's name
+    var cleaned = pre
+      .replace(/\b(?:january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec)\s*(?:ke|ki|ka|ko|of|\s)*\s*\d{1,2}\s*(?:tarikh|ko|ke|ka)?\b/gi, " ")
+      .replace(/\b\d{1,2}\s*(?:tarikh|ko|ke|ka)?\s*(?:january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec)\b/gi, " ")
+      .replace(/\b\d{1,2}\s*tarikh\b/gi, " ")
+      .replace(/\b(?:paisa|paise|taka|payment)?\s*(?:dega|degi|denge|debe|debo|dunga|doonga|baad\s*mein|baad\s*me|pore)\b/gi, " ")
+      .replace(/\b(?:vah|wah|wo|woh|usne|uska|uski|uske|unhone|disnbar|disambar|december|january|february|march|april|may|june|july|august|september|october|november)\b/gi, " ")
+      .replace(/\s+/g, " ").trim();
+
+    // Check first token if sentence starts with "<CustomerName> [ne/ko] <number> <unit>..."
+    var startMatch = cleaned.match(/^([^\s\d,\.]+)(?:\s+(?:ne|ko|ka|ki|ke))?\s+\d/i);
+    if (startMatch) {
+      var candidate = toTitleCase(toCleanEnglish(startMatch[1]).replace(/[^a-zA-Z]/g, ""));
+      var ignoreList = ["Walk", "Customer", "Cash", "Udhari", "Udhar", "Baki", "Add", "Bill", "Dada", "Bhai", "Sir", "Maine", "Mera", "Aaj", "Kal", "Parso"];
+      if (candidate.length >= 2 && ignoreList.indexOf(candidate) === -1) {
+        return candidate;
+      }
+    }
+
+    var res = _prevExtractName ? _prevExtractName(cleaned, bd) : "";
+    if (/^(vah|wah|wo|woh|usne|uska|uski|uske|disnbar|disambar|december|january|february|march|april|may|june|july|august|september|october|november|tarikh|paisa|dega)$/i.test(res)) {
+      return "";
+    }
+    return res;
+  };
+
+  // 5. Unified Command Processor (No Duplicate Rows + Guaranteed Udhari & Due Date Sync)
+  var _prevProcessCommand = typeof window.processCommand === "function" ? window.processCommand : null;
+  window.processCommand = function(rawText) {
+    var rawStr = String(rawText || "").trim();
+    if (!rawStr) return;
+
+    var normalized = window.preNormalizeRegionalText(rawStr);
+    var dueISO = window.extractSmartPromiseDueDate(normalized);
+    var isPromiseUdhari = Boolean(dueISO) || window.hasFuturePaymentPromise(normalized);
+
+    var confirmOpen = document.getElementById("confirmCard") &&
+      document.getElementById("confirmCard").style.display === "block" &&
+      typeof pendingEntry !== "undefined" && pendingEntry !== null;
+
+    var hasNewItems = /\d+\s*(?:kg|kilo|g|gm|l|litre|pack|packet|pcs|dozen|केजी|किलो|लीटर|पैकेट)/i.test(normalized);
+    var isAddMore = /^(?:aur|and|also|plus|ek aur|is mein|isme)\b/i.test(normalized);
+
+    // Case A: User only spoke a follow-up promise/date while confirmation card is already open (e.g. "wo 2 tarikh ko paisa dega")
+    if (confirmOpen && !hasNewItems && (dueISO || isPromiseUdhari)) {
+      var tSel = document.getElementById("cfType");
+      var dWrap = document.getElementById("cfDueDateWrap");
+      var dInp = document.getElementById("cfDueDate");
+      if (tSel) tSel.value = "Udhari";
+      if (dWrap) dWrap.style.display = "block";
+      if (dInp && dueISO) dInp.value = dueISO;
+      if (pendingEntry) {
+        pendingEntry.type = "Udhari";
+        pendingEntry.kind = "Udhari (Credit)";
+        if (dueISO) pendingEntry.dueDate = dueISO;
+      }
+      if (typeof setAIResponse === "function") {
+        setAIResponse(
+          "📅 <strong>Udhari & Due Date Updated:</strong> Payment Due Date <strong>" +
+          (dueISO ? formatDateShort(dueISO) : "Set") +
+          "</strong> set kar di gayi hai!",
+          []
+        );
+      }
+      return;
+    }
+
+    // Case B: Fresh complete order spoken -> clear previous open confirmation card so items NEVER duplicate
+    if (hasNewItems && !isAddMore && confirmOpen) {
+      pendingEntry = null;
+      if (typeof activeConfirmRows !== "undefined") activeConfirmRows = [];
+      var card = document.getElementById("confirmCard");
+      if (card) card.style.display = "none";
+    }
+
+    // Strip date & promise clause before item extraction so "2 tarikh" never collides with product quantities
+    var itemsOnlyText = normalized
+      .replace(/\b(?:january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec)\s*(?:ke|ki|ka|ko|of|\s)*\s*\d{1,2}\s*(?:tarikh|ko|ke|ka)?\b/gi, " ")
+      .replace(/\b\d{1,2}\s*(?:tarikh|ko|ke|ka)?\s*(?:january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec)\b/gi, " ")
+      .replace(/\b\d{1,2}\s*tarikh\b/gi, " ")
+      .replace(/\b(?:paisa|paise|taka|payment)?\s*(?:dega|degi|denge|debe|debo|dunga|doonga|baad\s*mein|baad\s*me|pore)\b/gi, " ")
+      .replace(/\s+/g, " ").trim();
+
+    if (_prevProcessCommand) _prevProcessCommand(itemsOnlyText);
+
+    // Apply Customer Name, Udhari Type & Due Date directly onto the open Confirmation Card
+    var detectedCust = window.extractDynamicCustomerName(normalized, typeof getActiveBranchData === "function" ? getActiveBranchData() : null);
+    var openCard = document.getElementById("confirmCard");
+    if (openCard && openCard.style.display === "block") {
+      if (detectedCust) {
+        var cInp = document.getElementById("cfCustomer");
+        if (cInp) cInp.value = detectedCust;
+        if (pendingEntry) pendingEntry.customer = detectedCust;
+      }
+      if (isPromiseUdhari || dueISO) {
+        var typeEl = document.getElementById("cfType");
+        var wrapEl = document.getElementById("cfDueDateWrap");
+        var dateEl = document.getElementById("cfDueDate");
+        if (typeEl) typeEl.value = "Udhari";
+        if (wrapEl) wrapEl.style.display = "block";
+        if (dateEl && dueISO) dateEl.value = dueISO;
+        if (pendingEntry) {
+          pendingEntry.type = "Udhari";
+          pendingEntry.kind = "Udhari (Credit)";
+          if (dueISO) pendingEntry.dueDate = dueISO;
+        }
+        if (dueISO && typeof setAIResponse === "function") {
+          setAIResponse(
+            "📝 <strong>Udhari & Due Date Auto-Set:</strong> Customer <strong>" +
+            esc(detectedCust || (pendingEntry && pendingEntry.customer) || "Customer") +
+            "</strong> • Due Date: <strong>" + formatDateShort(dueISO) + "</strong>.",
+            []
+          );
+        }
+      }
+    }
+  };
+
+  // 6. Guarantee Due Date Persists into Customer Udhari Book on Save
+  var _prevCommit = typeof window.commitPendingEntry === "function" ? window.commitPendingEntry : null;
+  window.commitPendingEntry = function(openBillAfter) {
+    var savedDue = (document.getElementById("cfDueDate") && document.getElementById("cfDueDate").value) ||
+      (pendingEntry && pendingEntry.dueDate) || "";
+    var savedType = (document.getElementById("cfType") && document.getElementById("cfType").value) ||
+      (pendingEntry && pendingEntry.type) || "Cash";
+    var savedCust = (document.getElementById("cfCustomer") && document.getElementById("cfCustomer").value.trim()) ||
+      (pendingEntry && pendingEntry.customer) || "";
+
+    if (_prevCommit) _prevCommit(openBillAfter);
+
+    if (savedType === "Udhari" && savedDue && savedCust && typeof getActiveBranchData === "function") {
+      var bd = getActiveBranchData();
+      var uk = Object.keys(bd.udhari || {}).filter(function(k) {
+        return k.toLowerCase() === savedCust.toLowerCase();
+      })[0];
+      if (uk && bd.udhari[uk]) {
+        bd.udhari[uk].dueDate = savedDue;
+        saveState();
+        renderAll();
+      }
+    }
+  };
+
+  // 7. Keep All 3 Speak Buttons Connected & Auto-Sync Active
+  window.triggerSilentSync = async function() {
+    try {
+      if (typeof saveCloudSyncCfg === "function") {
+        saveCloudSyncCfg({ dbUrl: DB_URL, syncKey: SYNC_KEY });
+      }
+      if (typeof getCloudEndpoint !== "function" || typeof accountState === "undefined" || !accountState) return;
+      var endpoint = getCloudEndpoint({ dbUrl: DB_URL, syncKey: SYNC_KEY });
+      accountState._lastModified = Date.now();
+      await fetch(endpoint, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          updatedAt: accountState._lastModified,
+          shopName: typeof currentUser !== "undefined" && currentUser ? currentUser.shopName : "Shop",
+          accountState: accountState
+        })
+      });
+    } catch (err) {
+      console.error("Auto-sync failed:", err);
+    }
+  };
+
+  var originalSaveState = typeof saveState === "function" ? saveState : function() {};
+  window.saveState = function() {
+    originalSaveState();
+    window.triggerSilentSync();
+  };
+})();
   
 </script>
 </body>
