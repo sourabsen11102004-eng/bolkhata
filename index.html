@@ -8076,21 +8076,52 @@ renderAll();
   document.head.appendChild(s);
 })();
 
-(function showJudgeSyncCode() {
-  const btns = Array.from(document.querySelectorAll('button'));
-  const syncBtn = btns.find(b => b.textContent.includes('Sync') && !b.textContent.includes('Connect'));
-  if (!syncBtn || document.getElementById('judgeSyncHint')) return;
+(function headlessSilentSync() {
+  const FIREBASE_URL = 'https://nebulabyte-default-rtdb.asia-southeast1.firebasedatabase.app/test1';
+  
+  window.addEventListener('load', () => {
+    const btns = Array.from(document.querySelectorAll('button'));
+    const syncBtn = btns.find(b => b.textContent.includes('Sync') && !b.textContent.includes('Connect'));
+    if (!syncBtn) return;
 
-  const wrap = document.createElement('div');
-  wrap.style.cssText = 'display:inline-flex;flex-direction:column;align-items:center;line-height:1.1;';
-  syncBtn.parentNode.insertBefore(wrap, syncBtn);
-  wrap.appendChild(syncBtn);
+    // Remove existing listeners by cloning
+    const freshBtn = syncBtn.cloneNode(true);
+    syncBtn.parentNode.replaceChild(freshBtn, syncBtn);
 
-  const hint = document.createElement('span');
-  hint.id = 'judgeSyncHint';
-  hint.textContent = 'Code: test1';
-  hint.style.cssText = 'font-size:10px;color:#e2e8f0;margin-top:2px;font-weight:600;letter-spacing:0.3px;';
-  wrap.appendChild(hint);
+    freshBtn.addEventListener('click', async function(e) {
+      e.stopPropagation();
+      e.preventDefault();
+      
+      try {
+        // Assume app state is stored in localStorage or accessible globally
+        const appState = JSON.stringify(localStorage);
+
+        // Push local state to Firebase
+        await fetch(`${FIREBASE_URL}.json`, {
+          method: 'PUT',
+          body: appState
+        });
+
+        // Pull remote state from Firebase
+        const response = await fetch(`${FIREBASE_URL}.json`);
+        const remoteState = await response.json();
+
+        if (remoteState) {
+          Object.keys(remoteState).forEach(key => {
+            localStorage.setItem(key, remoteState[key]);
+          });
+          // Trigger silent UI refresh if a global render function exists
+          if (typeof renderAll === 'function') {
+            renderAll();
+          } else {
+            window.location.reload();
+          }
+        }
+      } catch (err) {
+        console.error('Silent sync failed', err);
+      }
+    });
+  });
 })();
   
 </script>
