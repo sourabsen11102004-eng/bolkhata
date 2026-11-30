@@ -10058,6 +10058,210 @@ renderAll();
     pullStateFromCloud(false);
   }
 })();
+
+(function bolKhataMobileAndCleanProductPatch() {
+  // 1. Clean trailing size suffixes (e.g. "5kg", "200g", "1L", "(1 Dozen)") from Product Names
+  function stripSizeFromProductName(raw) {
+    var s = String(raw || "").trim();
+    s = s.replace(/^\d+[\.\)\-,]\s*/, "");
+    s = s.replace(/\s*\(\s*\d+(?:\.\d+)?\s*(?:kg|kgs|kilo|g|gm|gms|gram|l|ltr|litre|ml|pcs|pc|pack|dozen)\s*\)\s*$/i, "");
+    s = s.replace(/\s+\d+(?:\.\d+)?\s*(?:kg|kgs|kilo|g|gm|gms|gram|l|ltr|litre|ml|pack|pcs|dozen)\s*$/i, "");
+    return s.replace(/\s+/g, " ").trim();
+  }
+
+  window.sanitizeProductName = stripSizeFromProductName;
+
+  if (typeof INDIAN_MARKET_CATALOG !== "undefined" && Array.isArray(INDIAN_MARKET_CATALOG)) {
+    INDIAN_MARKET_CATALOG.forEach(function(item) {
+      if (item && item.name) item.name = stripSizeFromProductName(item.name);
+    });
+  }
+
+  var _prevEnsure = typeof window.ensureBranchSchemaIntegrity === "function" ? window.ensureBranchSchemaIntegrity : function() {};
+  window.ensureBranchSchemaIntegrity = function(bd) {
+    _prevEnsure(bd);
+    if (!bd || !Array.isArray(bd.inventory)) return;
+    bd.inventory.forEach(function(item) {
+      if (!item || !item.name) return;
+      var rawName = String(item.name);
+      if (/\b(200g|70g|250g|125g|500g|100g|750ml|600ml)\b/i.test(rawName) && item.unit === "kg") {
+        item.unit = "pack";
+      }
+      item.name = stripSizeFromProductName(rawName);
+    });
+  };
+
+  // 2. Responsive CSS: Clean Mobile Products Table (Cost + Sell Together, Zero Right-Edge Clipping)
+  if (!document.getElementById("bkCleanProductsTableCSS")) {
+    var st = document.createElement("style");
+    st.id = "bkCleanProductsTableCSS";
+    st.innerHTML =
+      ".bk-prod-mob-col { display: none; }" +
+      ".bk-prod-desk-col { display: table-cell; }" +
+      "@media (max-width: 768px) {" +
+        ".bk-prod-desk-col { display: none !important; }" +
+        ".bk-prod-mob-col { display: table-cell !important; }" +
+        "#tab-products table { width: 100% !important; table-layout: fixed; }" +
+        "#tab-products table th, #tab-products table td { padding: 8px 4px !important; font-size: 0.75rem !important; word-wrap: break-word; overflow-wrap: break-word; vertical-align: middle; }" +
+        "#tab-products table th:nth-child(1), #tab-products table td:nth-child(1) { width: 34%; }" +
+        "#tab-products table th:nth-child(2), #tab-products table td:nth-child(2) { width: 27%; }" +
+        "#tab-products table th:nth-child(5), #tab-products table td:nth-child(5) { width: 17%; text-align: center; }" +
+        "#tab-products table th:nth-child(7), #tab-products table td:nth-child(7) { width: 22%; text-align: right; }" +
+        "#tab-products .batch-pill { display: block; font-size: 0.66rem !important; padding: 2px 5px !important; margin: 2px 0 0 0 !important; line-height: 1.25; }" +
+      "}";
+    document.head.appendChild(st);
+  }
+
+  // 3. Clean Products Renderer (No Duplicate Cost, No Cluttered Badge, Neat Mobile Cost+Sell Column)
+  window.renderProductsTab = function() {
+    var bd = getActiveBranchData();
+    window.ensureBranchSchemaIntegrity(bd);
+    bd.inventory.sort(function(a, b) { return String(a.name || "").localeCompare(String(b.name || "")); });
+
+    var canEdit = productMasterEdit && !isOverallView();
+    var prodCard = document.querySelector("#tab-products .card");
+    var editBanner = document.getElementById("dynamicEditModeBanner");
+    if (prodCard) {
+      if (!editBanner) {
+        editBanner = document.createElement("div");
+        editBanner.id = "dynamicEditModeBanner";
+        editBanner.style.cssText = "display:none;background:#fffbeb;border:1.5px solid #f59e0b;border-radius:10px;padding:9px 14px;margin-bottom:10px;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;";
+        prodCard.insertBefore(editBanner, prodCard.firstChild);
+      }
+      editBanner.style.display = canEdit ? "flex" : "none";
+      if (canEdit) {
+        editBanner.innerHTML = '<strong style="color:#92400e;font-size:0.86rem;">✏️ Product Edit Mode Active</strong><button class="btn-success" onclick="productMasterEdit=false;saveState();renderAll();">✅ Done Editing</button>';
+      }
+    }
+
+    var theadRow = document.querySelector("#tab-products table thead tr");
+    if (theadRow) {
+      theadRow.innerHTML =
+        '<th>Product</th>' +
+        '<th class="bk-prod-mob-col">Cost / Sell</th>' +
+        '<th class="bk-prod-desk-col">Purchase Rate</th>' +
+        '<th class="bk-prod-desk-col">Selling Price</th>' +
+        '<th>Margin</th>' +
+        '<th class="bk-prod-desk-col">Active Batches</th>' +
+        '<th>Stock</th>' +
+        '<th class="bk-prod-desk-col">Sold Out Stock</th>' +
+        (canEdit ? '<th>Actions</th>' : '');
+    }
+
+    var q = (document.getElementById("productSearch").value || "").toLowerCase();
+    var list = bd.inventory.filter(function(i) {
+      return i.name.toLowerCase().indexOf(q) !== -1 ||
+        (i.category || "").toLowerCase().indexOf(q) !== -1 ||
+        (i.aliases || []).some(function(a) { return a.indexOf(q) !== -1; });
+    });
+    if (productFilter === "expiring") list = list.filter(function(i) { return daysUntil(getEarliestExpiry(i)) <= 7; });
+    if (productFilter === "low") list = list.filter(function(i) { return getTotalBatchStock(i) <= 5; });
+
+    document.getElementById("inventoryTableBody").innerHTML = list.length ? list.map(function(i) {
+      var totStock = getTotalBatchStock(i);
+      var unit = i.unit || "pack";
+      var catName = i.category || window.autoDetectProductCategory(i.name, "");
+      var buyCost = Number(i.cost || 0);
+      var sellPrice = Number(i.price || 0);
+      var diff = +(sellPrice - buyCost).toFixed(1);
+      var pct = sellPrice > 0 ? Math.round((diff / sellPrice) * 100) : 0;
+
+      var batchHtml = (i.batches || []).map(function(b) {
+        var dL = daysUntil(b.expiryDate);
+        var color = dL <= 3 ? "#dc2626" : (dL <= 7 ? "#d97706" : "#16a34a");
+        return '<span class="batch-pill" style="border-color:' + color + ';"><strong>' + esc(b.batchId) + ':</strong> ' + b.qty + ' ' + esc(unit) + ' • ' + formatDateShort(b.expiryDate) + '</span>';
+      }).join("");
+
+      var totalSold = 0;
+      var soldBatchHtml = (i.batches || []).map(function(b) {
+        var bSold = Math.max(0, +(Number(b.soldQty !== undefined ? b.soldQty : ((b.initialQty || b.qty) - b.qty))).toFixed(2));
+        totalSold = +(totalSold + bSold).toFixed(2);
+        if (bSold > 0) {
+          return '<span class="batch-pill" style="background:#fef2f2;border-color:#fecaca;color:#dc2626;font-weight:700;"><strong>' + esc(b.batchId) + ':</strong> ' + bSold + ' ' + esc(unit) + ' sold</span>';
+        }
+        return '<span class="batch-pill" style="background:#f8fafc;border-color:#e2e8f0;color:#64748b;"><strong>' + esc(b.batchId) + ':</strong> 0 ' + esc(unit) + ' sold</span>';
+      }).join("");
+
+      // Clean Category ONLY under Product Name (No duplicate Cost, no oversized blue pill)
+      var catPart = canEdit
+        ? '<select style="padding:3px 5px;font-size:0.72rem;margin-top:3px;background:#fff;max-width:100%;" onchange="updateProductCategoryQuick(' + i.id + ', this.value)">' +
+            VALID_CATEGORIES.map(function(c) { return '<option value="' + c + '"' + (c === catName ? ' selected' : '') + '>' + c + '</option>'; }).join("") +
+          '</select>'
+        : '<small style="color:var(--muted);display:block;margin-top:1px;">' + esc(catName) + '</small>';
+
+      // Mobile Combined Cost + Sell Cell (Neat stacked layout like Reports tab)
+      var mobCostSellCell = canEdit
+        ? '<td class="bk-prod-mob-col">' +
+            '<div style="display:flex;flex-direction:column;gap:3px;">' +
+              '<label style="font-size:0.65rem;color:var(--muted);">Cost ₹<input type="number" value="' + buyCost + '" style="width:56px;padding:2px 4px;font-size:0.72rem;font-weight:700;" onchange="quickEditBuyCost(' + i.id + ', this.value)" /></label>' +
+              '<label style="font-size:0.65rem;color:var(--primary-dark);">Sell ₹<input type="number" value="' + sellPrice + '" style="width:56px;padding:2px 4px;font-size:0.72rem;font-weight:700;" onchange="quickEditShopPrice(' + i.id + ', this.value)" /></label>' +
+            '</div>' +
+          '</td>'
+        : '<td class="bk-prod-mob-col" style="line-height:1.35;">' +
+            '<div style="color:#475569;font-size:0.72rem;">Cost ₹' + buyCost + '/' + esc(unit) + '</div>' +
+            '<div style="color:var(--primary-dark);font-weight:800;font-size:0.76rem;">Sell ₹' + sellPrice + '/' + esc(unit) + '</div>' +
+          '</td>';
+
+      // Desktop Separate Cost & Sell Cells
+      var deskCostCell = canEdit
+        ? '<td class="bk-prod-desk-col"><input type="number" value="' + buyCost + '" style="width:74px;padding:5px 7px;font-weight:700;" onchange="quickEditBuyCost(' + i.id + ', this.value)" /></td>'
+        : '<td class="bk-prod-desk-col"><strong style="color:#475569;">₹' + buyCost + '</strong><small style="color:var(--muted);">/' + esc(unit) + '</small></td>';
+
+      var deskSellCell = canEdit
+        ? '<td class="bk-prod-desk-col"><input type="number" value="' + sellPrice + '" style="width:74px;padding:5px 7px;font-weight:700;color:var(--primary-dark);" onchange="quickEditShopPrice(' + i.id + ', this.value)" /></td>'
+        : '<td class="bk-prod-desk-col"><strong style="color:var(--primary-dark);">₹' + sellPrice + '</strong><small style="color:var(--muted);">/' + esc(unit) + '</small></td>';
+
+      var marginCell = '<td><span class="badge ' + (diff >= 0 ? "b-green" : "b-red") + '" style="font-size:0.68rem;padding:2px 6px;">' + (diff >= 0 ? "+₹" : "−₹") + Math.abs(diff) + ' (' + pct + '%)</span></td>';
+
+      // Compact Expiry summary for Mobile Stock column
+      var earliestExp = getEarliestExpiry(i);
+      var dLeft = daysUntil(earliestExp);
+      var expColor = dLeft <= 3 ? "#dc2626" : (dLeft <= 7 ? "#d97706" : "#16a34a");
+      var mobBatchMini = earliestExp
+        ? '<span class="batch-pill bk-prod-mob-col" style="border-color:' + expColor + ';color:#334155;">' + formatDateShort(earliestExp).replace(/\s+20\d{2}$/, "") + '</span>'
+        : '';
+      var mobSoldMini = totalSold > 0
+        ? '<div class="bk-prod-mob-col" style="font-size:0.65rem;color:#dc2626;font-weight:700;margin-top:2px;">Sold: ' + totalSold + ' ' + esc(unit) + '</div>'
+        : '';
+
+      var stockCell = '<td>' +
+        '<span class="badge ' + (totStock <= 5 ? "b-red" : "b-green") + '" style="font-size:0.7rem;padding:2px 6px;">' + totStock + ' ' + esc(unit) + '</span>' +
+        mobBatchMini +
+        mobSoldMini +
+      '</td>';
+
+      var actionsCell = canEdit
+        ? '<td><div style="display:flex;gap:4px;flex-wrap:wrap;">' +
+            '<button class="btn-soft" style="padding:4px 7px;font-size:0.72rem;" onclick="openProductModal(' + i.id + ')">✏️</button>' +
+            '<button class="btn-soft" style="padding:4px 7px;font-size:0.72rem;" onclick="openBatchModal(' + i.id + ')">+Batch</button>' +
+            '<button class="btn-danger-soft" style="padding:4px 7px;font-size:0.72rem;" onclick="deleteProduct(' + i.id + ')">✕</button>' +
+          '</div></td>'
+        : '';
+
+      return '<tr>' +
+        '<td><strong style="color:#0f172a;line-height:1.3;display:block;">' + esc(i.name) + '</strong>' + catPart + '</td>' +
+        mobCostSellCell +
+        deskCostCell +
+        deskSellCell +
+        marginCell +
+        '<td class="bk-prod-desk-col">' + (batchHtml || '<small>No Stock</small>') + '</td>' +
+        stockCell +
+        '<td class="bk-prod-desk-col">' + (soldBatchHtml || '<small style="color:var(--muted);">0 sold</small>') + '</td>' +
+        actionsCell +
+      '</tr>';
+    }).join("") : '<tr><td colspan="8" style="text-align:center;color:var(--muted);">No products matched.</td></tr>';
+
+    renderComboStudio();
+    if (typeof renderProductBuyerHistory === "function") renderProductBuyerHistory();
+  };
+
+  // Apply clean names & render immediately
+  if (typeof getActiveBranchData === "function") {
+    window.ensureBranchSchemaIntegrity(getActiveBranchData());
+    if (typeof saveState === "function") saveState();
+    if (typeof renderAll === "function") renderAll();
+  }
+})();
   
 </script>
 </body>
