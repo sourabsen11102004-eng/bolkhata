@@ -5982,11 +5982,10 @@ function toLocalISO(d) {
 todayISO = function() { return toLocalISO(new Date()); };
 addDaysISO = function(days) { var d = new Date(); d.setDate(d.getDate() + days); return toLocalISO(d); };
 
-// 2. 4:00 AM to 4:00 AM Business Day Window & Exact Timestamp Helpers
+// 2. 12:00 AM to 12:00 AM Business Day Window & Exact Timestamp Helpers
 function getBusinessDayWindow(refDate) {
   var now = refDate ? new Date(refDate) : new Date();
-  var start = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 4, 0, 0, 0);
-  if (now.getHours() < 4) start.setDate(start.getDate() - 1);
+  var start = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
   var end = new Date(start.getTime() + 24 * 60 * 60 * 1000);
   return { startMs: start.getTime(), endMs: end.getTime(), businessDateISO: toLocalISO(start) };
 }
@@ -6975,7 +6974,37 @@ renderReportsTab = function() {
   });
   pExps.forEach(function(e) { pExpTotal += Number(e.amount || 0); });
 
-  var netPeriodUdhari = Math.max(0, pUdhariRaw - pPaidCleared);
+ var netPeriodUdhari = 0;
+  getBranchNamesToAggregate().forEach(function(bn) {
+    var bData = accountState.branchData[bn];
+    if (!bData) return;
+    var bTxs = bData.transactions || [];
+    Object.keys(bData.udhari || {}).forEach(function(custName) {
+      var u = bData.udhari[custName];
+      var liveBal = Number((u && u.amount) || 0);
+      if (liveBal <= 0) return;
+
+      var custUdhTxs = bTxs.filter(function(tx) {
+        return tx.type === "Udhari" && tx.customer && tx.customer.toLowerCase() === custName.toLowerCase();
+      }).sort(function(a, b) {
+        return getTxEpochMs(b) - getTxEpochMs(a);
+      });
+
+      var remaining = liveBal;
+      custUdhTxs.forEach(function(tx) {
+        if (remaining <= 0) return;
+        var alloc = Math.min(remaining, Number(tx.amount || 0));
+        var txDate = String(tx.dateStr || tx.date || u.dueDate || (u.updatedAt ? toLocalISO(new Date(u.updatedAt)) : today));
+        if (matchDate(txDate)) netPeriodUdhari += alloc;
+        remaining -= alloc;
+      });
+
+      if (remaining > 0) {
+        var fallbackDate = u.dueDate || (u.updatedAt ? toLocalISO(new Date(u.updatedAt)) : today);
+        if (matchDate(fallbackDate)) netPeriodUdhari += remaining;
+      }
+    });
+  });
   var pNet = pGross - pExpTotal;
   var pMargin = pSales > 0 ? Math.round((pNet / pSales) * 100) : 0;
   var isLoss = pNet < 0;
@@ -7578,16 +7607,22 @@ renderMorningBrief = function() {
   }
 };
 
-// Auto-reset Home KPIs silently every day at 4:00 AM
+// Auto-reset Home KPIs silently every day at 12:00 AM
 if (!window._bkFourAmTimer) {
   window._bkFourAmTimer = setInterval(function() {
     var curBizDay = getBusinessDayWindow().businessDateISO;
     if (curBizDay !== window._lastBusinessDayISO) {
+      var prevBizDay = String(window._lastBusinessDayISO || "");
       window._lastBusinessDayISO = curBizDay;
       briefDayOffset = 0;
+      if (accountState) {
+        accountState.selectedReportDate = "";
+        if (curBizDay.slice(0, 7) !== prevBizDay.slice(0, 7)) accountState.selectedReportMonth = "";
+        if (curBizDay.slice(0, 4) !== prevBizDay.slice(0, 4)) accountState.selectedReportYear = "";
+      }
       renderAll();
     }
-  }, 60000);
+  }, 15000);
 }
 
 // 16. MASTER RENDER HOOK (Home 4AM-4AM KPIs, Clean Sub-Labels, Newest-First Khata, Mobile Sync)
