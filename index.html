@@ -8075,6 +8075,23 @@ renderAll();
   s.innerHTML = "@media (max-width:768px){ .tab-btn{ font-size:0.66rem !important; padding:7px 2px !important; letter-spacing:-0.2px; } }";
   document.head.appendChild(s);
 })();
+
+(function showJudgeSyncCode() {
+  const btns = Array.from(document.querySelectorAll('button'));
+  const syncBtn = btns.find(b => b.textContent.includes('Sync') && !b.textContent.includes('Connect'));
+  if (!syncBtn || document.getElementById('judgeSyncHint')) return;
+
+  const wrap = document.createElement('div');
+  wrap.style.cssText = 'display:inline-flex;flex-direction:column;align-items:center;line-height:1.1;';
+  syncBtn.parentNode.insertBefore(wrap, syncBtn);
+  wrap.appendChild(syncBtn);
+
+  const hint = document.createElement('span');
+  hint.id = 'judgeSyncHint';
+  hint.textContent = 'Code: test1';
+  hint.style.cssText = 'font-size:10px;color:#e2e8f0;margin-top:2px;font-weight:600;letter-spacing:0.3px;';
+  wrap.appendChild(hint);
+})();
   
 </script>
 </body>
