@@ -7638,6 +7638,443 @@ renderQueues = function() { _preFinalRenderQueues(); updateMobileSpeakButtonUI()
 // Final Clean Sync
 ensureBranchSchemaIntegrity(getActiveBranchData());
 renderAll();
+
+// =========================================================================
+// MOBILE UI POLISH (SHORT ITEMS + NO-CUT DATE + SMOOTH SCROLL) + LAPTOP↔MOBILE SYNC
+// =========================================================================
+
+// 1. Mobile-Only CSS Fixes (Desktop Remains 100% Untouched)
+(function injectMobilePolishAndSyncCSS() {
+  if (document.getElementById("bkMobilePolishCSS")) return;
+  var st = document.createElement("style");
+  st.id = "bkMobilePolishCSS";
+  st.innerHTML =
+    ".bk-mob-only-inline, .bk-mob-items, .bk-mob-badge-wrap { display: none; }" +
+    ".bk-desk-items { display: inline; }" +
+    ".bk-col-dt { white-space: nowrap; }" +
+    /* Smooth touch scrolling across all containers */
+    ".bk-scroll-box, .bk-scroll-box-sm, .bk-scroll-list, #wa-three-layer-list { -webkit-overflow-scrolling: touch; overscroll-behavior-y: auto; touch-action: pan-x pan-y; }" +
+    "@media (max-width: 768px) {" +
+      ".bk-desk-items { display: none !important; }" +
+      ".bk-mob-items { display: inline !important; font-weight: 600; color: #0f172a; line-height: 1.3; }" +
+      ".bk-mob-badge-wrap { display: block !important; margin-top: 2px; }" +
+      ".bk-mob-only-inline { display: inline-block !important; }" +
+      /* Fix Mobile Scrolling Trap: comfortable max-heights + smooth touch momentum */
+      ".bk-scroll-box { max-height: 330px !important; }" +
+      ".bk-scroll-box-sm { max-height: 250px !important; }" +
+      ".bk-scroll-list { max-height: 330px !important; }" +
+      "#wa-three-layer-list { max-height: 320px !important; overflow-y: auto !important; }" +
+      ".bk-scroll-box table thead th, .bk-scroll-box-sm table thead th { position: static !important; }" +
+      /* Mobile Live Digital Khata Table: Zero Cut-off Date/Time + Compact Columns */
+      "#tab-home table th:nth-child(4), #tab-home table td:nth-child(4) { display: none !important; }" +
+      "#tab-home table { width: 100%; table-layout: auto; }" +
+      "#tab-home table th, #tab-home table td { padding: 7px 4px !important; font-size: 0.74rem !important; vertical-align: middle; }" +
+      "#tab-home .bk-col-dt { white-space: nowrap !important; width: 64px; font-size: 0.69rem !important; line-height: 1.25; }" +
+      "#tab-home .bk-col-dt small { font-size: 0.64rem !important; white-space: nowrap !important; display: block; }" +
+      "#tab-home .bk-col-bill { width: 48px; text-align: right; }" +
+      "#tab-home .bk-col-bill button { padding: 5px 7px !important; font-size: 0.72rem !important; white-space: nowrap; }" +
+      "#tab-home .bk-col-amt { white-space: nowrap; text-align: right; }" +
+      /* Mobile WhatsApp Sync Polish */
+      ".wa-reg-row { grid-template-columns: 1fr auto !important; gap: 4px 8px !important; padding: 9px 10px !important; }" +
+      ".wa-reg-row .wa-col-dt { font-size: 0.7rem !important; white-space: nowrap; }" +
+      ".wa-reg-row .wa-col-items { grid-column: 1 / -1; margin-top: 2px; }" +
+      /* Mobile Products, Reports & Suggestion Clean Fit */
+      "#tab-products table th, #tab-products table td { padding: 6px 5px !important; font-size: 0.74rem !important; }" +
+      "#tab-reports #barChartContainer svg { min-width: 340px; }" +
+      "#tab-reports .donut-wrap { flex-direction: row; justify-content: center; gap: 12px; }" +
+      "#tab-suggestions #expiring-scroll-list, #tab-suggestions #low-margin-scroll-list, #tab-suggestions #retention-scroll-list, #tab-suggestions #combo-offers-scroll-list, #tab-suggestions #urgent-restock-list, #tab-suggestions #dealer-acceptance-list { -webkit-overflow-scrolling: touch; max-height: 210px !important; }" +
+    "}";
+  document.head.appendChild(st);
+})();
+
+// 2. Short Single-Name Formatter for Mobile Item List (Full Details Stay in Bill Modal)
+function shortenSingleItemForMobile(raw) {
+  var s = String(raw || "").trim();
+  if (!s) return "";
+  if (/udhari cleared|udhari payment/i.test(s)) return "Udhari Paid";
+  if (/udhari entry|udhari khata/i.test(s)) return "Udhari";
+  if (/register/i.test(s)) return "Bill";
+
+  s = s.replace(/^combo:\s*/i, "");
+  s = s.replace(/^\d+(?:\.\d+)?\s*(?:kg|kilo|kilos|g|gm|gram|grams|l|ltr|litre|liter|ml|pack|packet|packets|pkt|pcs|pc|piece|pieces|dozen|darjan|bundle|peti|bori|carton|box|bottle)\s+/i, "");
+  s = s.replace(/\([^)]*\)/g, " ");
+  s = s.replace(/\b\d+(?:\.\d+)?\s*(?:kg|g|gm|l|ml|pcs|pack|pages)\b/gi, " ");
+
+  var shortRules = [
+    [/parle[\-\s]?g/i, "Parle-G"], [/good\s*day/i, "Good Day"], [/marie\s*gold/i, "Marie Gold"],
+    [/maggi/i, "Maggi"], [/yippee/i, "Yippee"], [/lay'?s/i, "Lays"], [/kurkure/i, "Kurkure"],
+    [/dairy\s*milk/i, "Dairy Milk"], [/mustard\s*oil/i, "Mustard Oil"], [/soyabean\s*oil|refined\s*oil/i, "Refined Oil"],
+    [/ghee/i, "Ghee"], [/atta/i, "Atta"], [/sugar/i, "Sugar"], [/basmati/i, "Basmati Rice"],
+    [/miniket/i, "Miniket Rice"], [/salt/i, "Salt"], [/toor|arhar/i, "Toor Dal"],
+    [/moong\s*dal/i, "Moong Dal"], [/masoor\s*dal/i, "Masoor Dal"], [/chana\s*dal/i, "Chana Dal"],
+    [/urad\s*dal/i, "Urad Dal"], [/besan/i, "Besan"], [/suji|rava/i, "Suji"],
+    [/maida/i, "Maida"], [/poha/i, "Poha"], [/muri/i, "Muri"], [/milk/i, "Milk"],
+    [/paneer/i, "Paneer"], [/dahi|curd/i, "Dahi"], [/butter/i, "Butter"], [/bread/i, "Bread"],
+    [/potato|aloo/i, "Potato"], [/onion|pyaz/i, "Onion"], [/tomato/i, "Tomato"],
+    [/garlic/i, "Garlic"], [/ginger/i, "Ginger"], [/egg/i, "Eggs"], [/banana/i, "Banana"],
+    [/tea|red\s*label/i, "Tea"], [/coffee|nescafe|bru/i, "Coffee"],
+    [/coca[\-\s]?cola|cold\s*drink/i, "Cold Drink"], [/sprite/i, "Sprite"], [/thums\s*up/i, "Thums Up"],
+    [/maaza/i, "Maaza"], [/bisleri|water/i, "Water"], [/lifebuoy/i, "Lifebuoy"],
+    [/dettol/i, "Dettol"], [/lux/i, "Lux"], [/shampoo/i, "Shampoo"], [/colgate/i, "Colgate"],
+    [/pepsodent/i, "Pepsodent"], [/surf\s*excel/i, "Surf Excel"], [/\brin\b/i, "Rin"],
+    [/\bvim\b/i, "Vim"], [/harpic/i, "Harpic"], [/lizol/i, "Lizol"], [/agarbatti/i, "Agarbatti"],
+    [/pencil/i, "Pencil"], [/notebook/i, "Notebook"], [/pen/i, "Pen"],
+    [/turmeric|haldi/i, "Haldi"], [/chilli|mirchi/i, "Mirchi"], [/coriander|dhaniya/i, "Dhaniya"],
+    [/cumin|jeera/i, "Jeera"], [/garam\s*masala/i, "Garam Masala"], [/bhujia/i, "Bhujia"],
+    [/biscuit/i, "Biscuit"]
+  ];
+  for (var i = 0; i < shortRules.length; i++) {
+    if (shortRules[i][0].test(s)) return shortRules[i][1];
+  }
+  s = s.replace(/\s+/g, " ").trim();
+  return s.split(" ").slice(0, 2).join(" ");
+}
+
+function getMobileShortItemsText(tx) {
+  var names = [];
+  if (tx && tx.lineItems && tx.lineItems.length) {
+    tx.lineItems.forEach(function(li) {
+      var sn = shortenSingleItemForMobile(li.name);
+      if (sn && names.indexOf(sn) === -1) names.push(sn);
+    });
+  } else if (tx && tx.items) {
+    String(tx.items).split(/,|\+/).forEach(function(part) {
+      var sn = shortenSingleItemForMobile(part);
+      if (sn && names.indexOf(sn) === -1) names.push(sn);
+    });
+  }
+  return names.length ? names.join(", ") : shortenSingleItemForMobile(tx && tx.items);
+}
+
+function formatCompactDate(dateStr) {
+  if (!dateStr) return "Today";
+  var d = new Date(dateStr + "T00:00:00");
+  return isNaN(d.getTime()) ? dateStr : d.toLocaleDateString("en-IN", { day: "2-digit", month: "short" });
+}
+
+// 3. Upgrade Live Digital Khata & WhatsApp Sync Rendering for Mobile (Desktop Unchanged)
+var _prevRenderAllMobilePolish = renderAll;
+renderAll = function() {
+  _prevRenderAllMobilePolish();
+  var m = computeMetrics();
+
+  var led = document.getElementById("ledgerBody");
+  if (led && m.branchTxs && m.branchTxs.length) {
+    led.innerHTML = m.branchTxs.map(function(t) {
+      var isUdhari = t.type === "Udhari";
+      var cls = isUdhari ? "b-red" : "b-green";
+      var label = isUdhari ? "Udhari" : "Paid";
+      var fullDt = formatDateShort(t.dateStr || t.date);
+      var shortDt = formatCompactDate(t.dateStr || t.date);
+      var tm = esc(t.time || "");
+      var shortItems = getMobileShortItemsText(t);
+
+      return '<tr>' +
+        '<td class="bk-col-dt"><span class="bk-desk-items">' + esc(fullDt) + '</span><span class="bk-mob-items">' + esc(shortDt) + '</span><small style="color:var(--muted);">' + tm + '</small></td>' +
+        '<td><strong>' + esc(t.customer) + '</strong></td>' +
+        '<td><span class="bk-desk-items">' + esc(t.items) + (t.discount > 0 ? ' <span class="badge b-green">−₹' + t.discount + '</span>' : '') + '</span><span class="bk-mob-items">' + esc(shortItems) + '</span></td>' +
+        '<td><span class="badge ' + cls + '">' + label + '</span></td>' +
+        '<td class="bk-col-amt"><strong>₹' + Number(t.amount || 0).toLocaleString("en-IN") + '</strong><span class="bk-mob-badge-wrap"><span class="badge ' + cls + '" style="font-size:0.64rem;padding:2px 6px;">' + label + '</span></span></td>' +
+        '<td class="bk-col-bill"><button class="btn-soft" onclick="openBillModal(' + t.id + ')">🧾 <span class="bk-desk-items">Bill</span></button></td>' +
+      '</tr>';
+    }).join("");
+  }
+};
+
+var _prevSyncWaPolish = syncKhataToWhatsAppBox;
+syncKhataToWhatsAppBox = function() {
+  var list = document.getElementById("wa-three-layer-list");
+  if (!list) return;
+  if (list.previousElementSibling) list.previousElementSibling.classList.add("wa-reg-header");
+
+  var m = computeMetrics();
+  var newestTxs = (m.branchTxs || []).filter(function(t) { return t.type !== "Expense"; });
+
+  if (!newestTxs.length) {
+    list.innerHTML = '<div style="padding:12px; font-size:13px; color:#6b7280; text-align:center;">No bills yet — recent orders & WhatsApp UPI status will appear here (newest on top).</div>';
+    return;
+  }
+
+  var visitMap = {};
+  newestTxs.forEach(function(tx) {
+    var key = String(tx.customer || "Walk-in Customer").trim().toLowerCase();
+    visitMap[key] = (visitMap[key] || 0) + 1;
+  });
+
+  list.innerHTML = newestTxs.map(function(tx) {
+    var custName = String(tx.customer || "Walk-in Customer").trim();
+    var visits = visitMap[custName.toLowerCase()] || 1;
+    var isPending = tx.type === "Udhari";
+    var cnt = getTxItemCount(tx);
+    var itemBadge = cnt > 0
+      ? '<span class="badge b-indigo">' + cnt + (cnt === 1 ? " item" : " items") + '</span> '
+      : '<span class="badge b-amber">Payment</span> ';
+    var deskDt = formatDateShort(tx.dateStr || tx.date) + " • " + (tx.time || "");
+    var mobDt = formatCompactDate(tx.dateStr || tx.date) + " • " + (tx.time || "");
+    var statusBadge = isPending ? '<span class="badge b-red">⏳ Pending</span>' : '<span class="badge b-green">✅ Paid</span>';
+    var visitBadge = (custName !== "Walk-in Customer" && visits > 1) ? ' <span class="badge b-blue">' + visits + ' visits</span>' : '';
+    var shortItems = getMobileShortItemsText(tx);
+
+    return '<div class="wa-reg-row" style="background:#ffffff; padding:10px 12px; border-bottom:1px solid #e2e8f0; font-size:13px;">' +
+      '<div class="wa-col-dt" style="color:#475569; font-size:12px; font-weight:600;"><span class="bk-desk-items">' + esc(deskDt) + '</span><span class="bk-mob-items">' + esc(mobDt) + '</span></div>' +
+      '<div><strong style="color:#0f172a;">' + esc(custName) + '</strong>' + visitBadge + '</div>' +
+      '<div class="wa-col-items">' + itemBadge + '<strong>₹' + Number(tx.amount || 0).toLocaleString("en-IN") + '</strong><br><small style="color:#334155;"><span class="bk-desk-items">' + esc(tx.items) + '</span><span class="bk-mob-items">' + esc(shortItems) + '</span></small></div>' +
+      '<div style="text-align:right;">' + statusBadge + '</div>' +
+    '</div>';
+  }).join("");
+};
+
+// 4. LAPTOP ↔ MOBILE SYNC SYSTEM (Instant Backup/Restore + Live Firebase Cloud Auto-Sync)
+var SYNC_CFG_KEY = "bolkhata_cloud_sync_cfg_v1";
+var _skipCloudPush = false;
+var _cloudPushTimer = null;
+
+function getCloudSyncCfg() {
+  try { return JSON.parse(safeStore.get(SYNC_CFG_KEY)) || { dbUrl: "", syncKey: "" }; }
+  catch (e) { return { dbUrl: "", syncKey: "" }; }
+}
+function saveCloudSyncCfg(cfg) {
+  safeStore.set(SYNC_CFG_KEY, JSON.stringify(cfg));
+}
+function getCloudEndpoint(cfg) {
+  if (!cfg || !cfg.dbUrl || !cfg.syncKey) return "";
+  var base = String(cfg.dbUrl).trim().replace(/\/+$/, "");
+  var key = String(cfg.syncKey).trim().replace(/[^a-zA-Z0-9_-]/g, "_");
+  if (!base || !key) return "";
+  return base + "/bolkhata_sync/" + key + ".json";
+}
+
+function pushStateToCloud(forceNow) {
+  if (_skipCloudPush || !accountState) return;
+  var cfg = getCloudSyncCfg();
+  var url = getCloudEndpoint(cfg);
+  if (!url) return;
+
+  var doPush = function() {
+    var payload = {
+      updatedAt: Number(accountState._lastModified || Date.now()),
+      shopName: currentUser ? currentUser.shopName : "Shop",
+      accountState: accountState
+    };
+    fetch(url, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    }).then(function(r) {
+      var st = document.getElementById("syncModalStatus");
+      if (st && r.ok) st.innerHTML = '✅ <strong>Live Cloud Synced!</strong> (' + getCurrentTime() + ')';
+    }).catch(function() {});
+  };
+
+  clearTimeout(_cloudPushTimer);
+  if (forceNow) doPush();
+  else _cloudPushTimer = setTimeout(doPush, 700);
+}
+
+function pullStateFromCloud(forceApply) {
+  var cfg = getCloudSyncCfg();
+  var url = getCloudEndpoint(cfg);
+  if (!url) return;
+
+  fetch(url).then(function(r) { return r.json(); }).then(function(data) {
+    if (!data || !data.accountState || !data.accountState.branchData) return;
+    var remoteTs = Number(data.updatedAt || data.accountState._lastModified || 0);
+    var localTs = Number((accountState && accountState._lastModified) || 0);
+    if (forceApply || remoteTs > localTs) {
+      _skipCloudPush = true;
+      accountState = data.accountState;
+      accountState._lastModified = remoteTs || Date.now();
+      Object.keys(accountState.branchData).forEach(function(bn) { ensureBranchSchemaIntegrity(accountState.branchData[bn]); });
+      saveState();
+      renderBranchDropdown();
+      renderAll();
+      _skipCloudPush = false;
+      var st = document.getElementById("syncModalStatus");
+      if (st) st.innerHTML = '✅ <strong>Latest Data Pulled from Cloud!</strong> (' + getCurrentTime() + ')';
+    }
+  }).catch(function() {});
+}
+
+// Wrap saveState so every change auto-syncs if Cloud Sync is connected
+var _origSaveStateSync = saveState;
+saveState = function() {
+  if (accountState && !_skipCloudPush) {
+    accountState._lastModified = Date.now();
+  }
+  _origSaveStateSync();
+  if (!_skipCloudPush) pushStateToCloud(false);
+};
+
+// Inject Sync Button in Desktop Header, Mobile ⋮ Menu & Sync Modal
+(function initSyncUI() {
+  var topCtrls = document.querySelector(".top-controls");
+  if (topCtrls && !document.getElementById("deskSyncBtn")) {
+    var dBtn = document.createElement("button");
+    dBtn.id = "deskSyncBtn";
+    dBtn.className = "hdr-btn";
+    dBtn.textContent = "☁️ Sync";
+    dBtn.onclick = openSyncModal;
+    topCtrls.insertBefore(dBtn, topCtrls.firstChild);
+  }
+
+  var mobMenu = document.getElementById("bkMobMenuPop");
+  if (mobMenu && !document.getElementById("mobSyncBtn")) {
+    var mBtn = document.createElement("button");
+    mBtn.id = "mobSyncBtn";
+    mBtn.type = "button";
+    mBtn.className = "btn-primary";
+    mBtn.style.cssText = "width:100%;text-align:left;padding:7px 10px;";
+    mBtn.textContent = "☁️ Sync Laptop ↔ Mobile";
+    mBtn.onclick = function() { closeMobileTopMenu(); openSyncModal(); };
+    var logoutBtn = mobMenu.querySelector(".hdr-btn-logout");
+    mobMenu.insertBefore(mBtn, logoutBtn || null);
+  }
+
+  if (!document.getElementById("syncModal")) {
+    var modal = document.createElement("div");
+    modal.id = "syncModal";
+    modal.className = "modal-backdrop";
+    modal.onclick = function(e) { if (e.target === modal) closeModal("syncModal"); };
+    modal.innerHTML =
+      '<div class="modal">' +
+        '<h3>☁️ Laptop ↔ Mobile Data Sync</h3>' +
+        '<p class="sub">Laptop aur mobile par 100% same Khata, Udhari, Products aur Reports rakhne ke 2 tareeke:</p>' +
+
+        '<div style="background:#f0fdfa;border:1px solid #99f6e4;border-radius:11px;padding:12px;margin-bottom:12px;">' +
+          '<strong style="font-size:0.86rem;color:var(--primary-dark);display:block;margin-bottom:6px;">1️⃣ Instant Transfer (Bina Setup — Abhi Turant)</strong>' +
+          '<p style="font-size:0.78rem;color:#334155;margin-bottom:8px;">Laptop par <strong>Download Backup</strong> karke file mobile par bhejein (WhatsApp/Drive), aur mobile par <strong>Upload Backup</strong> kar dein:</p>' +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">' +
+            '<button class="btn-primary" onclick="downloadSyncBackupFile()">📤 Download Backup (.json)</button>' +
+            '<label class="btn-indigo" style="cursor:pointer;display:inline-flex;align-items:center;">📥 Upload Backup File<input type="file" accept=".json,application/json" style="display:none;" onchange="importSyncBackupFile(this)" /></label>' +
+            '<button class="btn-soft" onclick="copySyncJsonText()">📋 Copy Data</button>' +
+          '</div>' +
+          '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
+            '<input type="text" id="pasteSyncJsonInp" placeholder="Ya copied sync text yahan paste karein..." style="flex:1;min-width:160px;background:#fff;" />' +
+            '<button class="btn-success" onclick="applyPastedSyncJson()">Apply</button>' +
+          '</div>' +
+        '</div>' +
+
+        '<div style="background:#eef2ff;border:1px solid #c7d2fe;border-radius:11px;padding:12px;margin-bottom:10px;">' +
+          '<strong style="font-size:0.86rem;color:var(--indigo);display:block;margin-bottom:6px;">2️⃣ Live Real-Time Auto-Sync (Free Firebase DB)</strong>' +
+          '<p style="font-size:0.77rem;color:#334155;margin-bottom:8px;">Dono devices mein same Firebase Realtime DB URL aur Shop Sync Code save kar dein—har entry apne-aap live sync hogi:</p>' +
+          '<div class="form-group" style="margin-bottom:7px;"><label>Firebase Realtime Database URL</label><input type="url" id="cloudDbUrlInp" placeholder="https://your-project-default-rtdb.firebaseio.com" /></div>' +
+          '<div class="form-group" style="margin-bottom:8px;"><label>Secret Shop Sync Code</label><input type="text" id="cloudSyncKeyInp" placeholder="e.g., sourab-kirana-2026" /></div>' +
+          '<div style="display:flex;gap:7px;flex-wrap:wrap;">' +
+            '<button class="btn-indigo" onclick="connectLiveCloudSync()">🔗 Connect & Sync Now</button>' +
+            '<button class="btn-soft" onclick="pullStateFromCloud(true)">⬇️ Pull Latest</button>' +
+            '<button class="btn-soft" onclick="pushStateToCloud(true)">⬆️ Push Now</button>' +
+          '</div>' +
+        '</div>' +
+
+        '<div id="syncModalStatus" style="font-size:0.8rem;color:#0f172a;margin-bottom:10px;font-weight:600;"></div>' +
+        '<div style="display:flex;justify-content:flex-end;"><button class="btn-dark" onclick="closeModal(\'syncModal\')">Close</button></div>' +
+      '</div>';
+    document.body.appendChild(modal);
+  }
+})();
+
+function openSyncModal() {
+  var cfg = getCloudSyncCfg();
+  var uEl = document.getElementById("cloudDbUrlInp"), kEl = document.getElementById("cloudSyncKeyInp");
+  if (uEl) uEl.value = cfg.dbUrl || "";
+  if (kEl) kEl.value = cfg.syncKey || "";
+  var st = document.getElementById("syncModalStatus");
+  if (st) st.innerHTML = getCloudEndpoint(cfg) ? "🟢 Live Cloud Sync Connected." : "ℹ️ Abhi local mode hai. Instant Backup ya Live Cloud Sync use karein.";
+  document.getElementById("syncModal").style.display = "flex";
+}
+
+function downloadSyncBackupFile() {
+  var payload = JSON.stringify({ updatedAt: Date.now(), accountState: accountState });
+  var blob = new Blob([payload], { type: "application/json" });
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "bolkhata-sync-" + todayISO() + ".json";
+  a.click();
+  var st = document.getElementById("syncModalStatus");
+  if (st) st.innerHTML = "✅ Backup file downloaded! Is file ko mobile par bhej kar <strong>Upload Backup File</strong> kar dein.";
+}
+
+function applyImportedPayloadObj(parsed) {
+  var incoming = (parsed && parsed.accountState) ? parsed.accountState : parsed;
+  if (!incoming || !incoming.branchData) { alert("Invalid backup data."); return; }
+  _skipCloudPush = true;
+  accountState = incoming;
+  accountState._lastModified = Date.now();
+  Object.keys(accountState.branchData).forEach(function(bn) { ensureBranchSchemaIntegrity(accountState.branchData[bn]); });
+  saveState();
+  renderBranchDropdown();
+  renderAll();
+  _skipCloudPush = false;
+  pushStateToCloud(true);
+  var st = document.getElementById("syncModalStatus");
+  if (st) st.innerHTML = "✅ <strong>Poora data sync ho gaya!</strong> Khata, Udhari Book, WhatsApp Sync, Products aur Reports update ho chuke hain.";
+}
+
+function importSyncBackupFile(input) {
+  if (!input.files || !input.files[0]) return;
+  var reader = new FileReader();
+  reader.onload = function(ev) {
+    try { applyImportedPayloadObj(JSON.parse(ev.target.result)); }
+    catch (e) { alert("Backup file readable nahi hai."); }
+  };
+  reader.readAsText(input.files[0]);
+  input.value = "";
+}
+
+function copySyncJsonText() {
+  var payload = JSON.stringify({ updatedAt: Date.now(), accountState: accountState });
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(payload).then(function() {
+      var st = document.getElementById("syncModalStatus");
+      if (st) st.innerHTML = "✅ Sync data copied! Mobile ke paste box mein paste karke <strong>Apply</strong> dabayein.";
+    });
+  } else {
+    prompt("Copy this sync text:", payload);
+  }
+}
+
+function applyPastedSyncJson() {
+  var val = (document.getElementById("pasteSyncJsonInp") || {}).value.trim();
+  if (!val) return;
+  try {
+    applyImportedPayloadObj(JSON.parse(val));
+    document.getElementById("pasteSyncJsonInp").value = "";
+  } catch (e) {
+    alert("Sync text incomplete ya galat hai—Backup File (.json) method use karein.");
+  }
+}
+
+function connectLiveCloudSync() {
+  var dbUrl = (document.getElementById("cloudDbUrlInp") || {}).value.trim();
+  var syncKey = (document.getElementById("cloudSyncKeyInp") || {}).value.trim();
+  if (!dbUrl || !syncKey) { alert("Firebase Realtime DB URL aur Secret Shop Code dono daalein."); return; }
+  saveCloudSyncCfg({ dbUrl: dbUrl, syncKey: syncKey });
+  var st = document.getElementById("syncModalStatus");
+  if (st) st.innerHTML = "⏳ Connecting to Cloud...";
+  fetch(getCloudEndpoint({ dbUrl: dbUrl, syncKey: syncKey })).then(function(r) { return r.json(); }).then(function(data) {
+    if (data && data.accountState && data.accountState.branchData) {
+      pullStateFromCloud(true);
+    } else {
+      pushStateToCloud(true);
+    }
+  }).catch(function() {
+    if (st) st.innerHTML = "⚠️ Firebase URL connect nahi hua—check karein ki Realtime Database rules public/open hon.";
+  });
+}
+
+// Auto-check cloud every 8 seconds & when returning to tab (only active if Firebase URL is set)
+if (!window._bkCloudPollTimer) {
+  window._bkCloudPollTimer = setInterval(function() { pullStateFromCloud(false); }, 8000);
+  window.addEventListener("focus", function() { pullStateFromCloud(false); });
+}
+pullStateFromCloud(false);
+renderAll();
+
+  (function fixMobTabCut() {
+  var s = document.createElement("style");
+  s.innerHTML = "@media (max-width:768px){ .tab-btn{ font-size:0.66rem !important; padding:7px 2px !important; letter-spacing:-0.2px; } }";
+  document.head.appendChild(s);
+})();
   
 </script>
 </body>
