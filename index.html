@@ -5945,295 +5945,92 @@ function parseAndImportCustomerDiary(rawText) {
       : '⚠️ Koi valid customer diary entry nahi mili. Format check karein: <code>Date | Customer | Phone | Items | Amount | Cash/Udhari</code>';
   }
 }
-// === SUPPORT BOTH BROKER COST & SHOP SELLING PRICE IN BULK PRODUCT UPLOAD ===
-parseAndApplyBulkProductLines = function(rawText) {
-  var bd = getActiveBranchData();
-  var lines = String(rawText || "").split(/\r?\n/);
-  var updatedCount = 0;
 
-  lines.forEach(function(line) {
-    var trimmed = line.trim();
-    if (!trimmed || trimmed.length < 4) return;
-    if (/^(product\s*name|broker|purchasing|quantity|expiry|---|:---)/i.test(trimmed)) return;
+// =========================================================================
+// BOLKHATA AI — FINAL CONSOLIDATED & OPTIMIZED MASTER PATCH (DESKTOP + MOBILE)
+// =========================================================================
 
-    var parts = trimmed.indexOf("|") !== -1 ? trimmed.split("|").map(function(p) { return p.trim(); }) : null;
-    var prodName = "", cost = 0, sellPrice = 0, qty = 10, unit = "pack", expDate = addDaysISO(180);
-
-    if (parts && parts.length >= 4) {
-      prodName = toCleanEnglish(parts[0]);
-      cost = parseFloat(String(parts[1]).replace(/[^\d\.]/g, "")) || 0;
-      if (parts.length >= 5) {
-        sellPrice = parseFloat(String(parts[2]).replace(/[^\d\.]/g, "")) || 0;
-        var qM = String(parts[3]).match(/(\d+(?:\.\d+)?)\s*([a-zA-Z]+)?/);
-        if (qM) { qty = parseFloat(qM[1]) || 10; unit = (qM[2] || "pack"); }
-        expDate = String(parts[4]).replace(/\//g, "-");
-      } else {
-        var qM2 = String(parts[2]).match(/(\d+(?:\.\d+)?)\s*([a-zA-Z]+)?/);
-        if (qM2) { qty = parseFloat(qM2[1]) || 10; unit = (qM2[2] || "pack"); }
-        expDate = String(parts[3]).replace(/\//g, "-");
-      }
-    } else {
-      return;
-    }
-
-    if (!prodName || prodName.length < 2) return;
-    if (!sellPrice && cost > 0) sellPrice = Math.round(cost * 1.25);
-
-    var existing = bd.inventory.filter(function(x) { return x.name.toLowerCase() === prodName.toLowerCase(); })[0];
-    if (!existing) {
-      var catMatch = (typeof INDIAN_MARKET_CATALOG !== "undefined")
-        ? INDIAN_MARKET_CATALOG.filter(function(c) { return c.name.toLowerCase() === prodName.toLowerCase(); })[0]
-        : null;
-      existing = {
-        id: Date.now() + Math.floor(Math.random() * 100000),
-        name: catMatch ? catMatch.name : toTitleCase(prodName),
-        brand: catMatch ? catMatch.brand : "General",
-        family: prodName.toLowerCase(),
-        category: catMatch ? catMatch.category : "Grocery",
-        unit: unit,
-        marketPrice: sellPrice,
-        price: sellPrice,
-        cost: cost,
-        aliases: catMatch ? catMatch.aliases.slice() : [prodName.toLowerCase()],
-        batches: [],
-        soldQty: 0
-      };
-      bd.inventory.push(existing);
-    } else {
-      if (cost > 0) existing.cost = cost;
-      if (sellPrice > 0) { existing.price = sellPrice; existing.marketPrice = sellPrice; }
-    }
-
-    existing.batches = existing.batches || [];
-    existing.batches.push({
-      batchId: "B" + (existing.batches.length + 1),
-      qty: qty,
-      cost: cost > 0 ? cost : Number(existing.cost || 0),
-      price: sellPrice > 0 ? sellPrice : Number(existing.price || 0),
-      expiryDate: expDate,
-      addedDate: todayISO()
-    });
-    updatedCount++;
-  });
-
-  saveState();
-  renderAll();
-  var st = document.getElementById("unifiedUploadStatus");
-  if (st) {
-    st.style.display = "block";
-    st.innerHTML = updatedCount > 0
-      ? '✅ <strong>' + updatedCount + ' Products Updated!</strong> Broker Cost, Shop Selling Price, Stock & Expiry synced.'
-      : '⚠️ Koi valid product row nahi mili.';
-  }
-};
-// === FINAL FIX: CLEAN PRODUCT NAMES + 100% RELIABLE CUSTOMER DIARY IMPORTER ===
-
-// 1. Clean any stray price numbers stuck to existing Product Names (e.g., "Atta 50" -> "Atta")
-(function cleanStrayNumbersInProductNames() {
-  if (typeof getActiveBranchData !== "function") return;
-  var bd = getActiveBranchData();
-  if (!bd || !bd.inventory) return;
-  var changed = false;
-  bd.inventory.forEach(function(p) {
-    if (p && p.name && /\s+\d+(?:\s+\d+\s*(?:pcs|pack|kg|l))?$/i.test(p.name) && !/750ml|1L|2-Minute/i.test(p.name)) {
-      p.name = p.name.replace(/\s+\d+(?:\s+\d+\s*(?:pcs|pack|kg|l))?$/i, "").trim();
-      changed = true;
-    }
-  });
-  if (changed && typeof saveState === "function") {
-    saveState();
-    if (typeof renderProductsTab === "function") renderProductsTab();
-  }
-})();
-
-// 2. Bulletproof Customer Diary Importer (Handles Date, Time, Customer, Phone, Items, Amount, Cash/Udhari/Paid)
-parseAndImportCustomerDiary = function(rawText) {
-  var bd = getActiveBranchData();
-  var lines = String(rawText || "").split(/\r?\n/);
-  var importedCount = 0;
-
-  lines.forEach(function(line, lineIdx) {
-    var trimmed = line.replace(/^[\-\*\•\s]+/, "").trim();
-    if (!trimmed || trimmed.length < 5) return;
-    if (/^(date|customer|phone|items|amount|type|---|:---)/i.test(trimmed)) return;
-
-    var parts = trimmed.indexOf("|") !== -1
-      ? trimmed.split("|").map(function(p) { return p.trim(); })
-      : (trimmed.indexOf("\t") !== -1 ? trimmed.split("\t").map(function(p) { return p.trim(); }) : null);
-
-    var entryDate = todayISO();
-    var entryTime = "10:30 AM";
-    var customerName = "Walk-in Customer";
-    var phoneNum = "";
-    var itemsStr = "";
-    var totalAmt = 0;
-    var txType = "Cash";
-    var isSettlementRow = false;
-
-    if (parts && parts.length >= 4) {
-      // Check last column FIRST for exact transaction type (Cash / Udhari / Paid)
-      var lastCol = parts[parts.length - 1].toLowerCase();
-      if (/^(udhari|udhar|credit|pending)$/i.test(lastCol)) txType = "Udhari";
-      else if (/^(paid|cleared|settled)$/i.test(lastCol)) txType = "Paid";
-      else if (/^(cash|upi|online)$/i.test(lastCol)) txType = "Cash";
-
-      parts.forEach(function(col, cIdx) {
-        if (!col) return;
-        if (/^20\d{2}[-\/]\d{1,2}[-\/]\d{1,2}$/.test(col)) {
-          entryDate = col.replace(/\//g, "-");
-        } else if (/^\d{1,2}[-\/]\d{1,2}[-\/]20\d{2}$/.test(col)) {
-          var dp = col.split(/[-\/]/);
-          entryDate = dp[2] + "-" + dp[1].padStart(2, "0") + "-" + dp[0].padStart(2, "0");
-        } else if (/^\d{1,2}:\d{2}\s*(?:AM|PM)?$/i.test(col)) {
-          entryTime = col.toUpperCase();
-        } else if (/^(?:\+91[\-\s]?)?\d{10}$/.test(col.replace(/\s+/g, ""))) {
-          phoneNum = col.replace(/\s+/g, "");
-        } else if (/^(?:₹|rs\.?)?\s*\d+(?:\.\d+)?$/i.test(col) && cIdx >= parts.length - 3) {
-          totalAmt = parseFloat(col.replace(/[^\d\.]/g, "")) || 0;
-        } else if (cIdx === parts.length - 1 && /^(udhari|udhar|credit|pending|paid|cleared|settled|cash|upi|online)$/i.test(col)) {
-          // Already handled above
-        } else if (customerName === "Walk-in Customer" && /^[a-zA-Z\s\.]{2,40}$/.test(col) && !/cleared|paid|entry|udhari/i.test(col)) {
-          customerName = toTitleCase(col);
-        } else if (!itemsStr) {
-          itemsStr = col;
-        }
-      });
-    } else {
-      // Free-form line fallback
-      var work = toCleanEnglish(trimmed);
-      var isoD = work.match(/\b(20\d{2}[-\/]\d{1,2}[-\/]\d{1,2})\b/);
-      if (isoD) { entryDate = isoD[1].replace(/\//g, "-"); work = work.replace(isoD[0], " "); }
-      var tmM = work.match(/\b(\d{1,2}:\d{2}\s*(?:AM|PM)?)\b/i);
-      if (tmM) { entryTime = tmM[1].toUpperCase(); work = work.replace(tmM[0], " "); }
-      var phM = work.match(/\b(\d{10})\b/);
-      if (phM) { phoneNum = phM[1]; work = work.replace(phM[0], " "); }
-      if (/\b(udhari|udhar|credit|baaki|baki)\b/i.test(work) && !/cleared/i.test(work)) txType = "Udhari";
-      var amtM = work.match(/(?:₹|rs\.?)?\s*(\d+(?:\.\d+)?)\s*(?:udhari|udhar|cash|paid)?\s*$/i);
-      if (amtM) totalAmt = parseFloat(amtM[1]) || 0;
-      var parsedF = parseMultiItemOrder(work, bd);
-      if (parsedF.customer && parsedF.customer !== "Walk-in Customer") customerName = parsedF.customer;
-      itemsStr = parsedF.rows.length
-        ? parsedF.rows.map(function(r) { return (r.weightDisplay !== "0" ? r.weightDisplay : r.packDisplay) + " " + r.name; }).join(", ")
-        : work.replace(/\d+/g, "").trim();
-    }
-
-    if (totalAmt <= 0) return;
-    isSettlementRow = /cleared|settled/i.test(itemsStr);
-
-    // Calculate realistic Cost Price (~80% of Selling Price) for accurate Profit/Loss Graph
-    var costTotal = isSettlementRow ? totalAmt : Math.round(totalAmt * 0.8);
-    var lineItems = [];
-    if (!isSettlementRow && typeof parseMultiItemOrder === "function") {
-      var po = parseMultiItemOrder(itemsStr, bd);
-      if (po.rows && po.rows.length > 0) {
-        var calcCost = po.rows.reduce(function(s, r) { return s + (r.costTotal || 0); }, 0);
-        if (calcCost > 0 && calcCost < totalAmt) costTotal = calcCost;
-        lineItems = po.rows.map(function(r) {
-          return { prodId: r.prodId, name: r.name, qty: r.qty, unit: r.unit, rate: r.rate, cost: Math.round((r.costTotal || 0) / Math.max(1, r.qty)) };
-        });
-      }
-    }
-
-    var txId = Date.now() + lineIdx * 10 + Math.floor(Math.random() * 9);
-    bd.transactions = bd.transactions || [];
-    bd.transactions.unshift({
-      id: txId,
-      date: entryDate,
-      time: entryTime,
-      customer: customerName,
-      phone: phoneNum,
-      items: itemsStr || "Register Sale",
-      type: txType === "Udhari" ? "Udhari" : "Paid",
-      amount: totalAmt,
-      baseAmount: totalAmt,
-      discount: 0,
-      lineItems: lineItems,
-      costTotal: costTotal,
-      source: "Customer Diary Import"
-    });
-
-    bd.udhari = bd.udhari || [];
-    if (txType === "Udhari") {
-      bd.udhari.unshift({
-        id: txId + 1,
-        customer: customerName,
-        phone: phoneNum,
-        amount: totalAmt,
-        items: itemsStr,
-        date: entryDate,
-        dueDate: "",
-        status: "Pending"
-      });
-    } else if (isSettlementRow) {
-      bd.udhari.forEach(function(u) {
-        if (u.customer.toLowerCase() === customerName.toLowerCase() && u.status === "Pending") {
-          u.status = "Cleared";
-          u.clearedDate = entryDate;
-        }
-      });
-    }
-
-    if (phoneNum && customerName !== "Walk-in Customer") {
-      bd.customers = bd.customers || {};
-      bd.customers[customerName] = bd.customers[customerName] || {};
-      bd.customers[customerName].phone = phoneNum;
-    }
-
-    importedCount++;
-  });
-
-  saveState();
-  renderAll();
-  if (typeof syncKhataToWhatsAppBox === "function") syncKhataToWhatsAppBox();
-
-  var st = document.getElementById("unifiedUploadStatus");
-  if (st) {
-    st.style.display = "block";
-    st.innerHTML = importedCount > 0
-      ? '✅ <strong>' + importedCount + ' Customer Diary Entries Successfully Imported!</strong> Home aur Reports tab check karein.'
-      : '⚠️ Koi valid line nahi mili. Check karein ki har line mein <code>Date | Time | Customer | Phone | Items | Amount | Cash/Udhari</code> ho.';
-  }
-};
-(function fixFavicon404() {
+// 1. Favicon 404 Fix + P&L PDF Typo Fix + IST Local Date Helpers
+(function initCoreFixes() {
   if (!document.querySelector('link[rel="icon"]')) {
     var lnk = document.createElement("link");
     lnk.rel = "icon";
     lnk.href = "data:image/svg+xml," + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' rx='3' fill='%23059669'/><text x='8' y='12' font-size='10' text-anchor='middle' fill='white'>B</text></svg>");
     document.head.appendChild(lnk);
   }
+  window.printPnlPDF = function() {
+    if (typeof printPnLPDF === "function") printPnLPDF();
+  };
 })();
- 
-  // === BOLKHATA AI: FINAL AUDITED INTERCONNECTIVITY, CALCULATION & UI CLEANUP PATCH ===
 
-// 1. Fix P&L PDF Button Typo (printPnlPDF -> printPnLPDF)
-window.printPnlPDF = function() {
-  if (typeof printPnLPDF === "function") printPnLPDF();
-};
+function toLocalISO(d) {
+  var yr = d.getFullYear();
+  var mo = String(d.getMonth() + 1).padStart(2, "0");
+  var dy = String(d.getDate()).padStart(2, "0");
+  return yr + "-" + mo + "-" + dy;
+}
+todayISO = function() { return toLocalISO(new Date()); };
+addDaysISO = function(days) { var d = new Date(); d.setDate(d.getDate() + days); return toLocalISO(d); };
 
-// 2. AI Auto-Categorizer (Grocery, Dairy & Fresh, Snacks & Beverages, Personal & Home Care, Stationery)
+// 2. 4:00 AM to 4:00 AM Business Day Window & Exact Timestamp Helpers
+function getBusinessDayWindow(refDate) {
+  var now = refDate ? new Date(refDate) : new Date();
+  var start = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 4, 0, 0, 0);
+  if (now.getHours() < 4) start.setDate(start.getDate() - 1);
+  var end = new Date(start.getTime() + 24 * 60 * 60 * 1000);
+  return { startMs: start.getTime(), endMs: end.getTime(), businessDateISO: toLocalISO(start) };
+}
+
+function getTxEpochMs(tx) {
+  if (!tx) return 0;
+  var ds = String(tx.dateStr || tx.date || todayISO()).trim();
+  var pts = ds.split("-");
+  var yr = parseInt(pts[0], 10) || 2026;
+  var mo = (parseInt(pts[1], 10) || 1) - 1;
+  var dy = parseInt(pts[2], 10) || 1;
+  var hr = 12, mn = 0;
+
+  var tm = String(tx.time || "").replace(/\u202f|\u00a0/g, " ").trim().toUpperCase();
+  var m = tm.match(/(\d{1,2}):(\d{2})\s*(AM|PM)?/);
+  if (m) {
+    hr = parseInt(m[1], 10) || 0;
+    mn = parseInt(m[2], 10) || 0;
+    if (m[3] === "PM" && hr < 12) hr += 12;
+    if (m[3] === "AM" && hr === 12) hr = 0;
+  }
+  return new Date(yr, mo, dy, hr, mn, 0, 0).getTime();
+}
+
+function getTxItemCount(tx) {
+  if (!tx) return 0;
+  if (tx.type === "Paid" || tx.type === "Expense") return 0;
+  if (tx.lineItems && tx.lineItems.length) return tx.lineItems.length;
+  var s = String(tx.items || "").trim();
+  if (!s || /udhari cleared|udhari payment|udhari entry|register entry/i.test(s)) return 0;
+  return s.split(",").map(function(x) { return x.trim(); }).filter(Boolean).length || 1;
+}
+
+function isTxInBusinessDay(tx, win) {
+  if (!tx) return false;
+  var ts = Number(tx.createdAt || 0) || getTxEpochMs(tx);
+  return ts >= win.startMs && ts < win.endMs;
+}
+
+// 3. Auto-Categorizer & Branch Schema Integrity
 var VALID_CATEGORIES = ["Grocery", "Dairy & Fresh", "Snacks & Beverages", "Personal & Home Care", "Stationery"];
 
 function autoDetectProductCategory(name, currentCat) {
   var n = String(name || "").toLowerCase();
-  if (/(milk|doodh|dudh|paneer|ponir|dahi|curd|butter|makhan|ghee|bread|pauruti|egg|anda|dim|banana|kela|potato|aloo|alu|onion|pyaz|tomato|tamatar|garlic|lahsun|ginger|adrak|fresh\s)/i.test(n)) {
-    return "Dairy & Fresh";
-  }
-  if (/(biscuit|biskut|parle|britannia|good day|marie|dark fantasy|maggi|noodles|chips|lays|kurkure|bhujia|namkeen|chocolate|cadbury|dairy milk|tea|chai|coffee|nescafe|coke|coca-cola|pepsi|sprite|cold drink|water|bisleri|juice|frooti|maaza)/i.test(n)) {
-    return "Snacks & Beverages";
-  }
-  if (/(soap|sabun|saban|lifebuoy|dettol|lux|shampoo|clinic plus|sunsilk|toothpaste|colgate|pepsodent|surf|detergent|washing|rin|tide|vim|dishwash|harpic|lizol|phenyl|agarbatti|matchbox|candle|cleaner)/i.test(n)) {
-    return "Personal & Home Care";
-  }
-  if (/(pencil|pensil|apsara|notebook|classmate|pen|reynolds|copy|register|eraser|sharpener|scale|stationery)/i.test(n)) {
-    return "Stationery";
-  }
+  if (/(milk|doodh|dudh|paneer|ponir|dahi|curd|butter|makhan|ghee|bread|pauruti|egg|anda|dim|banana|kela|potato|aloo|alu|onion|pyaz|tomato|tamatar|garlic|lahsun|ginger|adrak|fresh\s)/i.test(n)) return "Dairy & Fresh";
+  if (/(biscuit|biskut|parle|britannia|good day|marie|dark fantasy|maggi|noodles|chips|lays|kurkure|bhujia|namkeen|chocolate|cadbury|dairy milk|tea|chai|coffee|nescafe|bru|coke|coca-cola|pepsi|sprite|thums up|cold drink|water|bisleri|juice|frooti|maaza)/i.test(n)) return "Snacks & Beverages";
+  if (/(soap|sabun|saban|lifebuoy|dettol|lux|shampoo|clinic plus|sunsilk|toothpaste|colgate|pepsodent|surf|detergent|washing|rin|tide|vim|dishwash|harpic|lizol|phenyl|agarbatti|matchbox|candle|cleaner)/i.test(n)) return "Personal & Home Care";
+  if (/(pencil|pensil|apsara|notebook|classmate|pen|reynolds|copy|register|eraser|sharpener|scale|stationery)/i.test(n)) return "Stationery";
   if (currentCat === "Snacks") return "Snacks & Beverages";
   if (currentCat === "Household") return "Personal & Home Care";
   if (VALID_CATEGORIES.indexOf(currentCat) !== -1) return currentCat;
   return "Grocery";
 }
 
-// 3. Schema Integrity & Auto-Categorization Across All Branches
 function ensureBranchSchemaIntegrity(bd) {
   if (!bd) return;
   if (!bd.udhari || Array.isArray(bd.udhari)) {
@@ -6242,7 +6039,7 @@ function ensureBranchSchemaIntegrity(bd) {
       bd.udhari.forEach(function(u) {
         if (!u || !u.customer) return;
         var nm = toTitleCase(String(u.customer).trim());
-        if (!fixedObj[nm]) fixedObj[nm] = { amount: 0, dueDate: u.dueDate || "", phone: u.phone || "" };
+        if (!fixedObj[nm]) fixedObj[nm] = { amount: 0, dueDate: u.dueDate || "", phone: u.phone || "", updatedAt: Date.now() };
         if (u.status !== "Cleared") fixedObj[nm].amount += Number(u.amount || 0);
       });
     }
@@ -6260,20 +6057,18 @@ function ensureBranchSchemaIntegrity(bd) {
   }
   (bd.inventory || []).forEach(function(item) {
     if (!item) return;
-    if (!item.categoryManual) {
-      item.category = autoDetectProductCategory(item.name, item.category);
-    } else if (item.category === "Snacks") {
-      item.category = "Snacks & Beverages";
-    } else if (item.category === "Household") {
-      item.category = "Personal & Home Care";
+    if (item.name && /\s+\d+(?:\s+\d+\s*(?:pcs|pack|kg|l))?$/i.test(item.name) && !/750ml|600ml|1L|2-Minute/i.test(item.name)) {
+      item.name = item.name.replace(/\s+\d+(?:\s+\d+\s*(?:pcs|pack|kg|l))?$/i, "").trim();
     }
+    if (!item.categoryManual) item.category = autoDetectProductCategory(item.name, item.category);
+    else if (item.category === "Snacks") item.category = "Snacks & Beverages";
+    else if (item.category === "Household") item.category = "Personal & Home Care";
   });
 }
 
-// Ensure integrity whenever user session loads or branch switches
-var _origLoadUserSessionAudit = loadUserSession;
+var _origLoadUserSessionClean = loadUserSession;
 loadUserSession = function(user) {
-  _origLoadUserSessionAudit(user);
+  _origLoadUserSessionClean(user);
   if (accountState && accountState.branchData) {
     Object.keys(accountState.branchData).forEach(function(bn) {
       ensureBranchSchemaIntegrity(accountState.branchData[bn]);
@@ -6283,47 +6078,213 @@ loadUserSession = function(user) {
   }
 };
 
-// 4. Clean Unwanted Meta-Labels from Headings & Master Update Drawer
-(function cleanAppLabelsAndSetupMasterControls() {
-  // Clean Products heading: remove "(Single Edit Point)"
+// 4. Unified computeMetrics (Newest-First Chronological Sort + 4:00 AM–4:00 AM Daily KPIs)
+computeMetrics = function() {
+  var bNames = getBranchNamesToAggregate();
+  var win = getBusinessDayWindow();
+
+  var totalSales = 0, cashSales = 0, grossProfit = 0, totalExpenses = 0, totalUdhari = 0;
+  var daySales = 0, dayProductsSold = 0, dayCash = 0, dayUdhariRaw = 0, dayPaidCleared = 0, dayGross = 0, dayExpenses = 0;
+  var allTxs = [], allExpenses = [], allCustomers = [], combinedUdhari = {}, allInv = [];
+
+  bNames.forEach(function(bn) {
+    var bd = accountState.branchData[bn];
+    if (!bd) return;
+    ensureBranchSchemaIntegrity(bd);
+
+    (bd.transactions || []).forEach(function(t) {
+      allTxs.push(t);
+      var amt = Number(t.amount || 0);
+      var prof = Number(t.profit || 0);
+
+      if (t.type !== "Paid") totalSales += amt;
+      if (t.type === "Cash" || t.type === "Paid") cashSales += amt;
+      grossProfit += prof;
+
+      if (isTxInBusinessDay(t, win)) {
+        if (t.type !== "Paid" && t.type !== "Expense") {
+          daySales += amt;
+          dayProductsSold += getTxItemCount(t);
+        }
+        if (t.type === "Cash") dayCash += amt;
+        else if (t.type === "Paid") { dayCash += amt; dayPaidCleared += amt; }
+        else if (t.type === "Udhari") dayUdhariRaw += amt;
+        dayGross += prof;
+      }
+    });
+
+    (bd.expenses || []).forEach(function(e) {
+      allExpenses.push(e);
+      var eAmt = Number(e.amount || 0);
+      totalExpenses += eAmt;
+      var inDay = e.createdAt
+        ? (e.createdAt >= win.startMs && e.createdAt < win.endMs)
+        : ((e.dateStr || todayISO()) === win.businessDateISO);
+      if (inDay) dayExpenses += eAmt;
+    });
+
+    Object.keys(bd.udhari || {}).forEach(function(k) {
+      var entry = bd.udhari[k];
+      var amt = Number(entry.amount || 0);
+      totalUdhari += amt;
+      var uKey = isOverallView() ? (k + " (" + bn + ")") : k;
+      combinedUdhari[uKey] = {
+        rawName: k, branch: bn, amount: amt,
+        dueDate: entry.dueDate || "", phone: entry.phone || "",
+        updatedAt: Number(entry.updatedAt || 0)
+      };
+    });
+
+    (bd.customers || []).forEach(function(c) { allCustomers.push(c); });
+    (bd.inventory || []).forEach(function(item) { allInv.push({ branch: bn, item: item }); });
+  });
+
+  // Strictly Newest-First by exact Date + Time
+  allTxs.sort(function(a, b) {
+    var diff = getTxEpochMs(b) - getTxEpochMs(a);
+    return diff !== 0 ? diff : (Number(b.id || 0) - Number(a.id || 0));
+  });
+
+  var netProfit = grossProfit - totalExpenses;
+  var marginPct = totalSales > 0 ? Math.round((netProfit / totalSales) * 100) : 0;
+  var dayPendingUdhari = Math.max(0, dayUdhariRaw - dayPaidCleared);
+  var dayNetProfit = dayGross - dayExpenses;
+
+  return {
+    totalSales: totalSales, cashSales: cashSales, grossProfit: grossProfit,
+    totalExpenses: totalExpenses, netProfit: netProfit, marginPct: marginPct,
+    totalUdhari: totalUdhari, billCount: allTxs.length,
+    daySales: daySales, dayProductsSold: dayProductsSold, dayCash: dayCash,
+    dayPendingUdhari: dayPendingUdhari, dayExpenses: dayExpenses,
+    dayGrossProfit: dayGross, dayNetProfit: dayNetProfit,
+    branchTxs: allTxs, expenses: allExpenses, customers: allCustomers,
+    udhariMap: combinedUdhari, inventoryEntries: allInv
+  };
+};
+
+// Stamp createdAt & udhari.updatedAt on live entries so newest always stays on top
+var _origCommitFinalClean = commitPendingEntry;
+commitPendingEntry = function(openBillAfter) {
+  var bd = getActiveBranchData();
+  var prevTop = bd.transactions && bd.transactions.length ? bd.transactions[0].id : null;
+  var prevExp = bd.expenses && bd.expenses.length ? bd.expenses[0].id : null;
+  var cVal = (document.getElementById("cfCustomer") || {}).value || (pendingEntry && pendingEntry.customer) || "";
+  var tVal = (document.getElementById("cfType") || {}).value || (pendingEntry && pendingEntry.type) || "";
+  _origCommitFinalClean(openBillAfter);
+
+  var nowTs = Date.now();
+  if (bd.transactions && bd.transactions.length && bd.transactions[0].id !== prevTop) {
+    bd.transactions[0].createdAt = nowTs;
+    bd.transactions[0].date = bd.transactions[0].dateStr || todayISO();
+  }
+  if (bd.expenses && bd.expenses.length && bd.expenses[0].id !== prevExp) {
+    bd.expenses[0].createdAt = nowTs;
+  }
+  if (tVal === "Udhari" && cVal) {
+    var uk = Object.keys(bd.udhari || {}).filter(function(k) { return k.toLowerCase() === cVal.trim().toLowerCase(); })[0];
+    if (uk && bd.udhari[uk]) bd.udhari[uk].updatedAt = nowTs;
+  }
+  saveState();
+  renderAll();
+};
+
+var _origAddExpManualClean = addExpenseManual;
+addExpenseManual = function() {
+  var bd = getActiveBranchData();
+  var prevId = bd.expenses && bd.expenses.length ? bd.expenses[0].id : null;
+  _origAddExpManualClean();
+  if (bd.expenses && bd.expenses.length && bd.expenses[0].id !== prevId) {
+    bd.expenses[0].createdAt = Date.now();
+    saveState();
+    renderAll();
+  }
+};
+
+// 5. Preserve Historical Visit Dates in Customer CRM
+upsertCustomerCRM = function(bd, name, phone, amt, visitDate) {
+  if (!name || name === "Walk-in Customer" || name === "Credit Customer") return;
+  ensureBranchSchemaIntegrity(bd);
+  var vDate = visitDate || todayISO();
+  var c = bd.customers.filter(function(x) { return (phone && x.phone === phone) || x.name.toLowerCase() === name.toLowerCase(); })[0];
+  if (c) {
+    if (phone && !c.phone) c.phone = phone;
+    c.visits = Number(c.visits || 0) + 1;
+    c.totalSpend = Number(c.totalSpend || 0) + Number(amt || 0);
+    if (!c.lastVisit || vDate > c.lastVisit) c.lastVisit = vDate;
+  } else {
+    bd.customers.unshift({ id: Date.now() + Math.floor(Math.random() * 999), name: name, phone: phone || "", visits: 1, totalSpend: Number(amt || 0), lastVisit: vDate });
+  }
+};
+
+// 6. Clean Headings, Master Update Drawer Controls & Edit Modes
+var udhariMasterEdit = false;
+
+(function cleanLabelsAndWireMasterControls() {
   var prodH3 = document.querySelector("#tab-products .card-header h3");
   if (prodH3) prodH3.textContent = "📦 Products, Market Rates & Batch Stock";
-
-  // Clean Reports heading: remove "(Zero-Start Live Data)"
   var repH3 = document.querySelector("#tab-reports .card h3");
   if (repH3) repH3.textContent = "📊 Visual Profit / Loss Reports";
 
-  // Clean Master Update Drawer labels & wire Edit Product + Edit Udhari buttons
+  // Shorten Update Switch label on mobile while keeping full label on desktop
+  var masterLabel = document.getElementById("masterEditSwitch") && document.getElementById("masterEditSwitch").parentElement;
+  if (masterLabel && !masterLabel.querySelector(".bk-mob-txt")) {
+    masterLabel.classList.add("bk-rep-update-pill");
+    masterLabel.innerHTML = '<input type="checkbox" id="masterEditSwitch" onchange="toggleMasterEditDrawer()" /> <span class="bk-desk-txt">🛠️ Master Update Switch</span><span class="bk-mob-txt">🛠️ Update Switch</span>';
+  }
+  var repTopCard = document.querySelector("#tab-reports .card");
+  if (repTopCard) {
+    var repActWrap = masterLabel ? masterLabel.parentElement : null;
+    if (repActWrap) repActWrap.classList.add("bk-rep-top-actions");
+    var pdfBtn = repActWrap ? repActWrap.querySelector("button") : null;
+    if (pdfBtn) pdfBtn.classList.add("bk-rep-pdf-btn");
+  }
+
   var drawer = document.getElementById("masterEditDrawer");
   if (drawer) {
-    drawer.querySelectorAll(".badge").forEach(function(b) {
-      if (/Single Edit Rule/i.test(b.textContent)) b.style.display = "none";
-    });
+    drawer.querySelectorAll(".badge").forEach(function(b) { if (/Single Edit Rule/i.test(b.textContent)) b.style.display = "none"; });
     drawer.querySelectorAll("strong").forEach(function(st) {
-      if (/Add \/ Edit Shop Expenses/i.test(st.textContent)) {
-        st.textContent = "💸 Add / Edit Shop Expenses";
-      }
-      if (/Single-Source Quick Sync/i.test(st.textContent)) {
-        st.textContent = "🔗 Quick Edit Controls";
-      }
+      if (/Add \/ Edit Shop Expenses/i.test(st.textContent)) st.textContent = "💸 Add / Edit Shop Expenses";
+      if (/Single-Source Quick Sync/i.test(st.textContent)) st.textContent = "🔗 Quick Edit Controls";
     });
     drawer.querySelectorAll("button").forEach(function(b) {
       var txt = (b.textContent || "").trim();
       if (/Go to Products|Edit Product/i.test(txt)) {
-        b.textContent = "✏️ Edit Product";
-        b.className = "btn-primary";
+        b.textContent = "✏️ Edit Product"; b.className = "btn-primary";
         b.onclick = function() { openProductsInEditMode(); };
       } else if (/Go to Home|Edit Udhari/i.test(txt)) {
-        b.textContent = "✏️ Edit Udhari";
-        b.className = "btn-primary";
+        b.textContent = "✏️ Edit Udhari"; b.className = "btn-primary";
         b.onclick = function() { openUdhariInEditMode(); };
       }
     });
   }
+
+  // Move Upload button neatly right beside + Add Product in Products header (single line on mobile & desktop)
+  var prodHeaderBtns = document.querySelector("#tab-products .card-header > div:last-child");
+  var uploadToggleBtn = document.getElementById("mainUploadToggleBtn");
+  var uploadHub = document.getElementById("unifiedUploadHub");
+  if (prodHeaderBtns && uploadToggleBtn && uploadHub) {
+    prodHeaderBtns.classList.add("bk-prod-header-btns");
+    prodHeaderBtns.insertBefore(uploadToggleBtn, prodHeaderBtns.firstChild);
+    uploadToggleBtn.className = "btn-soft";
+    uploadToggleBtn.style.cssText = "padding:8px 12px;font-size:0.83rem;font-weight:700;";
+    uploadHub.style.display = "none";
+    uploadHub.style.margin = "8px 0 10px 0";
+  }
 })();
 
-// 5. Dedicated Edit Modes (Unlocked ONLY via Reports -> Master Update Switch)
-var udhariMasterEdit = false;
+toggleUploadCategoryMenu = function() {
+  var hub = document.getElementById("unifiedUploadHub");
+  var menu = document.getElementById("uploadCategoryMenu");
+  if (!hub || !menu) return;
+  var opening = hub.style.display === "none";
+  hub.style.display = opening ? "block" : "none";
+  menu.style.display = opening ? "flex" : "none";
+  if (!opening) {
+    document.getElementById("uploadPanelProducts").style.display = "none";
+    document.getElementById("uploadPanelDiary").style.display = "none";
+    document.getElementById("unifiedUploadArea").style.display = "none";
+  }
+};
 
 function openProductsInEditMode() {
   if (isOverallView()) { alert("Switch to a specific branch to edit products."); return; }
@@ -6333,7 +6294,6 @@ function openProductsInEditMode() {
   var card = document.querySelector("#tab-products .card");
   if (card) card.scrollIntoView({ behavior: "smooth", block: "start" });
 }
-
 function openUdhariInEditMode() {
   if (isOverallView()) { alert("Switch to a specific branch to edit customer udhari."); return; }
   udhariMasterEdit = true;
@@ -6342,11 +6302,7 @@ function openUdhariInEditMode() {
   var uEl = document.getElementById("udhariList");
   if (uEl) uEl.scrollIntoView({ behavior: "smooth", block: "center" });
 }
-
-function exitUdhariEditMode() {
-  udhariMasterEdit = false;
-  renderAll();
-}
+function exitUdhariEditMode() { udhariMasterEdit = false; renderAll(); }
 
 function addManualUdhariFromEditMode() {
   if (isOverallView()) return;
@@ -6359,32 +6315,21 @@ function addManualUdhariFromEditMode() {
   var bd = getActiveBranchData();
   ensureBranchSchemaIntegrity(bd);
   var key = Object.keys(bd.udhari).filter(function(k) { return k.toLowerCase() === name.toLowerCase(); })[0] || name;
-  if (!bd.udhari[key]) bd.udhari[key] = { amount: 0, dueDate: "", phone: phone };
+  if (!bd.udhari[key]) bd.udhari[key] = { amount: 0, dueDate: "", phone: phone, updatedAt: Date.now() };
   bd.udhari[key].amount = Number(bd.udhari[key].amount || 0) + amt;
+  bd.udhari[key].updatedAt = Date.now();
   if (due) bd.udhari[key].dueDate = due;
   if (phone) bd.udhari[key].phone = phone;
 
   bd.transactions.unshift({
-    id: Date.now(),
-    branch: accountState.activeBranch,
-    dateStr: todayISO(),
-    date: todayISO(),
-    time: getCurrentTime(),
-    customer: key,
-    phone: phone,
-    items: "Udhari Entry",
-    lineItems: [],
-    type: "Udhari",
-    baseAmount: amt,
-    discount: 0,
-    amount: amt,
-    profit: Math.round(amt * 0.18)
+    id: Date.now(), createdAt: Date.now(), branch: accountState.activeBranch,
+    dateStr: todayISO(), date: todayISO(), time: getCurrentTime(),
+    customer: key, phone: phone, items: "Udhari Entry", lineItems: [],
+    type: "Udhari", baseAmount: amt, discount: 0, amount: amt, profit: Math.round(amt * 0.18)
   });
-
   upsertCustomerCRM(bd, key, phone, amt, todayISO());
-  saveState();
-  renderAll();
-  setAIResponse("✅ <strong>" + esc(key) + "</strong> (₹" + amt + " Udhari) added & synced across Khata and Reports.", []);
+  saveState(); renderAll();
+  setAIResponse("✅ <strong>" + esc(key) + "</strong> (₹" + amt + " Udhari) added & synced.", []);
 }
 
 function saveEditedUdhariRow(oldName, idx) {
@@ -6394,57 +6339,49 @@ function saveEditedUdhariRow(oldName, idx) {
   var newName = toTitleCase((document.getElementById("edUdName_" + idx) || {}).value.trim() || oldName);
   var newAmt = Math.max(0, parseFloat((document.getElementById("edUdAmt_" + idx) || {}).value) || 0);
   var newDue = (document.getElementById("edUdDue_" + idx) || {}).value || "";
-
   var existing = bd.udhari[oldName];
   if (!existing) return;
 
   if (newName !== oldName) {
-    bd.udhari[newName] = { amount: newAmt, dueDate: newDue, phone: existing.phone || "" };
+    bd.udhari[newName] = { amount: newAmt, dueDate: newDue, phone: existing.phone || "", updatedAt: Date.now() };
     delete bd.udhari[oldName];
-    (bd.transactions || []).forEach(function(tx) {
-      if (tx.customer && tx.customer.toLowerCase() === oldName.toLowerCase()) tx.customer = newName;
-    });
-    (bd.customers || []).forEach(function(c) {
-      if (c.name && c.name.toLowerCase() === oldName.toLowerCase()) c.name = newName;
-    });
+    (bd.transactions || []).forEach(function(tx) { if (tx.customer && tx.customer.toLowerCase() === oldName.toLowerCase()) tx.customer = newName; });
+    (bd.customers || []).forEach(function(c) { if (c.name && c.name.toLowerCase() === oldName.toLowerCase()) c.name = newName; });
   } else {
-    existing.amount = newAmt;
-    existing.dueDate = newDue;
+    existing.amount = newAmt; existing.dueDate = newDue; existing.updatedAt = Date.now();
   }
-
   if (newAmt === 0) delete bd.udhari[newName];
-  saveState();
-  renderAll();
+  saveState(); renderAll();
   setAIResponse("✅ Udhari updated for <strong>" + esc(newName) + "</strong>.", []);
 }
 
-// 6. Clean Customer Udhari Book (Locked in Normal View; Editable ONLY via Reports -> Edit Udhari)
+// 7. Customer Udhari Book (Strictly Newest on Top + Full Historical Pending List)
 toggleConfirmDueDate = function() {
   var t = (document.getElementById("cfType") || {}).value;
   var wrap = document.getElementById("cfDueDateWrap");
   if (wrap) wrap.style.display = (t === "Udhari") ? "block" : "none";
 };
-
-var _origPrepareOrCommitAudit = prepareOrCommit;
-prepareOrCommit = function(entry) {
-  _origPrepareOrCommitAudit(entry);
-  toggleConfirmDueDate();
-};
+var _origPrepareFinal = prepareOrCommit;
+prepareOrCommit = function(entry) { _origPrepareFinal(entry); toggleConfirmDueDate(); };
+var _origRenderConfirmFinal = renderConfirmItemsTable;
+renderConfirmItemsTable = function() { _origRenderConfirmFinal(); toggleConfirmDueDate(); };
 
 renderUdhariBook = function(m) {
-  var keys = Object.keys(m.udhariMap).filter(function(k) {
-    return Number(m.udhariMap[k].amount || 0) > 0;
+  var latestCustTs = {};
+  (m.branchTxs || []).forEach(function(tx) {
+    if (tx.type === "Udhari" && tx.customer) {
+      var k = tx.customer.toLowerCase();
+      var ts = getTxEpochMs(tx);
+      if (!latestCustTs[k] || ts > latestCustTs[k]) latestCustTs[k] = ts;
+    }
   });
 
+  var keys = Object.keys(m.udhariMap || {}).filter(function(k) { return Number(m.udhariMap[k].amount || 0) > 0; });
   keys.sort(function(a, b) {
     var ua = m.udhariMap[a], ub = m.udhariMap[b];
-    var rank = function(u) {
-      if (!u.dueDate) return 2;
-      return daysUntil(u.dueDate) <= 0 ? 1 : 3;
-    };
-    var ra = rank(ua), rb = rank(ub);
-    if (ra !== rb) return ra - rb;
-    return daysUntil(ua.dueDate) - daysUntil(ub.dueDate);
+    var tsA = Math.max(Number(ua.updatedAt || 0), latestCustTs[(ua.rawName || a).toLowerCase()] || 0);
+    var tsB = Math.max(Number(ub.updatedAt || 0), latestCustTs[(ub.rawName || b).toLowerCase()] || 0);
+    return tsB - tsA;
   });
 
   var alertList = [];
@@ -6460,29 +6397,24 @@ renderUdhariBook = function(m) {
     if (alertList.length) {
       banner.style.display = "block";
       banner.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;"><div><strong style="color:var(--danger);">🔔 Udhari Due Alert:</strong> ' + alertList.join("  |  ") + '</div><button class="btn-danger-soft" style="padding:4px 9px;" onclick="document.getElementById(\'dueAlertBanner\').style.display=\'none\'">Dismiss</button></div>';
-    } else {
-      banner.style.display = "none";
-    }
+    } else banner.style.display = "none";
   }
 
   var canEdit = udhariMasterEdit && !isOverallView();
-  var headerHtml = "";
-  if (canEdit) {
-    headerHtml =
-      '<div style="background:#fffbeb;border:1.5px solid #f59e0b;border-radius:10px;padding:10px;margin-bottom:10px;">' +
-        '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">' +
-          '<strong style="color:#92400e;font-size:0.84rem;">✏️ Udhari & Due Date Edit Mode</strong>' +
-          '<button class="btn-success" style="padding:4px 10px;font-size:0.76rem;" onclick="exitUdhariEditMode()">✅ Done</button>' +
-        '</div>' +
-        '<div class="inline-form" style="margin-bottom:0;padding:8px;">' +
-          '<input type="text" id="newUdName" placeholder="Customer Name" />' +
-          '<input type="tel" id="newUdPhone" placeholder="Phone (optional)" style="max-width:120px;" />' +
-          '<input type="number" id="newUdAmt" placeholder="₹ Amount" min="1" style="max-width:95px;" />' +
-          '<input type="date" id="newUdDue" title="Due Date" style="max-width:135px;" />' +
-          '<button class="btn-primary" style="padding:6px 10px;" onclick="addManualUdhariFromEditMode()">+ Add</button>' +
-        '</div>' +
-      '</div>';
-  }
+  var headerHtml = canEdit ? (
+    '<div style="background:#fffbeb;border:1.5px solid #f59e0b;border-radius:10px;padding:10px;margin-bottom:10px;">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">' +
+        '<strong style="color:#92400e;font-size:0.84rem;">✏️ Udhari & Due Date Edit Mode</strong>' +
+        '<button class="btn-success" style="padding:4px 10px;font-size:0.76rem;" onclick="exitUdhariEditMode()">✅ Done</button>' +
+      '</div>' +
+      '<div class="inline-form" style="margin-bottom:0;padding:8px;">' +
+        '<input type="text" id="newUdName" placeholder="Customer Name" />' +
+        '<input type="tel" id="newUdPhone" placeholder="Phone (optional)" style="max-width:120px;" />' +
+        '<input type="number" id="newUdAmt" placeholder="₹ Amount" min="1" style="max-width:95px;" />' +
+        '<input type="date" id="newUdDue" title="Due Date" style="max-width:135px;" />' +
+        '<button class="btn-primary" style="padding:6px 10px;" onclick="addManualUdhariFromEditMode()">+ Add</button>' +
+      '</div></div>'
+  ) : "";
 
   var listHtml = keys.length ? keys.map(function(k, idx) {
     var u = m.udhariMap[k];
@@ -6500,47 +6432,79 @@ renderUdhariBook = function(m) {
           '<input type="number" id="edUdAmt_' + idx + '" value="' + u.amount + '" min="0" style="width:82px;padding:4px 7px;background:#fff;font-weight:700;" />' +
           '<input type="date" id="edUdDue_' + idx + '" value="' + esc(u.dueDate || "") + '" style="width:132px;padding:4px 6px;background:#fff;font-size:0.78rem;" />' +
         '</div>' +
-        '<button class="btn-success" style="padding:5px 10px;" data-old="' + esc(u.rawName) + '" onclick="saveEditedUdhariRow(this.getAttribute(\'data-old\'), ' + idx + ')">💾 Save</button>' +
-      '</div>';
+        '<button class="btn-success" style="padding:5px 10px;" data-old="' + esc(u.rawName) + '" onclick="saveEditedUdhariRow(this.getAttribute(\'data-old\'), ' + idx + ')">💾 Save</button></div>';
     }
 
     return '<div class="item-row udhari-pending">' +
-      '<div>' +
-        '<strong style="color:var(--danger);">' + esc(k) + '</strong> ' + dueBadge +
-        '<br><span style="font-weight:800;color:var(--danger);">₹' + u.amount + ' Pending</span>' +
-      '</div>' +
+      '<div><strong style="color:var(--danger);">' + esc(k) + '</strong> ' + dueBadge +
+        '<br><span style="font-weight:800;color:var(--danger);">₹' + u.amount + ' Pending</span></div>' +
       '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">' +
         '<button class="btn-soft" data-c="' + esc(u.rawName) + '" onclick="sendUdhariReminder(this.getAttribute(\'data-c\'))">🔔 Reminder</button>' +
         (!isOverallView() ? '<button class="btn-success" data-c="' + esc(u.rawName) + '" onclick="markUdhariPaidQuick(this.getAttribute(\'data-c\'))">✓ Paid</button>' : '') +
       '</div></div>';
   }).join("") : '<p style="font-size:0.83rem;color:var(--success);font-weight:600;">✅ All clear! Koi pending udhari nahi hai.</p>';
 
-  document.getElementById("udhariList").innerHTML = headerHtml + listHtml;
+  var udhEl = document.getElementById("udhariList");
+  if (udhEl) { udhEl.innerHTML = headerHtml + listHtml; udhEl.scrollTop = 0; }
 };
 
-// 7. CLEAN ORIGINAL-STYLE PRODUCTS TABLE + EDITABLE CATEGORY + SMART PRICING IN EDIT MODE
+// 8. WhatsApp Auto-Bill & UPI Sync (Newest-First Chronological Rows + Visit Badge + Mandatory Item Count)
+syncKhataToWhatsAppBox = function() {
+  var list = document.getElementById("wa-three-layer-list");
+  if (!list) return;
+  if (list.previousElementSibling) list.previousElementSibling.classList.add("wa-reg-header");
+
+  var m = computeMetrics();
+  var newestTxs = (m.branchTxs || []).filter(function(t) { return t.type !== "Expense"; });
+
+  if (!newestTxs.length) {
+    list.innerHTML = '<div style="padding:12px; font-size:13px; color:#6b7280; text-align:center;">No bills yet — recent orders & WhatsApp UPI status will appear here (newest on top).</div>';
+    return;
+  }
+
+  var visitMap = {};
+  newestTxs.forEach(function(tx) {
+    var key = String(tx.customer || "Walk-in Customer").trim().toLowerCase();
+    visitMap[key] = (visitMap[key] || 0) + 1;
+  });
+
+  list.innerHTML = newestTxs.map(function(tx) {
+    var custName = String(tx.customer || "Walk-in Customer").trim();
+    var visits = visitMap[custName.toLowerCase()] || 1;
+    var isPending = tx.type === "Udhari";
+    var cnt = getTxItemCount(tx);
+    var itemBadge = cnt > 0
+      ? '<span class="badge b-indigo">' + cnt + (cnt === 1 ? " item" : " items") + '</span> '
+      : '<span class="badge b-amber">Payment</span> ';
+    var dateTimeLabel = formatDateShort(tx.dateStr || tx.date) + " • " + (tx.time || "");
+    var statusBadge = isPending ? '<span class="badge b-red">⏳ Pending</span>' : '<span class="badge b-green">✅ Paid</span>';
+    var visitBadge = (custName !== "Walk-in Customer" && visits > 1) ? ' <span class="badge b-blue">' + visits + ' visits</span>' : '';
+
+    return '<div class="wa-reg-row" style="background:#ffffff; padding:10px 12px; border-bottom:1px solid #e2e8f0; font-size:13px;">' +
+      '<div style="color:#475569; font-size:12px; font-weight:600;">' + esc(dateTimeLabel) + '</div>' +
+      '<div><strong style="color:#0f172a;">' + esc(custName) + '</strong>' + visitBadge + '</div>' +
+      '<div class="wa-col-items">' + itemBadge + '<strong>₹' + Number(tx.amount || 0).toLocaleString("en-IN") + '</strong><br><small style="color:#334155;">' + esc(tx.items) + '</small></div>' +
+      '<div style="text-align:right;">' + statusBadge + '</div>' +
+    '</div>';
+  }).join("");
+
+  list.scrollTop = 0;
+};
+
+// 9. Products Tab: Purchase Rate vs Selling Price + Margin + 4/5/6-Column & OCR Bulk Upload
 function updateProductCategoryQuick(prodId, newCat) {
   if (isOverallView()) return;
-  var bd = getActiveBranchData();
-  var p = bd.inventory.filter(function(i) { return i.id === prodId; })[0];
-  if (p) {
-    p.category = newCat;
-    p.categoryManual = true;
-    saveState();
-    renderAll();
-  }
+  var p = getActiveBranchData().inventory.filter(function(i) { return i.id === prodId; })[0];
+  if (p) { p.category = newCat; p.categoryManual = true; saveState(); renderAll(); }
 }
-
 function quickEditBuyCost(prodId, newCost) {
   if (isOverallView()) return;
-  var bd = getActiveBranchData();
-  var p = bd.inventory.filter(function(i) { return i.id === prodId; })[0];
+  var p = getActiveBranchData().inventory.filter(function(i) { return i.id === prodId; })[0];
   var val = parseFloat(newCost);
   if (p && !isNaN(val) && val >= 0) {
     p.cost = val;
     (p.batches || []).forEach(function(b) { b.cost = val; });
-    saveState();
-    renderAll();
+    saveState(); renderAll();
   }
 }
 
@@ -6550,8 +6514,6 @@ renderProductsTab = function() {
   bd.inventory.sort(function(a, b) { return String(a.name || "").localeCompare(String(b.name || "")); });
 
   var canEdit = productMasterEdit && !isOverallView();
-
-  // Clean edit bar only when editing
   var prodCard = document.querySelector("#tab-products .card");
   var editBanner = document.getElementById("dynamicEditModeBanner");
   if (prodCard) {
@@ -6561,23 +6523,19 @@ renderProductsTab = function() {
       editBanner.style.cssText = "display:none;background:#fffbeb;border:1.5px solid #f59e0b;border-radius:10px;padding:9px 14px;margin-bottom:10px;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;";
       prodCard.insertBefore(editBanner, prodCard.firstChild);
     }
+    editBanner.style.display = canEdit ? "flex" : "none";
     if (canEdit) {
-      editBanner.style.display = "flex";
-      editBanner.innerHTML =
-        '<strong style="color:#92400e;font-size:0.86rem;">✏️ Product Edit Mode Active</strong>' +
-        '<button class="btn-success" onclick="productMasterEdit=false;saveState();renderAll();">✅ Done Editing</button>';
-    } else {
-      editBanner.style.display = "none";
+      editBanner.innerHTML = '<strong style="color:#92400e;font-size:0.86rem;">✏️ Product Edit Mode Active</strong><button class="btn-success" onclick="productMasterEdit=false;saveState();renderAll();">✅ Done Editing</button>';
     }
   }
 
-  // Original clean, easy-to-read table columns
   var theadRow = document.querySelector("#tab-products table thead tr");
   if (theadRow) {
     theadRow.innerHTML =
       '<th>Product & Category</th>' +
-      '<th>Market Rate</th>' +
-      '<th>Shop Selling Price</th>' +
+      '<th>Purchase Rate (Khareed)</th>' +
+      '<th>Shop Selling Price (Bech)</th>' +
+      '<th>Margin</th>' +
       '<th>Active Batches</th>' +
       '<th>Total Stock</th>' +
       (canEdit ? '<th>Edit / Batch / Delete</th>' : '');
@@ -6593,6 +6551,10 @@ renderProductsTab = function() {
   document.getElementById("inventoryTableBody").innerHTML = list.length ? list.map(function(i) {
     var totStock = getTotalBatchStock(i);
     var catName = i.category || autoDetectProductCategory(i.name, "");
+    var buyCost = Number(i.cost || 0);
+    var sellPrice = Number(i.price || 0);
+    var diff = +(sellPrice - buyCost).toFixed(1);
+    var pct = sellPrice > 0 ? Math.round((diff / sellPrice) * 100) : 0;
 
     var batchHtml = (i.batches || []).map(function(b) {
       var dL = daysUntil(b.expiryDate);
@@ -6603,14 +6565,18 @@ renderProductsTab = function() {
     var catPart = canEdit
       ? '<select style="padding:3px 6px;font-size:0.75rem;margin-top:4px;background:#fff;" onchange="updateProductCategoryQuick(' + i.id + ', this.value)">' +
           VALID_CATEGORIES.map(function(c) { return '<option value="' + c + '"' + (c === catName ? ' selected' : '') + '>' + c + '</option>'; }).join("") +
-        '</select> ' +
-        '<input type="number" value="' + Number(i.cost || 0) + '" title="Buying Cost ₹" style="width:66px;padding:3px 5px;font-size:0.75rem;margin-top:4px;" onchange="quickEditBuyCost(' + i.id + ', this.value)" />'
-      : '<small style="color:var(--muted);">' + esc(catName) + ' • Cost ₹' + Number(i.cost || 0) + '</small>';
+        '</select>'
+      : '<small style="color:var(--muted);">' + esc(catName) + '</small>';
 
-    var priceCell = canEdit
-      ? '<input type="number" value="' + i.price + '" style="width:78px;padding:5px 7px;font-weight:700;" onchange="quickEditShopPrice(' + i.id + ', this.value)" />'
-      : '<strong>₹' + i.price + '</strong>';
+    var costCell = canEdit
+      ? '<input type="number" value="' + buyCost + '" style="width:74px;padding:5px 7px;font-weight:700;" onchange="quickEditBuyCost(' + i.id + ', this.value)" />'
+      : '<strong style="color:#475569;">₹' + buyCost + '</strong><small style="color:var(--muted);">/' + esc(i.unit) + '</small>';
 
+    var sellCell = canEdit
+      ? '<input type="number" value="' + sellPrice + '" style="width:74px;padding:5px 7px;font-weight:700;color:var(--primary-dark);" onchange="quickEditShopPrice(' + i.id + ', this.value)" />'
+      : '<strong style="color:var(--primary-dark);">₹' + sellPrice + '</strong><small style="color:var(--muted);">/' + esc(i.unit) + '</small>';
+
+    var marginCell = '<span class="badge ' + (diff >= 0 ? "b-green" : "b-red") + '">' + (diff >= 0 ? "+₹" : "−₹") + Math.abs(diff) + ' (' + pct + '%)</span>';
     var actionsCell = canEdit
       ? '<td><div style="display:flex;gap:5px;flex-wrap:wrap;">' +
           '<button class="btn-soft" onclick="openProductModal(' + i.id + ')">✏️ Details</button>' +
@@ -6619,31 +6585,104 @@ renderProductsTab = function() {
         '</div></td>'
       : '';
 
-    return '<tr>' +
-      '<td><strong>' + esc(i.name) + '</strong><br>' + catPart + '</td>' +
-      '<td>₹' + (i.marketPrice || i.price) + '/' + esc(i.unit) + '</td>' +
-      '<td>' + priceCell + '</td>' +
-      '<td>' + (batchHtml || '<small>No Stock</small>') + '</td>' +
-      '<td><span class="badge ' + (totStock <= 8 ? "b-red" : "b-green") + '">' + totStock + ' ' + esc(i.unit) + '</span></td>' +
-      actionsCell +
-    '</tr>';
-  }).join("") : '<tr><td colspan="' + (canEdit ? 6 : 5) + '" style="text-align:center;color:var(--muted);">No products matched.</td></tr>';
+    return '<tr><td><strong>' + esc(i.name) + '</strong><br>' + catPart + '</td><td>' + costCell + '</td><td>' + sellCell + '</td><td>' + marginCell + '</td><td>' + (batchHtml || '<small>No Stock</small>') + '</td><td><span class="badge ' + (totStock <= 8 ? "b-red" : "b-green") + '">' + totStock + ' ' + esc(i.unit) + '</span></td>' + actionsCell + '</tr>';
+  }).join("") : '<tr><td colspan="' + (canEdit ? 7 : 6) + '" style="text-align:center;color:var(--muted);">No products matched.</td></tr>';
 
   renderComboStudio();
   if (typeof renderProductBuyerHistory === "function") renderProductBuyerHistory();
 };
 
-// Auto-categorize new/bulk products & sync targetProfitPctInput in voice owner purchase
-var _origBulkProdAudit = parseAndApplyBulkProductLines;
 parseAndApplyBulkProductLines = function(rawText) {
-  _origBulkProdAudit(rawText);
   var bd = getActiveBranchData();
+  var lines = String(rawText || "").split(/\r?\n/);
+  var updatedCount = 0;
+
+  lines.forEach(function(line) {
+    var trimmed = line.trim();
+    if (!trimmed || trimmed.length < 4) return;
+    if (/^(product\s*name|broker|purchasing|purchase\s*price|quantity|expiry|---|:---)/i.test(trimmed)) return;
+
+    var prodName = "", cost = 0, sellPrice = 0, qty = 10, unit = "pack", expDate = addDaysISO(180);
+    var parts = trimmed.indexOf("|") !== -1 ? trimmed.split("|").map(function(p) { return p.trim(); }) : null;
+
+    if (parts && parts.length >= 4) {
+      prodName = toCleanEnglish(parts[0]);
+      cost = parseFloat(String(parts[1]).replace(/[^\d\.]/g, "")) || 0;
+      if (parts.length >= 6) {
+        sellPrice = parseFloat(String(parts[2]).replace(/[^\d\.]/g, "")) || 0;
+        var q6 = String(parts[4]).match(/(\d+(?:\.\d+)?)\s*([a-zA-Z]+)?/);
+        if (q6) { qty = parseFloat(q6[1]) || 10; unit = q6[2] || "pack"; }
+        expDate = String(parts[5]).replace(/\//g, "-");
+      } else if (parts.length === 5) {
+        sellPrice = parseFloat(String(parts[2]).replace(/[^\d\.]/g, "")) || 0;
+        var q5 = String(parts[3]).match(/(\d+(?:\.\d+)?)\s*([a-zA-Z]+)?/);
+        if (q5) { qty = parseFloat(q5[1]) || 10; unit = q5[2] || "pack"; }
+        expDate = String(parts[4]).replace(/\//g, "-");
+      } else {
+        var q4 = String(parts[2]).match(/(\d+(?:\.\d+)?)\s*([a-zA-Z]+)?/);
+        if (q4) { qty = parseFloat(q4[1]) || 10; unit = q4[2] || "pack"; }
+        expDate = String(parts[3]).replace(/\//g, "-");
+      }
+    } else {
+      // OCR / free-form fallback
+      var cl = trimmed.replace(/\t/g, " ");
+      var isoM = cl.match(/\b(20\d{2}[-\/]\d{1,2}[-\/]\d{1,2})\b/);
+      if (isoM) { expDate = isoM[1].replace(/\//g, "-"); cl = cl.replace(isoM[0], " "); }
+      var qf = cl.match(/\b(\d+(?:\.\d+)?)\s*(kg|kilo|l|litre|pack|packet|pcs|dozen|bori|peti|bundle)\b/i);
+      if (qf) { qty = parseFloat(qf[1]) || 10; unit = qf[2]; cl = cl.replace(qf[0], " "); }
+      var cf = cl.match(/(?:₹|rs\.?)?\s*(\d+(?:\.\d+)?)/i);
+      if (cf) { cost = parseFloat(cf[1]) || 0; cl = cl.replace(cf[0], " "); }
+      prodName = toCleanEnglish(cl.replace(/[^a-zA-Z0-9\s\(\)\/\-\.&']/g, " ").replace(/\s+/g, " ").trim());
+    }
+
+    if (!prodName || prodName.length < 2) return;
+    if (!sellPrice && cost > 0) sellPrice = Math.round(cost * 1.2);
+
+    var existing = bd.inventory.filter(function(x) { return x.name.toLowerCase() === prodName.toLowerCase(); })[0];
+    if (!existing) {
+      var catMatch = (typeof INDIAN_MARKET_CATALOG !== "undefined")
+        ? INDIAN_MARKET_CATALOG.filter(function(c) { return c.name.toLowerCase() === prodName.toLowerCase(); })[0]
+        : null;
+      existing = {
+        id: Date.now() + Math.floor(Math.random() * 100000),
+        name: catMatch ? catMatch.name : toTitleCase(prodName),
+        brand: catMatch ? catMatch.brand : "General",
+        family: prodName.toLowerCase(),
+        category: autoDetectProductCategory(prodName, catMatch ? catMatch.category : "Grocery"),
+        unit: unit, marketPrice: sellPrice, price: sellPrice, cost: cost,
+        aliases: catMatch ? catMatch.aliases.slice() : [prodName.toLowerCase()],
+        batches: [], soldQty: 0
+      };
+      bd.inventory.push(existing);
+    } else {
+      if (cost > 0) existing.cost = cost;
+      if (sellPrice > 0) { existing.price = sellPrice; existing.marketPrice = sellPrice; }
+      if (unit) existing.unit = unit;
+    }
+
+    existing.batches = existing.batches || [];
+    existing.batches.push({
+      batchId: "B" + (existing.batches.length + 1), qty: qty,
+      cost: cost > 0 ? cost : Number(existing.cost || 0),
+      price: sellPrice > 0 ? sellPrice : Number(existing.price || 0),
+      expiryDate: expDate, addedDate: todayISO()
+    });
+    updatedCount++;
+  });
+
   ensureBranchSchemaIntegrity(bd);
-  saveState();
-  renderAll();
+  saveState(); renderAll();
+  var st = document.getElementById("unifiedUploadStatus");
+  if (st) {
+    st.style.display = "block";
+    st.innerHTML = updatedCount > 0
+      ? '✅ <strong>' + updatedCount + ' Products Updated!</strong> Purchase Rate, Selling Price, Margin, Stock & Expiry synced.'
+      : '⚠️ Koi valid product row nahi mili.';
+  }
 };
 
-var _origOwnerPurchaseAudit = tryHandleOwnerStockPurchase;
+// Fix voice profit % input ID bug (globalProfitPct -> targetProfitPctInput)
+var _origOwnerPurchaseFix = tryHandleOwnerStockPurchase;
 tryHandleOwnerStockPurchase = function(rawText, bd) {
   var lower = toCleanEnglish(rawText).toLowerCase();
   var isOwnerBuy = /\b(purchased|kharida|khareeda|kharide|kharidi|stock\s*add|add\s*stock|maine\s+.*?\b(?:bori|peti|bundle|carton|pack|packet|kg|kilo|litre|l)\b)\b/i.test(lower);
@@ -6656,82 +6695,48 @@ tryHandleOwnerStockPurchase = function(rawText, bd) {
     if (typeof applyGlobalProfitRule === "function") applyGlobalProfitRule(pctVal);
     return true;
   }
-  var res = _origOwnerPurchaseAudit(rawText, bd);
+  var res = _origOwnerPurchaseFix(rawText, bd);
   if (res) {
     ensureBranchSchemaIntegrity(bd);
     if (profitMatch) {
       var gInp = document.getElementById("targetProfitPctInput");
       if (gInp) gInp.value = parseFloat(profitMatch[1]) || "";
     }
-    saveState();
-    renderAll();
+    saveState(); renderAll();
   }
   return res;
 };
 
-// 8. Fix upsertCustomerCRM to preserve historical lastVisit dates
-upsertCustomerCRM = function(bd, name, phone, amt, visitDate) {
-  if (!name || name === "Walk-in Customer" || name === "Credit Customer") return;
-  ensureBranchSchemaIntegrity(bd);
-  var vDate = visitDate || todayISO();
-  var c = bd.customers.filter(function(x) { return (phone && x.phone === phone) || x.name.toLowerCase() === name.toLowerCase(); })[0];
-  if (c) {
-    if (phone && !c.phone) c.phone = phone;
-    c.visits = Number(c.visits || 0) + 1;
-    c.totalSpend = Number(c.totalSpend || 0) + Number(amt || 0);
-    if (!c.lastVisit || vDate > c.lastVisit) c.lastVisit = vDate;
-  } else {
-    bd.customers.unshift({ id: Date.now() + Math.floor(Math.random() * 999), name: name, phone: phone || "", visits: 1, totalSpend: Number(amt || 0), lastVisit: vDate });
-  }
-};
-
-// 9. Customer Diary Importer (Photo OCR + Ctrl+V + Past Dates 1mo–1yr+ + Chronological Paid/Unpaid Sync)
+// 10. Bulletproof Customer Diary Importer (Past Dates + Times + Ctrl+V Guard)
 function parseFlexiblePastDate(text) {
   var s = String(text || "");
   var months = { jan:1, january:1, feb:2, february:2, mar:3, march:3, apr:4, april:4, may:5, jun:6, june:6, jul:7, july:7, aug:8, august:8, sep:9, sept:9, september:9, oct:10, october:10, nov:11, november:11, dec:12, december:12 };
   var pad = function(n) { return String(n).padStart(2, "0"); };
-
   var m1 = s.match(/\b(20\d{2})[-\/\.](\d{1,2})[-\/\.](\d{1,2})\b/);
   if (m1) return { iso: m1[1] + "-" + pad(m1[2]) + "-" + pad(m1[3]), raw: m1[0] };
-
   var m2 = s.match(/\b(\d{1,2})[-\/\.](\d{1,2})[-\/\.](20\d{2})\b/);
   if (m2) return { iso: m2[3] + "-" + pad(m2[2]) + "-" + pad(m2[1]), raw: m2[0] };
-
   var m3 = s.match(/\b(\d{1,2})[-\/](\d{1,2})[-\/](\d{2})\b/);
   if (m3) return { iso: "20" + m3[3] + "-" + pad(m3[2]) + "-" + pad(m3[1]), raw: m3[0] };
-
   var m4 = s.match(/\b(\d{1,2})\s+(jan|january|feb|february|mar|march|apr|april|may|jun|june|jul|july|aug|august|sep|sept|september|oct|october|nov|november|dec|december)[,\s]+(20\d{2}|\d{2})\b/i);
-  if (m4) {
-    var yr4 = m4[3].length === 2 ? ("20" + m4[3]) : m4[3];
-    return { iso: yr4 + "-" + pad(months[m4[2].toLowerCase()]) + "-" + pad(m4[1]), raw: m4[0] };
-  }
-
-  var m5 = s.match(/\b(jan|january|feb|february|mar|march|apr|april|may|jun|june|jul|july|aug|august|sep|sept|september|oct|october|nov|november|dec|december)\s+(\d{1,2})[,\s]+(20\d{2}|\d{2})\b/i);
-  if (m5) {
-    var yr5 = m5[3].length === 2 ? ("20" + m5[3]) : m5[3];
-    return { iso: yr5 + "-" + pad(months[m5[1].toLowerCase()]) + "-" + pad(m5[2]), raw: m5[0] };
-  }
-
+  if (m4) return { iso: (m4[3].length === 2 ? "20" + m4[3] : m4[3]) + "-" + pad(months[m4[2].toLowerCase()]) + "-" + pad(m4[1]), raw: m4[0] };
   var relM = s.match(/\b(\d+)\s*(month|months|mahine|mahina|year|years|saal|sal)\s*(?:ago|pehle|pahle|back)\b/i);
   if (relM) {
-    var d = new Date();
-    var num = parseInt(relM[1], 10) || 1;
+    var d = new Date(), num = parseInt(relM[1], 10) || 1;
     if (/year|saal|sal/i.test(relM[2])) d.setFullYear(d.getFullYear() - num);
     else d.setMonth(d.getMonth() - num);
-    return { iso: d.toISOString().split("T")[0], raw: relM[0] };
+    return { iso: toLocalISO(d), raw: relM[0] };
   }
   return null;
 }
 
-// Guard Ctrl+V image paste strictly to active Products tab
 document.addEventListener("paste", function(e) {
   var prodTab = document.getElementById("tab-products");
   if (!prodTab || !prodTab.classList.contains("active")) return;
   var items = (e.clipboardData || (e.originalEvent && e.originalEvent.clipboardData) || {}).items || [];
   for (var i = 0; i < items.length; i++) {
     if (items[i].type && items[i].type.indexOf("image") !== -1) {
-      e.preventDefault();
-      e.stopImmediatePropagation();
+      e.preventDefault(); e.stopImmediatePropagation();
       var file = items[i].getAsFile();
       if (file) handleUnifiedUploadFile(file, window._activeUploadMode || "diary");
       return;
@@ -6743,7 +6748,6 @@ parseAndImportCustomerDiary = function(rawText) {
   var bd = getActiveBranchData();
   ensureBranchSchemaIntegrity(bd);
   bd.transactions = bd.transactions || [];
-
   var lines = String(rawText || "").split(/\r?\n/);
   var parsedRows = [];
 
@@ -6752,17 +6756,10 @@ parseAndImportCustomerDiary = function(rawText) {
     if (!trimmed || trimmed.length < 5) return;
     if (/^(date|customer|phone|items|amount|type|---|:---)/i.test(trimmed)) return;
 
-    var parts = trimmed.indexOf("|") !== -1
-      ? trimmed.split("|").map(function(p) { return p.trim(); })
+    var parts = trimmed.indexOf("|") !== -1 ? trimmed.split("|").map(function(p) { return p.trim(); })
       : (trimmed.indexOf("\t") !== -1 ? trimmed.split("\t").map(function(p) { return p.trim(); }) : null);
 
-    var entryDate = todayISO();
-    var entryTime = getCurrentTime();
-    var customerName = "Walk-in Customer";
-    var phoneNum = "";
-    var itemsStr = "";
-    var totalAmt = 0;
-    var txType = "Cash";
+    var entryDate = todayISO(), entryTime = getCurrentTime(), customerName = "Walk-in Customer", phoneNum = "", itemsStr = "", totalAmt = 0, txType = "Cash";
 
     if (parts && parts.length >= 4) {
       var lastCol = parts[parts.length - 1].toLowerCase();
@@ -6778,7 +6775,7 @@ parseAndImportCustomerDiary = function(rawText) {
         else if (/^(?:\+91[\-\s]?)?\d{10}$/.test(col.replace(/\s+/g, ""))) phoneNum = col.replace(/\s+/g, "");
         else if (/^(?:₹|rs\.?)?\s*\d+(?:\.\d+)?$/i.test(col) && cIdx >= parts.length - 3) totalAmt = parseFloat(col.replace(/[^\d\.]/g, "")) || 0;
         else if (cIdx === parts.length - 1 && /^(udhari|udhar|credit|pending|unpaid|baaki|baki|paid|cleared|settled|jama|cash|upi|online)$/i.test(col)) {}
-        else if (customerName === "Walk-in Customer" && /^[a-zA-Z\s\.]{2,40}$/.test(col) && !/cleared|paid|entry|udhari|settled/i.test(col)) customerName = toTitleCase(col);
+        else if (customerName === "Walk-in Customer" && /^[a-zA-Z\s\-\.]{2,40}$/.test(col) && !/cleared|paid|entry|udhari|settled/i.test(col)) customerName = toTitleCase(col);
         else if (!itemsStr) itemsStr = col;
       });
     } else {
@@ -6789,45 +6786,29 @@ parseAndImportCustomerDiary = function(rawText) {
       if (tmM) { entryTime = tmM[1].toUpperCase(); work = work.replace(tmM[0], " "); }
       var phM = work.match(/\b(\d{10})\b/);
       if (phM) { phoneNum = phM[1]; work = work.replace(phM[0], " "); }
-
-      var isCleared = /\b(cleared|settled|udhari\s*paid|paid\s*udhari)\b/i.test(work);
-      if (isCleared) txType = "Paid";
+      var isClr = /\b(cleared|settled|udhari\s*paid|paid\s*udhari)\b/i.test(work);
+      if (isClr) txType = "Paid";
       else if (/\b(udhari|udhar|credit|baaki|baki|pending|unpaid)\b/i.test(work)) txType = "Udhari";
-      else if (/\b(paid|cash|upi)\b/i.test(work)) txType = "Cash";
-
       var amtMatches = work.match(/(?:₹|rs\.?)?\s*(\d+(?:\.\d+)?)/gi);
       if (amtMatches && amtMatches.length) totalAmt = parseFloat(amtMatches[amtMatches.length - 1].replace(/[^\d\.]/g, "")) || 0;
-
       var poFree = (typeof parseMultiItemOrder === "function") ? parseMultiItemOrder(work, bd) : { customer: "", rows: [] };
       if (poFree.customer && poFree.customer !== "Walk-in Customer") customerName = poFree.customer;
-      else {
-        var dynC = (typeof extractDynamicCustomerName === "function") ? extractDynamicCustomerName(work, bd) : "";
-        if (dynC) customerName = dynC;
-      }
-
-      if (isCleared) itemsStr = "Udhari Cleared (Paid)";
-      else if (poFree.rows && poFree.rows.length) itemsStr = poFree.rows.map(function(r) { return (r.weightDisplay !== "0" ? r.weightDisplay : r.packDisplay) + " " + r.name; }).join(", ");
-      else itemsStr = work.replace(/\b(udhari|udhar|credit|pending|unpaid|paid|cash|upi)\b/gi, "").replace(/\d+/g, "").replace(/\s+/g, " ").trim() || "Register Entry";
+      itemsStr = isClr ? "Udhari Cleared (Paid)" : (poFree.rows && poFree.rows.length
+        ? poFree.rows.map(function(r) { return (r.weightDisplay !== "0" ? r.weightDisplay : r.packDisplay) + " " + r.name; }).join(", ")
+        : "Register Entry");
     }
 
     if (totalAmt <= 0) return;
     parsedRows.push({
-      entryDate: entryDate,
-      entryTime: entryTime,
-      customerName: customerName,
-      phoneNum: phoneNum,
-      itemsStr: itemsStr || "Register Entry",
-      totalAmt: totalAmt,
-      txType: txType,
+      entryDate: entryDate, entryTime: entryTime, customerName: customerName, phoneNum: phoneNum,
+      itemsStr: itemsStr || "Register Entry", totalAmt: totalAmt, txType: txType,
       isSettlement: /cleared|settled/i.test(itemsStr) || (txType === "Paid" && !/\d/.test(itemsStr))
     });
   });
 
-  // Sort oldest first so past Udhari is recorded before later Paid entries clear it
   parsedRows.sort(function(a, b) {
     if (a.entryDate !== b.entryDate) return a.entryDate.localeCompare(b.entryDate);
-    if (a.isSettlement !== b.isSettlement) return a.isSettlement ? 1 : -1;
-    return 0;
+    return a.isSettlement === b.isSettlement ? 0 : (a.isSettlement ? 1 : -1);
   });
 
   var importedCount = 0;
@@ -6847,30 +6828,20 @@ parseAndImportCustomerDiary = function(rawText) {
 
     var profitAmt = row.isSettlement ? 0 : Math.max(0, row.totalAmt - costTotal);
     var txId = Date.now() + idx * 10 + Math.floor(Math.random() * 9);
-
-    bd.transactions.unshift({
-      id: txId,
-      branch: accountState.activeBranch,
-      dateStr: row.entryDate,
-      date: row.entryDate,
-      time: row.entryTime,
-      customer: row.customerName,
-      phone: row.phoneNum,
-      items: row.itemsStr,
+    var txObj = {
+      id: txId, branch: accountState.activeBranch, dateStr: row.entryDate, date: row.entryDate, time: row.entryTime,
+      customer: row.customerName, phone: row.phoneNum, items: row.itemsStr,
       type: row.txType === "Udhari" ? "Udhari" : (row.isSettlement ? "Paid" : "Cash"),
-      amount: row.totalAmt,
-      baseAmount: row.totalAmt,
-      discount: 0,
-      lineItems: lineItems,
-      costTotal: costTotal,
-      profit: profitAmt,
-      source: "Customer Diary Import"
-    });
+      amount: row.totalAmt, baseAmount: row.totalAmt, discount: 0,
+      lineItems: lineItems, costTotal: costTotal, profit: profitAmt, source: "Customer Diary Import"
+    };
+    bd.transactions.unshift(txObj);
 
     if (row.txType === "Udhari") {
       var uKey = Object.keys(bd.udhari).filter(function(k) { return k.toLowerCase() === row.customerName.toLowerCase(); })[0] || row.customerName;
-      if (!bd.udhari[uKey]) bd.udhari[uKey] = { amount: 0, dueDate: "", phone: row.phoneNum };
+      if (!bd.udhari[uKey]) bd.udhari[uKey] = { amount: 0, dueDate: "", phone: row.phoneNum, updatedAt: getTxEpochMs(txObj) };
       bd.udhari[uKey].amount = Number(bd.udhari[uKey].amount || 0) + row.totalAmt;
+      bd.udhari[uKey].updatedAt = Math.max(Number(bd.udhari[uKey].updatedAt || 0), getTxEpochMs(txObj));
       if (row.phoneNum) bd.udhari[uKey].phone = row.phoneNum;
     } else if (row.isSettlement) {
       var cKey = Object.keys(bd.udhari).filter(function(k) { return k.toLowerCase() === row.customerName.toLowerCase(); })[0];
@@ -6879,370 +6850,71 @@ parseAndImportCustomerDiary = function(rawText) {
         if (bd.udhari[cKey].amount === 0) delete bd.udhari[cKey];
       }
     }
-
-    if (row.customerName !== "Walk-in Customer") {
-      upsertCustomerCRM(bd, row.customerName, row.phoneNum, row.isSettlement ? 0 : row.totalAmt, row.entryDate);
-    }
+    if (row.customerName !== "Walk-in Customer") upsertCustomerCRM(bd, row.customerName, row.phoneNum, row.isSettlement ? 0 : row.totalAmt, row.entryDate);
     importedCount++;
   });
 
-  saveState();
-  renderAll();
-  if (typeof syncKhataToWhatsAppBox === "function") syncKhataToWhatsAppBox();
-
+  saveState(); renderAll();
   var st = document.getElementById("unifiedUploadStatus");
   if (st) {
     st.style.display = "block";
     st.innerHTML = importedCount > 0
-      ? '✅ <strong>' + importedCount + ' Customer Diary Entries Imported!</strong> Dates, times, profit graphs & active unpaid Udhari synced.'
-      : '⚠️ Koi valid diary entry read nahi ho payi. Saaf photo lein ya format check karein: <code>Date | Time | Customer | Phone | Items | Amount | Cash/Udhari</code>';
+      ? '✅ <strong>' + importedCount + ' Customer Diary Entries Imported!</strong> Newest-first Khata, Udhari & Reports synced.'
+      : '⚠️ Koi valid diary entry nahi mili.';
   }
 };
 
-// 10. ACCURATE DATE-WISE BAR CHART (DAILY = LAST 7 DAYS, MONTHLY & ANNUAL WITH EXPENSES DEDUCTED)
-var _origRenderReportsAudit = renderReportsTab;
-renderReportsTab = function() {
-  _origRenderReportsAudit();
-  var m = computeMetrics();
-  var tf = accountState.currentTimeFrame || "daily";
-  var bars = [];
-
-  if (tf === "daily") {
-    var dNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-    for (var offset = -6; offset <= 0; offset++) {
-      var iso = addDaysISO(offset);
-      var dt = new Date(iso + "T00:00:00");
-      var lbl = offset === 0 ? (dNames[dt.getDay()] + " (Today)") : dNames[dt.getDay()];
-      var sTot = 0, pTot = 0, eTot = 0;
-      (m.branchTxs || []).forEach(function(tx) {
-        if ((tx.dateStr || tx.date) === iso) {
-          if (tx.type !== "Paid") sTot += Number(tx.amount || 0);
-          pTot += Number(tx.profit || 0);
-        }
-      });
-      (m.expenses || []).forEach(function(e) {
-        if ((e.dateStr || todayISO()) === iso) eTot += Number(e.amount || 0);
-      });
-      bars.push({ key: lbl, sales: sTot, profit: pTot - eTot });
-    }
-  } else if (tf === "monthly") {
-    var mBuckets = {};
-    (m.branchTxs || []).forEach(function(tx) {
-      var ym = String(tx.dateStr || tx.date || todayISO()).slice(0, 7);
-      if (!mBuckets[ym]) mBuckets[ym] = { sales: 0, profit: 0, exp: 0 };
-      if (tx.type !== "Paid") mBuckets[ym].sales += Number(tx.amount || 0);
-      mBuckets[ym].profit += Number(tx.profit || 0);
-    });
-    (m.expenses || []).forEach(function(e) {
-      var ym = String(e.dateStr || todayISO()).slice(0, 7);
-      if (!mBuckets[ym]) mBuckets[ym] = { sales: 0, profit: 0, exp: 0 };
-      mBuckets[ym].exp += Number(e.amount || 0);
-    });
-    var mKeys = Object.keys(mBuckets).sort();
-    if (mKeys.length) {
-      bars = mKeys.slice(-12).map(function(ym) {
-        var dt = new Date(ym + "-01T00:00:00");
-        var lbl = isNaN(dt.getTime()) ? ym : dt.toLocaleDateString("en-IN", { month: "short", year: "2-digit" });
-        return { key: lbl, sales: mBuckets[ym].sales, profit: mBuckets[ym].profit - mBuckets[ym].exp };
-      });
-    }
-  } else if (tf === "annual") {
-    var yBuckets = {};
-    (m.branchTxs || []).forEach(function(tx) {
-      var yr = String(tx.dateStr || tx.date || todayISO()).slice(0, 4);
-      if (!yBuckets[yr]) yBuckets[yr] = { sales: 0, profit: 0, exp: 0 };
-      if (tx.type !== "Paid") yBuckets[yr].sales += Number(tx.amount || 0);
-      yBuckets[yr].profit += Number(tx.profit || 0);
-    });
-    (m.expenses || []).forEach(function(e) {
-      var yr = String(e.dateStr || todayISO()).slice(0, 4);
-      if (!yBuckets[yr]) yBuckets[yr] = { sales: 0, profit: 0, exp: 0 };
-      yBuckets[yr].exp += Number(e.amount || 0);
-    });
-    var yKeys = Object.keys(yBuckets).sort();
-    if (yKeys.length) {
-      bars = yKeys.map(function(yr) {
-        return { key: yr, sales: yBuckets[yr].sales, profit: yBuckets[yr].profit - yBuckets[yr].exp };
-      });
-    }
-  }
-
-  if (!bars.length) return;
-  var maxV = 100;
-  bars.forEach(function(b) { maxV = Math.max(maxV, b.sales, Math.abs(b.profit)); });
-  var colW = 86, svgW = Math.max(420, bars.length * colW + 24);
-  var svg = '<svg viewBox="0 0 ' + svgW + ' 200" style="width:100%;max-height:215px;">';
-  bars.forEach(function(b, i) {
-    var x = 16 + i * colW;
-    var sH = b.sales > 0 ? Math.max(10, Math.round((b.sales / maxV) * 130)) : 4;
-    var pVal = b.profit;
-    var pH = Math.abs(pVal) > 0 ? Math.max(10, Math.round((Math.abs(pVal) / maxV) * 130)) : 4;
-    var pColor = pVal < 0 ? "#dc2626" : "#16a34a";
-    svg += '<g>' +
-      '<rect x="' + x + '" y="' + (155 - sH) + '" width="22" height="' + sH + '" rx="4" fill="#0d9488"></rect>' +
-      '<text x="' + (x + 11) + '" y="' + (149 - sH) + '" text-anchor="middle" font-size="9" font-weight="700" fill="#0f172a">₹' + b.sales + '</text>' +
-      '<rect x="' + (x + 25) + '" y="' + (155 - pH) + '" width="22" height="' + pH + '" rx="4" fill="' + pColor + '"></rect>' +
-      '<text x="' + (x + 36) + '" y="' + (149 - pH) + '" text-anchor="middle" font-size="9" font-weight="700" fill="' + pColor + '">' + (pVal < 0 ? "-₹" : "₹") + Math.abs(pVal) + '</text>' +
-      '<text x="' + (x + 23) + '" y="176" text-anchor="middle" font-size="11" font-weight="700" fill="#334155">' + esc(b.key) + '</text>' +
-    '</g>';
-  });
-  svg += '<line x1="10" y1="155" x2="' + (svgW - 10) + '" y2="155" stroke="#cbd5e1" stroke-width="2"/></svg>';
-  document.getElementById("barChartContainer").innerHTML = svg;
-};
-
-// 11. MORNING BRIEF: CLEAN DAY & DATE BADGE + SILENT 24-HOUR AUTO-SWITCH
-var WEEKDAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-window._lastMorningBriefDate = todayISO();
-
-var _origRenderMorningBriefAudit = renderMorningBrief;
-renderMorningBrief = function() {
-  _origRenderMorningBriefAudit();
-  var now = new Date();
-  var dayIdx = (now.getDay() + briefDayOffset) % 7;
-  var badge = document.getElementById("briefDayBadge");
-  if (badge) {
-    badge.textContent = WEEKDAY_NAMES[dayIdx] + " • " + now.toLocaleDateString("en-IN", { day: "2-digit", month: "short" });
-  }
-};
-
-if (!window._morningBrief24hTimer) {
-  window._morningBrief24hTimer = setInterval(function() {
-    var cur = todayISO();
-    if (cur !== window._lastMorningBriefDate) {
-      window._lastMorningBriefDate = cur;
-      briefDayOffset = 0;
-      renderMorningBrief();
-    }
-  }, 60000);
-}
-
-// Initial clean sync
-ensureBranchSchemaIntegrity(getActiveBranchData());
-renderAll();
-
-  // === FINAL 2-BUG FIX: UDHARI DUE DATE VISIBILITY + DEALER STOCK RECEIVE SYNC ===
-var _origRenderConfirmItems = renderConfirmItemsTable;
-renderConfirmItemsTable = function() {
-  _origRenderConfirmItems();
-  if (typeof toggleConfirmDueDate === "function") toggleConfirmDueDate();
-};
-
-var _origRenderDealerHub = renderDealerHub;
-renderDealerHub = function() {
-  _origRenderDealerHub();
-  var bd = getActiveBranchData();
-  var dealerBox = document.getElementById("dealer-acceptance-list");
-  if (!dealerBox || !bd.dealerConfirmedOrders || !bd.dealerConfirmedOrders.length) return;
-
-  dealerBox.innerHTML = bd.dealerConfirmedOrders.map(function(d, idx) {
-    var received = d.status === "Received";
-    return '<div style="background:#ecfdf5; border:1px solid #a7f3d0; padding:10px 12px; border-radius:9px; display:flex; justify-content:space-between; align-items:center; gap:8px;">' +
-      '<div style="font-size:13px;"><strong>' + esc(d.item) + '</strong> (Qty: ' + d.qty + ')' +
-      '<div style="font-size:12px; color:#065f46;">Dealer: ' + esc(d.dealer) + '</div></div>' +
-      (received
-        ? '<span style="background:#10b981; color:#fff; padding:4px 9px; border-radius:6px; font-size:11px; font-weight:700;">✅ Stock Added</span>'
-        : '<button onclick="markDealerStockReceived(' + idx + ')" style="background:#0f766e; color:#fff; border:none; padding:6px 10px; border-radius:7px; font-size:11px; font-weight:700; cursor:pointer;">📦 Received (+Stock)</button>') +
-    '</div>';
-  }).join("");
-};
-
-function markDealerStockReceived(idx) {
-  var bd = getActiveBranchData();
-  var ord = bd.dealerConfirmedOrders && bd.dealerConfirmedOrders[idx];
-  if (!ord || ord.status === "Received") return;
-  ord.status = "Received";
-
-  var prod = (bd.inventory || []).filter(function(p) { return p.name.toLowerCase() === ord.item.toLowerCase(); })[0];
-  if (prod) {
-    prod.batches = prod.batches || [];
-    prod.batches.push({ batchId: "B" + (prod.batches.length + 1), qty: Number(ord.qty || 10), cost: Number(prod.cost || 0), price: Number(prod.price || 0), expiryDate: addDaysISO(180), addedDate: todayISO() });
-  }
-  saveState();
-  renderAll();
-  setAIResponse("📦 <strong>" + esc(ord.item) + "</strong> (+" + ord.qty + ") डीलर से रिसीव होकर Products स्टॉक में ऑटो-अपडेट हो गया!", []);
-}
-renderDealerHub();
-
-  // === COMPACT SCROLL BOXES FOR PRODUCTS & HOME TAB (WITH STICKY HEADERS) ===
-(function applyCompactScrollBoxes() {
-  if (!document.getElementById("bkScrollStyle")) {
-    var st = document.createElement("style");
-    st.id = "bkScrollStyle";
-    st.innerHTML =
-      ".bk-scroll-box { max-height: 360px; overflow-y: auto; overflow-x: auto; border: 1px solid #e2e8f0; border-radius: 10px; padding-right: 2px; }" +
-      ".bk-scroll-box-sm { max-height: 260px; overflow-y: auto; overflow-x: auto; border: 1px solid #e2e8f0; border-radius: 10px; padding-right: 2px; }" +
-      ".bk-scroll-list { max-height: 360px; overflow-y: auto; padding-right: 6px; }" +
-      ".bk-scroll-box table thead th, .bk-scroll-box-sm table thead th { position: sticky; top: 0; background: #f8fafc; z-index: 5; box-shadow: 0 1px 0 #e2e8f0; }" +
-      ".bk-scroll-box::-webkit-scrollbar, .bk-scroll-box-sm::-webkit-scrollbar, .bk-scroll-list::-webkit-scrollbar { width: 6px; height: 6px; }" +
-      ".bk-scroll-box::-webkit-scrollbar-thumb, .bk-scroll-box-sm::-webkit-scrollbar-thumb, .bk-scroll-list::-webkit-scrollbar-thumb { background: #94a3b8; border-radius: 999px; }";
-    document.head.appendChild(st);
-  }
-
-  // 1. Products Tab: Main Products Table & Buyer History
-  var invBody = document.getElementById("inventoryTableBody");
-  if (invBody && invBody.closest("div")) invBody.closest("div").classList.add("bk-scroll-box");
-
-  var histBody = document.getElementById("prodBuyerHistoryBody");
-  if (histBody && histBody.closest("div")) histBody.closest("div").classList.add("bk-scroll-box-sm");
-
-  // 2. Home Tab: Live Digital Khata & Customer Udhari Book
-  var ledBody = document.getElementById("ledgerBody");
-  if (ledBody && ledBody.closest("div")) ledBody.closest("div").classList.add("bk-scroll-box");
-
-  var udhList = document.getElementById("udhariList");
-  if (udhList) udhList.classList.add("bk-scroll-list");
-})();
-
-// === DYNAMIC TIMEFRAME SYNC FOR REPORTS (DAILY / MONTHLY / ANNUAL) ===
-var _origRenderReportsTimeSync = renderReportsTab;
-renderReportsTab = function() {
-  _origRenderReportsTimeSync();
-
-  var m = computeMetrics();
-  var tf = accountState.currentTimeFrame || "daily";
-  var today = todayISO();
-  var curMonth = today.slice(0, 7); // YYYY-MM
-  var curYear = today.slice(0, 4);  // YYYY
-
-  var periodLabel = tf === "daily" ? "Today" : (tf === "monthly" ? "This Month" : "This Year");
-
-  var matchDate = function(ds) {
-    var d = String(ds || today);
-    if (tf === "daily") return d === today;
-    if (tf === "monthly") return d.slice(0, 7) === curMonth;
-    return d.slice(0, 4) === curYear;
-  };
-
-  var pTxs = (m.branchTxs || []).filter(function(tx) { return matchDate(tx.dateStr || tx.date); });
-  var pExps = (m.expenses || []).filter(function(e) { return matchDate(e.dateStr); });
-
-  var pSales = 0, pCash = 0, pUdhari = 0, pGross = 0, pExpTotal = 0;
-  pTxs.forEach(function(tx) {
-    var amt = Number(tx.amount || 0);
-    if (tx.type !== "Paid") pSales += amt;
-    if (tx.type === "Cash" || tx.type === "Paid") pCash += amt;
-    if (tx.type === "Udhari") pUdhari += amt;
-    pGross += Number(tx.profit || 0);
-  });
-  pExps.forEach(function(e) { pExpTotal += Number(e.amount || 0); });
-
-  var pNet = pGross - pExpTotal;
-  var pMargin = pSales > 0 ? Math.round((pNet / pSales) * 100) : 0;
-  var isLoss = pNet < 0;
-
-  // 1. Update Top Profit/Loss Hero Box
-  var hero = document.getElementById("reportProfitHero");
-  var badge = document.getElementById("profitStatusVisualBadge");
-  var totEl = document.getElementById("summaryProfitTotal");
-  var expEl = document.getElementById("summaryProfitExplain");
-  var udhEl = document.getElementById("reportCompactUdhari");
-
-  if (hero) hero.classList.toggle("loss-mode", isLoss);
-  if (badge) {
-    badge.className = "badge " + (isLoss ? "b-red" : "b-green");
-    badge.textContent = isLoss
-      ? ("🔴 LOSS (" + periodLabel + ")")
-      : (pSales === 0 && pExpTotal === 0 ? ("⚪ NO SALES (" + periodLabel + ")") : ("🟢 PROFIT (" + periodLabel + ")"));
-  }
-  if (totEl) {
-    totEl.style.color = isLoss ? "var(--danger)" : "var(--success)";
-    totEl.textContent = (isLoss ? "−₹" : "₹") + Math.abs(pNet).toLocaleString("en-IN");
-  }
-  if (expEl) {
-    expEl.textContent = periodLabel + " — Sales ₹" + pSales.toLocaleString("en-IN") + " • Gross ₹" + pGross.toLocaleString("en-IN") + " • Expenses ₹" + pExpTotal.toLocaleString("en-IN") + " • Margin " + pMargin + "%";
-  }
-  if (udhEl) {
-    udhEl.textContent = "₹" + pUdhari.toLocaleString("en-IN");
-  }
-
-  // 2. Update Cash vs Udhari Donut Chart for Selected Timeframe
-  var donutEl = document.getElementById("donutChartContainer");
-  if (donutEl) {
-    var totFlow = pCash + pUdhari;
-    var cashPct = totFlow > 0 ? Math.round((pCash / totFlow) * 100) : 0;
-    var circ = 326.73, arc = (cashPct / 100) * circ;
-    donutEl.innerHTML =
-      '<svg width="142" height="142" viewBox="0 0 140 140">' +
-        '<circle cx="70" cy="70" r="52" fill="none" stroke="' + (totFlow > 0 ? "#dc2626" : "#e2e8f0") + '" stroke-width="18"></circle>' +
-        '<circle cx="70" cy="70" r="52" fill="none" stroke="#16a34a" stroke-width="18" stroke-dasharray="' + arc + ' ' + circ + '" transform="rotate(-90 70 70)"></circle>' +
-        '<text x="70" y="67" text-anchor="middle" font-size="16" font-weight="800" fill="#0f172a">' + (totFlow > 0 ? cashPct + "%" : "₹0") + '</text>' +
-        '<text x="70" y="83" text-anchor="middle" font-size="10" fill="#64748b">' + esc(periodLabel) + '</text>' +
-      '</svg>' +
-      '<div style="display:flex;flex-direction:column;gap:10px;">' +
-        '<div><span class="badge b-green">🟢 Cash / UPI (' + cashPct + '%)</span><div style="font-size:1.1rem;font-weight:800;color:var(--success);">₹' + pCash.toLocaleString("en-IN") + '</div></div>' +
-        '<div><span class="badge b-red">🔴 Udhari (' + (totFlow > 0 ? (100 - cashPct) : 0) + '%)</span><div style="font-size:1.1rem;font-weight:800;color:var(--danger);">₹' + pUdhari.toLocaleString("en-IN") + '</div></div>' +
-      '</div>';
-  }
-
-  // 3. Update Sold Products Breakdown for Selected Timeframe
-  var soldMap = {};
-  pTxs.forEach(function(tx) {
-    (tx.lineItems || []).forEach(function(li) {
-      if (!soldMap[li.name]) soldMap[li.name] = { name: li.name, qty: 0, unit: li.unit, rev: 0, profit: 0 };
-      soldMap[li.name].qty = +(soldMap[li.name].qty + li.qty).toFixed(2);
-      soldMap[li.name].rev += Math.round(li.qty * li.rate);
-      soldMap[li.name].profit += Math.round(li.qty * (li.rate - li.cost));
-    });
-  });
-  var soldList = Object.keys(soldMap).map(function(k) { return soldMap[k]; });
-  var soldBadge = document.getElementById("soldItemsCountBadge");
-  var soldBody = document.getElementById("soldItemsTableBody");
-  if (soldBadge) soldBadge.textContent = soldList.length + " products (" + periodLabel + ")";
-  if (soldBody) {
-    soldBody.innerHTML = soldList.length ? soldList.map(function(it) {
-      return '<tr><td><strong>' + esc(it.name) + '</strong></td><td>' + it.qty + ' ' + esc(it.unit) + '</td><td>₹' + it.rev + '</td><td><strong style="color:' + (it.profit >= 0 ? "var(--success)" : "var(--danger)") + ';">₹' + it.profit + '</strong></td></tr>';
-    }).join("") : '<tr><td colspan="4" style="text-align:center;color:var(--muted);">No products sold in ' + esc(periodLabel) + '.</td></tr>';
-  }
-};
-
-renderReportsTab();
-
-  // === FINAL UNIFIED REPORTS PATCH: MONTH/YEAR/DAY PICKER + NET UDHARI FIX + SCROLL BOXES ===
+// 11. SINGLE CONSOLIDATED REPORTS RENDERER (Replaces all 6 old stacked overrides!)
 function formatMonthYearLabel(ym) {
   var dt = new Date(ym + "-01T00:00:00");
   return isNaN(dt.getTime()) ? ym : dt.toLocaleDateString("en-IN", { month: "short", year: "numeric" });
 }
-
 function onReportPeriodChange(kind, val) {
   if (!accountState) return;
   if (kind === "daily") accountState.selectedReportDate = val || todayISO();
   else if (kind === "monthly") accountState.selectedReportMonth = val || todayISO().slice(0, 7);
   else if (kind === "annual") accountState.selectedReportYear = val || todayISO().slice(0, 4);
-  saveState();
-  renderReportsTab();
+  saveState(); renderReportsTab();
 }
 
-function ensureReportPeriodPickerUI() {
-  var timeDailyBtn = document.getElementById("time-daily");
-  if (!timeDailyBtn || document.getElementById("reportPeriodPickerWrap")) return;
-  var modeGroup = timeDailyBtn.parentElement;
-  if (!modeGroup || !modeGroup.parentElement) return;
+function setupCleanReportsHeroLayout() {
+  var hero = document.getElementById("reportProfitHero");
+  var timeDaily = document.getElementById("time-daily");
+  if (!hero || !timeDaily || document.getElementById("bkReportTimeStrip")) return;
 
-  var wrap = document.createElement("div");
-  wrap.id = "reportPeriodPickerWrap";
-  wrap.style.cssText = "display:flex;align-items:center;gap:6px;";
-  wrap.innerHTML =
+  var modeGroup = timeDaily.parentElement;
+  var strip = document.createElement("div");
+  strip.id = "bkReportTimeStrip";
+  strip.className = "bk-rep-time-strip";
+  strip.appendChild(modeGroup);
+
+  var pickerWrap = document.createElement("div");
+  pickerWrap.id = "reportPeriodPickerWrap";
+  pickerWrap.style.cssText = "display:flex;align-items:center;gap:6px;";
+  pickerWrap.innerHTML =
     '<input type="date" id="reportDateSelect" style="display:none;padding:6px 9px;font-size:0.8rem;font-weight:700;background:#fff;" onchange="onReportPeriodChange(\'daily\', this.value)" />' +
     '<select id="reportMonthSelect" style="display:none;padding:6px 10px;font-size:0.8rem;font-weight:700;background:#fff;" onchange="onReportPeriodChange(\'monthly\', this.value)"></select>' +
     '<select id="reportYearSelect" style="display:none;padding:6px 10px;font-size:0.8rem;font-weight:700;background:#fff;" onchange="onReportPeriodChange(\'annual\', this.value)"></select>';
+  strip.appendChild(pickerWrap);
 
-  modeGroup.parentElement.appendChild(wrap);
+  hero.parentNode.insertBefore(strip, hero.nextSibling);
 }
 
-var _origRenderReportsFinalUnified = renderReportsTab;
 renderReportsTab = function() {
-  _origRenderReportsFinalUnified();
-  ensureReportPeriodPickerUI();
-
+  setupCleanReportsHeroLayout();
   var m = computeMetrics();
+  var bd = getActiveBranchData();
   var tf = accountState.currentTimeFrame || "daily";
   var today = todayISO();
+  ["daily", "monthly", "annual"].forEach(function(x) {
+    var b = document.getElementById("time-" + x);
+    if (b) b.classList.toggle("active", x === tf);
+  });
 
-  // Build available Months & Years from live transactions + expenses
+  // Available months & years
   var monthSet = {}, yearSet = {};
   monthSet[today.slice(0, 7)] = true;
   yearSet[today.slice(0, 4)] = true;
-
   (m.branchTxs || []).forEach(function(tx) {
     var ds = String(tx.dateStr || tx.date || today);
     if (ds.length >= 7) monthSet[ds.slice(0, 7)] = true;
@@ -7253,40 +6925,26 @@ renderReportsTab = function() {
     if (ds.length >= 7) monthSet[ds.slice(0, 7)] = true;
     if (ds.length >= 4) yearSet[ds.slice(0, 4)] = true;
   });
-
   var availMonths = Object.keys(monthSet).sort().reverse();
   var availYears = Object.keys(yearSet).sort().reverse();
-
   var selDate = accountState.selectedReportDate || today;
   var selMonth = (accountState.selectedReportMonth && monthSet[accountState.selectedReportMonth]) ? accountState.selectedReportMonth : availMonths[0];
   var selYear = (accountState.selectedReportYear && yearSet[accountState.selectedReportYear]) ? accountState.selectedReportYear : availYears[0];
 
-  // Toggle & Populate Period Picker Controls
   var dInp = document.getElementById("reportDateSelect");
   var mSel = document.getElementById("reportMonthSelect");
   var ySel = document.getElementById("reportYearSelect");
-
-  if (dInp) {
-    dInp.style.display = (tf === "daily") ? "inline-block" : "none";
-    dInp.value = selDate;
-  }
+  if (dInp) { dInp.style.display = (tf === "daily") ? "inline-block" : "none"; dInp.value = selDate; }
   if (mSel) {
     mSel.style.display = (tf === "monthly") ? "inline-block" : "none";
-    mSel.innerHTML = availMonths.map(function(ym) {
-      return '<option value="' + esc(ym) + '"' + (ym === selMonth ? ' selected' : '') + '>🗓️ ' + esc(formatMonthYearLabel(ym)) + '</option>';
-    }).join("");
+    mSel.innerHTML = availMonths.map(function(ym) { return '<option value="' + esc(ym) + '"' + (ym === selMonth ? ' selected' : '') + '>🗓️ ' + esc(formatMonthYearLabel(ym)) + '</option>'; }).join("");
   }
   if (ySel) {
     ySel.style.display = (tf === "annual") ? "inline-block" : "none";
-    ySel.innerHTML = availYears.map(function(yr) {
-      return '<option value="' + esc(yr) + '"' + (yr === selYear ? ' selected' : '') + '>📈 Year ' + esc(yr) + '</option>';
-    }).join("");
+    ySel.innerHTML = availYears.map(function(yr) { return '<option value="' + esc(yr) + '"' + (yr === selYear ? ' selected' : '') + '>📈 Year ' + esc(yr) + '</option>'; }).join("");
   }
 
-  var periodLabel = tf === "daily"
-    ? (selDate === today ? "Today" : formatDateShort(selDate))
-    : (tf === "monthly" ? formatMonthYearLabel(selMonth) : ("Year " + selYear));
-
+  var periodLabel = tf === "daily" ? (selDate === today ? "Today" : formatDateShort(selDate)) : (tf === "monthly" ? formatMonthYearLabel(selMonth) : ("Year " + selYear));
   var matchDate = function(ds) {
     var d = String(ds || today);
     if (tf === "daily") return d === selDate;
@@ -7296,7 +6954,6 @@ renderReportsTab = function() {
 
   var pTxs = (m.branchTxs || []).filter(function(tx) { return matchDate(tx.dateStr || tx.date); });
   var pExps = (m.expenses || []).filter(function(e) { return matchDate(e.dateStr); });
-
   var pSales = 0, pCash = 0, pUdhariRaw = 0, pPaidCleared = 0, pGross = 0, pExpTotal = 0;
   pTxs.forEach(function(tx) {
     var amt = Number(tx.amount || 0);
@@ -7308,58 +6965,121 @@ renderReportsTab = function() {
   });
   pExps.forEach(function(e) { pExpTotal += Number(e.amount || 0); });
 
-  // Net Pending Udhari (no double-counting cleared udhari)
   var netPeriodUdhari = Math.max(0, pUdhariRaw - pPaidCleared);
   var pNet = pGross - pExpTotal;
   var pMargin = pSales > 0 ? Math.round((pNet / pSales) * 100) : 0;
   var isLoss = pNet < 0;
 
-  // 1. Update Hero Profit / Loss Box with Clear Revenue vs Net Profit Distinction
+  // Hero Box
   var hero = document.getElementById("reportProfitHero");
   var badge = document.getElementById("profitStatusVisualBadge");
-  var totEl = document.getElementById("summaryProfitTotal");
-  var expEl = document.getElementById("summaryProfitExplain");
-  var udhEl = document.getElementById("reportCompactUdhari");
-
   if (hero) hero.classList.toggle("loss-mode", isLoss);
   if (badge) {
     badge.className = "badge " + (isLoss ? "b-red" : "b-green");
-    badge.textContent = isLoss
-      ? ("🔴 NET LOSS — " + periodLabel)
-      : (pSales === 0 && pExpTotal === 0 ? ("⚪ NO SALES — " + periodLabel) : ("🟢 NET PROFIT — " + periodLabel));
+    badge.textContent = isLoss ? ("🔴 NET LOSS — " + periodLabel) : (pSales === 0 && pExpTotal === 0 ? ("⚪ NO SALES — " + periodLabel) : ("🟢 NET PROFIT — " + periodLabel));
   }
-  if (totEl) {
-    totEl.style.color = isLoss ? "var(--danger)" : "var(--success)";
-    totEl.textContent = (isLoss ? "−₹" : "₹") + Math.abs(pNet).toLocaleString("en-IN");
-  }
-  if (expEl) {
-    expEl.textContent = periodLabel + " — Total Sales (Revenue): ₹" + pSales.toLocaleString("en-IN") + " • Gross Profit: ₹" + pGross.toLocaleString("en-IN") + " • Expenses: ₹" + pExpTotal.toLocaleString("en-IN") + " • Margin: " + pMargin + "%";
-  }
-  if (udhEl) {
-    udhEl.textContent = "₹" + netPeriodUdhari.toLocaleString("en-IN");
+  document.getElementById("summaryProfitTotal").style.color = isLoss ? "var(--danger)" : "var(--success)";
+  document.getElementById("summaryProfitTotal").textContent = (isLoss ? "−₹" : "₹") + Math.abs(pNet).toLocaleString("en-IN");
+  document.getElementById("summaryProfitExplain").textContent = periodLabel + " — Sales: ₹" + pSales.toLocaleString("en-IN") + " • Expenses: ₹" + pExpTotal.toLocaleString("en-IN") + " • Margin: " + pMargin + "%";
+  document.getElementById("reportCompactUdhari").textContent = "₹" + netPeriodUdhari.toLocaleString("en-IN");
+
+  // Expense list in drawer
+  document.getElementById("expenseList").innerHTML = m.expenses.length ? m.expenses.map(function(e) {
+    return '<div class="item-row" style="padding:6px 9px;"><div><strong>' + esc(e.title) + '</strong> <span class="badge b-amber">' + esc(e.category) + '</span></div><div><strong>₹' + e.amount + '</strong>' + (!isOverallView() ? ' <button class="btn-danger-soft" style="padding:3px 7px;" onclick="deleteExpense(' + e.id + ')">✕</button>' : '') + '</div></div>';
+  }).join("") : '<small style="color:var(--muted);">No expenses logged yet (₹0).</small>';
+
+  // IST-Accurate Bar Chart
+  var bars = [];
+  if (tf === "daily") {
+    var pts = selDate.split("-");
+    var anchorDt = (pts.length === 3) ? new Date(Number(pts[0]), Number(pts[1]) - 1, Number(pts[2])) : new Date();
+    var dNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+    for (var offset = -6; offset <= 0; offset++) {
+      var d = new Date(anchorDt.getFullYear(), anchorDt.getMonth(), anchorDt.getDate() + offset);
+      var iso = toLocalISO(d);
+      var dayLbl = dNames[d.getDay()] + " " + d.getDate();
+      if (iso === selDate) dayLbl = (iso === today) ? (dNames[d.getDay()] + " (Today)") : (dayLbl + " ★");
+      var sT = 0, pT = 0, eT = 0;
+      (m.branchTxs || []).forEach(function(tx) { if ((tx.dateStr || tx.date) === iso) { if (tx.type !== "Paid") sT += Number(tx.amount || 0); pT += Number(tx.profit || 0); } });
+      (m.expenses || []).forEach(function(e) { if ((e.dateStr || today) === iso) eT += Number(e.amount || 0); });
+      bars.push({ key: dayLbl, sales: sT, profit: pT - eT });
+    }
+  } else if (tf === "monthly") {
+    var mBuckets = {};
+    (m.branchTxs || []).forEach(function(tx) {
+      var ym = String(tx.dateStr || tx.date || today).slice(0, 7);
+      if (!mBuckets[ym]) mBuckets[ym] = { sales: 0, profit: 0, exp: 0 };
+      if (tx.type !== "Paid") mBuckets[ym].sales += Number(tx.amount || 0);
+      mBuckets[ym].profit += Number(tx.profit || 0);
+    });
+    (m.expenses || []).forEach(function(e) {
+      var ym = String(e.dateStr || today).slice(0, 7);
+      if (!mBuckets[ym]) mBuckets[ym] = { sales: 0, profit: 0, exp: 0 };
+      mBuckets[ym].exp += Number(e.amount || 0);
+    });
+    var mKeys = Object.keys(mBuckets).sort();
+    bars = (mKeys.length ? mKeys.slice(-12) : [today.slice(0, 7)]).map(function(ym) {
+      var b = mBuckets[ym] || { sales: 0, profit: 0, exp: 0 };
+      return { key: formatMonthYearLabel(ym), sales: b.sales, profit: b.profit - b.exp };
+    });
+  } else {
+    var yBuckets = {};
+    (m.branchTxs || []).forEach(function(tx) {
+      var yr = String(tx.dateStr || tx.date || today).slice(0, 4);
+      if (!yBuckets[yr]) yBuckets[yr] = { sales: 0, profit: 0, exp: 0 };
+      if (tx.type !== "Paid") yBuckets[yr].sales += Number(tx.amount || 0);
+      yBuckets[yr].profit += Number(tx.profit || 0);
+    });
+    (m.expenses || []).forEach(function(e) {
+      var yr = String(e.dateStr || today).slice(0, 4);
+      if (!yBuckets[yr]) yBuckets[yr] = { sales: 0, profit: 0, exp: 0 };
+      yBuckets[yr].exp += Number(e.amount || 0);
+    });
+    var yKeys = Object.keys(yBuckets).sort();
+    bars = (yKeys.length ? yKeys : [today.slice(0, 4)]).map(function(yr) {
+      var b = yBuckets[yr] || { sales: 0, profit: 0, exp: 0 };
+      return { key: yr, sales: b.sales, profit: b.profit - b.exp };
+    });
   }
 
-  // 2. Update Cash/UPI Collection vs Net Pending Udhari Donut Chart
-  var donutEl = document.getElementById("donutChartContainer");
-  if (donutEl) {
-    var totFlow = pCash + netPeriodUdhari;
-    var cashPct = totFlow > 0 ? Math.round((pCash / totFlow) * 100) : 0;
-    var udhPct = totFlow > 0 ? (100 - cashPct) : 0;
-    var circ = 326.73, arc = (cashPct / 100) * circ;
-    donutEl.innerHTML =
-      '<svg width="142" height="142" viewBox="0 0 140 140">' +
-        '<circle cx="70" cy="70" r="52" fill="none" stroke="' + (totFlow > 0 ? "#dc2626" : "#e2e8f0") + '" stroke-width="18"></circle>' +
-        '<circle cx="70" cy="70" r="52" fill="none" stroke="#16a34a" stroke-width="18" stroke-dasharray="' + arc + ' ' + circ + '" transform="rotate(-90 70 70)"></circle>' +
-        '<text x="70" y="67" text-anchor="middle" font-size="16" font-weight="800" fill="#0f172a">' + (totFlow > 0 ? cashPct + "%" : "₹0") + '</text>' +
-        '<text x="70" y="83" text-anchor="middle" font-size="9.5" fill="#64748b">Cash Share</text>' +
-      '</svg>' +
-      '<div style="display:flex;flex-direction:column;gap:10px;">' +
-        '<div><span class="badge b-green">🟢 Cash / UPI Collected (' + cashPct + '%)</span><div style="font-size:1.1rem;font-weight:800;color:var(--success);">₹' + pCash.toLocaleString("en-IN") + '</div><small style="color:var(--muted);font-size:0.72rem;">Total payment received (' + esc(periodLabel) + ')</small></div>' +
-        '<div><span class="badge b-red">🔴 Net Pending Udhari (' + udhPct + '%)</span><div style="font-size:1.1rem;font-weight:800;color:var(--danger);">₹' + netPeriodUdhari.toLocaleString("en-IN") + '</div><small style="color:var(--muted);font-size:0.72rem;">Unpaid credit balance (' + esc(periodLabel) + ')</small></div>' +
-      '</div>';
-  }
+  var maxV = 100;
+  bars.forEach(function(b) { maxV = Math.max(maxV, b.sales, Math.abs(b.profit)); });
+  var colW = 86, svgW = Math.max(420, bars.length * colW + 24);
+  var svg = '<svg viewBox="0 0 ' + svgW + ' 200" style="width:100%;max-height:215px;">';
+  bars.forEach(function(b, i) {
+    var x = 16 + i * colW;
+    var sH = b.sales > 0 ? Math.max(10, Math.round((b.sales / maxV) * 130)) : 4;
+    var pVal = b.profit, pH = Math.abs(pVal) > 0 ? Math.max(10, Math.round((Math.abs(pVal) / maxV) * 130)) : 4;
+    var pColor = pVal < 0 ? "#dc2626" : "#16a34a";
+    svg += '<g>' +
+      '<rect x="' + x + '" y="' + (155 - sH) + '" width="22" height="' + sH + '" rx="4" fill="#0d9488"></rect>' +
+      '<text x="' + (x + 11) + '" y="' + (149 - sH) + '" text-anchor="middle" font-size="9" font-weight="700" fill="#0f172a">₹' + b.sales + '</text>' +
+      '<rect x="' + (x + 25) + '" y="' + (155 - pH) + '" width="22" height="' + pH + '" rx="4" fill="' + pColor + '"></rect>' +
+      '<text x="' + (x + 36) + '" y="' + (149 - pH) + '" text-anchor="middle" font-size="9" font-weight="700" fill="' + pColor + '">' + (pVal < 0 ? "-₹" : "₹") + Math.abs(pVal) + '</text>' +
+      '<text x="' + (x + 23) + '" y="176" text-anchor="middle" font-size="10.5" font-weight="700" fill="#334155">' + esc(b.key) + '</text>' +
+    '</g>';
+  });
+  svg += '<line x1="10" y1="155" x2="' + (svgW - 10) + '" y2="155" stroke="#cbd5e1" stroke-width="2"/></svg>';
+  document.getElementById("barChartContainer").innerHTML = svg;
 
-  // 3. Update Sold Products Breakdown for Selected Day / Month / Year
+  // Donut Chart
+  var totFlow = pCash + netPeriodUdhari;
+  var cashPct = totFlow > 0 ? Math.round((pCash / totFlow) * 100) : 0;
+  var udhPct = totFlow > 0 ? (100 - cashPct) : 0;
+  var circ = 326.73, arc = (cashPct / 100) * circ;
+  document.getElementById("donutChartContainer").innerHTML =
+    '<svg width="136" height="136" viewBox="0 0 140 140">' +
+      '<circle cx="70" cy="70" r="52" fill="none" stroke="' + (totFlow > 0 ? "#dc2626" : "#e2e8f0") + '" stroke-width="18"></circle>' +
+      '<circle cx="70" cy="70" r="52" fill="none" stroke="#16a34a" stroke-width="18" stroke-dasharray="' + arc + ' ' + circ + '" transform="rotate(-90 70 70)"></circle>' +
+      '<text x="70" y="67" text-anchor="middle" font-size="16" font-weight="800" fill="#0f172a">' + (totFlow > 0 ? cashPct + "%" : "₹0") + '</text>' +
+      '<text x="70" y="83" text-anchor="middle" font-size="9.5" fill="#64748b">Cash Share</text>' +
+    '</svg>' +
+    '<div style="display:flex;flex-direction:column;gap:8px;">' +
+      '<div><span class="badge b-green">🟢 Cash / UPI (' + cashPct + '%)</span><div style="font-size:1.05rem;font-weight:800;color:var(--success);">₹' + pCash.toLocaleString("en-IN") + '</div></div>' +
+      '<div><span class="badge b-red">🔴 Pending Udhari (' + udhPct + '%)</span><div style="font-size:1.05rem;font-weight:800;color:var(--danger);">₹' + netPeriodUdhari.toLocaleString("en-IN") + '</div></div>' +
+    '</div>';
+
+  // Sold Products Breakdown
   var soldMap = {};
   pTxs.forEach(function(tx) {
     (tx.lineItems || []).forEach(function(li) {
@@ -7370,273 +7090,147 @@ renderReportsTab = function() {
     });
   });
   var soldList = Object.keys(soldMap).map(function(k) { return soldMap[k]; });
-  var soldBadge = document.getElementById("soldItemsCountBadge");
-  var soldBody = document.getElementById("soldItemsTableBody");
-  if (soldBadge) soldBadge.textContent = soldList.length + " products (" + periodLabel + ")";
-  if (soldBody) {
-    soldBody.innerHTML = soldList.length ? soldList.map(function(it) {
-      return '<tr><td><strong>' + esc(it.name) + '</strong></td><td>' + it.qty + ' ' + esc(it.unit) + '</td><td>₹' + it.rev + '</td><td><strong style="color:' + (it.profit >= 0 ? "var(--success)" : "var(--danger)") + ';">₹' + it.profit + '</strong></td></tr>';
-    }).join("") : '<tr><td colspan="4" style="text-align:center;color:var(--muted);">No products sold in ' + esc(periodLabel) + '.</td></tr>';
+  document.getElementById("soldItemsCountBadge").textContent = soldList.length + " products (" + periodLabel + ")";
+  document.getElementById("soldItemsTableBody").innerHTML = soldList.length ? soldList.map(function(it) {
+    return '<tr><td><strong>' + esc(it.name) + '</strong></td><td>' + it.qty + ' ' + esc(it.unit) + '</td><td>₹' + it.rev + '</td><td><strong style="color:' + (it.profit >= 0 ? "var(--success)" : "var(--danger)") + ';">₹' + it.profit + '</strong></td></tr>';
+  }).join("") : '<tr><td colspan="4" style="text-align:center;color:var(--muted);">No products sold in ' + esc(periodLabel) + '.</td></tr>';
+
+  // Notifications, Discounts, Damage Radar & Customer Shopping Ledger
+  var notifs = [];
+  if (pSales === 0 && pExpTotal === 0) notifs.push('<div class="item-row" style="background:#f8fafc;"><div>🌱 <strong>No Activity in ' + esc(periodLabel) + ':</strong> Live profit alerts yahan dikhenge.</div></div>');
+  else {
+    if (pNet < 0) notifs.push('<div class="item-row" style="border-left:4px solid var(--danger);background:#fef2f2;"><div>🔴 <strong>Loss Alert:</strong> Expenses (₹' + pExpTotal + ') gross profit se zyada hain.</div></div>');
+    else notifs.push('<div class="item-row" style="border-left:4px solid var(--success);background:#f0fdf4;"><div>🟢 <strong>Healthy Margin:</strong> ₹' + pNet.toLocaleString("en-IN") + ' profit (' + pMargin + '% margin).</div></div>');
+    if (m.totalUdhari > 0) notifs.push('<div class="item-row" style="border-left:4px solid var(--accent);background:#fffbeb;"><div>🔔 <strong>Cash Recovery:</strong> Total ₹' + m.totalUdhari.toLocaleString("en-IN") + ' udhari market mein pending hai.</div></div>');
   }
+  var lowItems = bd.inventory.filter(function(i) { return getTotalBatchStock(i) <= 5; });
+  if (lowItems.length) notifs.push('<div class="item-row" style="border-left:4px solid var(--indigo);background:#eef2ff;"><div>📦 <strong>Low Stock:</strong> ' + lowItems.slice(0, 6).map(function(x) { return esc(x.name) + " (" + getTotalBatchStock(x) + " left)"; }).join(", ") + '</div></div>');
+  document.getElementById("liveSuggestionsBox").innerHTML = notifs.join("");
+
+  document.getElementById("marketDiscountSwitch").checked = !!accountState.marketDiscountOn;
+  document.getElementById("marketDiscountBody").style.display = accountState.marketDiscountOn ? "block" : "none";
+  document.getElementById("shopkeeperOffersList").innerHTML = bd.customOffers.length ? bd.customOffers.map(function(o) {
+    return '<div class="item-row" style="padding:7px 10px;background:#f0fdf4;"><div><strong>🏷️ My Offer: ' + esc(o.title) + '</strong> ' + (o.val ? '<span class="badge b-green">' + o.val + ' Off</span>' : '') + '</div><button class="btn-soft" onclick="toggleShopkeeperOffer(' + o.id + ')">' + (o.active ? "Active ✓" : "Paused") + '</button></div>';
+  }).join("") : '<small style="color:var(--muted);display:block;margin-bottom:8px;">No custom shopkeeper offers added yet.</small>';
+
+  var topDisc = bd.inventory.slice().sort(function(a, b) { return daysUntil(getEarliestExpiry(a)) - daysUntil(getEarliestExpiry(b)); }).slice(0, 8);
+  document.getElementById("discountTableBody").innerHTML = topDisc.map(function(item) {
+    var dL = daysUntil(getEarliestExpiry(item)), mg = Math.max(0, item.price - item.cost);
+    var off = Math.floor(mg * (dL <= 3 ? 0.75 : (dL <= 7 ? 0.5 : 0.25)));
+    return '<tr><td><strong>' + esc(item.name) + '</strong></td><td>Cost ₹' + item.cost + ' / Sell ₹' + item.price + '</td><td>₹' + mg + '</td><td><strong style="color:var(--success);">₹' + off + ' Safe Off</strong></td><td>' + (off > 0 ? '<button class="btn-soft" onclick="requestApplySafeDiscount(' + item.id + ',' + off + ')">Apply</button>' : 'At Cost') + '</td></tr>';
+  }).join("");
+
+  document.getElementById("damageRadarSwitch").checked = !!accountState.damageRadarOn;
+  document.getElementById("damageRadarBody").style.display = accountState.damageRadarOn ? "block" : "none";
+  var risky = bd.inventory.filter(function(i) { return getTotalBatchStock(i) > 0 && (daysUntil(getEarliestExpiry(i)) <= 5 || i.category === "Dairy & Fresh"); });
+  var regulars = m.customers.slice().sort(function(a, b) { return b.visits - a.visits; }).slice(0, 3);
+  var regText = regulars.length ? regulars.map(function(c) { return "<strong>" + esc(c.name) + "</strong> (" + c.visits + " visits)"; }).join(", ") : "Regular customers will appear after billing";
+  document.getElementById("damageRadarBody").innerHTML = risky.length ? risky.slice(0, 6).map(function(item) {
+    var dL = Math.max(0, daysUntil(getEarliestExpiry(item))), mg = Math.max(0, item.price - item.cost), clearOff = Math.max(2, Math.floor(mg * 0.7));
+    return '<div class="item-row" style="background:#fef2f2;border-color:#fecaca;"><div><strong style="color:var(--danger);">⚠️ ' + esc(item.name) + '</strong> <span class="badge b-red">' + dL + 'd left</span> • Stock: ' + getTotalBatchStock(item) + ' ' + esc(item.unit) + '<br><small>💡 ₹' + clearOff + ' Clearance Off • 👥 ' + regText + '</small></div><button class="btn-danger-soft" onclick="requestApplySafeDiscount(' + item.id + ',' + clearOff + ')">Apply</button></div>';
+  }).join("") : '<p style="font-size:0.83rem;color:var(--success);">✅ No urgent damage/expiry stock detected!</p>';
+
+  if (typeof renderCustomerShoppingReport === "function") renderCustomerShoppingReport();
 };
 
-// Apply compact scroll boxes to Reports tables
-["soldItemsTableBody", "discountTableBody", "reportCustShoppingBody"].forEach(function(id) {
-  var el = document.getElementById(id);
-  if (el && el.closest("div")) el.closest("div").classList.add("bk-scroll-box-sm");
-});
+// 12. Dealer Hub Stock Receive + Saved Shop Accounts Delete Option
+var _origDealerHubClean = renderDealerHub;
+renderDealerHub = function() {
+  _origDealerHubClean();
+  var bd = getActiveBranchData();
+  var dealerBox = document.getElementById("dealer-acceptance-list");
+  if (!dealerBox || !bd.dealerConfirmedOrders || !bd.dealerConfirmedOrders.length) return;
+  dealerBox.innerHTML = bd.dealerConfirmedOrders.map(function(d, idx) {
+    var received = d.status === "Received";
+    return '<div style="background:#ecfdf5; border:1px solid #a7f3d0; padding:10px 12px; border-radius:9px; display:flex; justify-content:space-between; align-items:center; gap:8px;">' +
+      '<div style="font-size:13px;"><strong>' + esc(d.item) + '</strong> (Qty: ' + d.qty + ')<div style="font-size:12px; color:#065f46;">Dealer: ' + esc(d.dealer) + '</div></div>' +
+      (received
+        ? '<span style="background:#10b981; color:#fff; padding:4px 9px; border-radius:6px; font-size:11px; font-weight:700;">✅ Stock Added</span>'
+        : '<button onclick="markDealerStockReceived(' + idx + ')" style="background:#0f766e; color:#fff; border:none; padding:6px 10px; border-radius:7px; font-size:11px; font-weight:700; cursor:pointer;">📦 Received (+Stock)</button>') +
+    '</div>';
+  }).join("");
+};
+function markDealerStockReceived(idx) {
+  var bd = getActiveBranchData();
+  var ord = bd.dealerConfirmedOrders && bd.dealerConfirmedOrders[idx];
+  if (!ord || ord.status === "Received") return;
+  ord.status = "Received";
+  var prod = (bd.inventory || []).filter(function(p) { return p.name.toLowerCase() === ord.item.toLowerCase(); })[0];
+  if (prod) {
+    prod.batches = prod.batches || [];
+    prod.batches.push({ batchId: "B" + (prod.batches.length + 1), qty: Number(ord.qty || 10), cost: Number(prod.cost || 0), price: Number(prod.price || 0), expiryDate: addDaysISO(180), addedDate: todayISO() });
+  }
+  saveState(); renderAll();
+  setAIResponse("📦 <strong>" + esc(ord.item) + "</strong> (+" + ord.qty + ") received & added to Products stock!", []);
+}
 
-renderReportsTab();
-
-// === SAVED SHOP ACCOUNTS: LOGIN / DELETE OPTION ===
 openAuthModal = function() {
   var users = getUsers();
   var html = "";
   if (users.length) {
     html = '<div style="font-size:0.79rem;font-weight:700;color:var(--muted);margin-bottom:7px;">Saved Shop Accounts:</div>';
     users.forEach(function(u) {
-      html += '<div class="item-row" style="padding:7px 10px;margin-bottom:6px;">' +
-        '<div><strong>' + esc(u.shopName) + '</strong> <small style="color:var(--muted);">(' + esc(u.name) + ')</small></div>' +
-        '<div style="display:flex;align-items:center;gap:6px;">' +
-          '<button class="btn-soft" data-uid="' + esc(u.id) + '" onclick="switchToUser(this.getAttribute(\'data-uid\'))">Login</button>' +
-          '<span style="color:var(--muted);font-weight:700;">/</span>' +
-          '<button class="btn-danger-soft" style="padding:6px 10px;font-size:0.8rem;" data-uid="' + esc(u.id) + '" onclick="deleteShopAccount(this.getAttribute(\'data-uid\'))">Delete</button>' +
-        '</div>' +
-      '</div>';
+      html += '<div class="item-row" style="padding:7px 10px;margin-bottom:6px;"><div><strong>' + esc(u.shopName) + '</strong> <small style="color:var(--muted);">(' + esc(u.name) + ')</small></div>' +
+        '<div style="display:flex;align-items:center;gap:6px;"><button class="btn-soft" data-uid="' + esc(u.id) + '" onclick="switchToUser(this.getAttribute(\'data-uid\'))">Login</button><span style="color:var(--muted);">/</span><button class="btn-danger-soft" style="padding:6px 10px;font-size:0.8rem;" data-uid="' + esc(u.id) + '" onclick="deleteShopAccount(this.getAttribute(\'data-uid\'))">Delete</button></div></div>';
     });
   }
   document.getElementById("existingProfilesBox").innerHTML = html;
   document.getElementById("authModal").style.display = "flex";
 };
-
 function deleteShopAccount(id) {
   var users = getUsers();
   var target = users.filter(function(u) { return u.id === id; })[0];
-  if (!target) return;
-
-  if (!confirm('Kya aap "' + target.shopName + '" aur iska poora data permanently delete karna chahte hain?')) return;
-
-  var remaining = users.filter(function(u) { return u.id !== id; });
-  saveUsers(remaining);
+  if (!target || !confirm('Kya aap "' + target.shopName + '" permanently delete karna chahte hain?')) return;
+  saveUsers(users.filter(function(u) { return u.id !== id; }));
   safeStore.remove("bolkhata_acct_v9_" + id);
-
-  if (safeStore.get(ACTIVE_USER_KEY) === id) {
-    safeStore.remove(ACTIVE_USER_KEY);
-    currentUser = null;
-  }
-
+  if (safeStore.get(ACTIVE_USER_KEY) === id) { safeStore.remove(ACTIVE_USER_KEY); currentUser = null; }
   openAuthModal();
 }
 
-  // === FIX 1: SUGGESTION TAB CENTER ALIGNMENT + FIX 2: DAILY BAR CHART DATE SYNC ===
-(function fixSuggestionLayout() {
-  if (!document.getElementById("bkSuggestionLayoutFix")) {
-    var st = document.createElement("style");
-    st.id = "bkSuggestionLayoutFix";
-    st.innerHTML = "#tab-suggestions { max-width: 1240px; margin: 18px auto; padding: 0 14px; }";
-    document.head.appendChild(st);
-  }
-})();
-
-var _origRenderReportsDateChartFix = renderReportsTab;
-renderReportsTab = function() {
-  _origRenderReportsDateChartFix();
-
-  var tf = accountState.currentTimeFrame || "daily";
-  if (tf !== "daily") return;
-
-  var m = computeMetrics();
-  var today = todayISO();
-  var selDate = accountState.selectedReportDate || today;
-  var anchorDt = new Date(selDate + "T00:00:00");
-  if (isNaN(anchorDt.getTime())) anchorDt = new Date();
-
-  var dNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-  var bars = [];
-
-  for (var offset = -6; offset <= 0; offset++) {
-    var d = new Date(anchorDt);
-    d.setDate(d.getDate() + offset);
-    var iso = d.toISOString().split("T")[0];
-    var dayLbl = dNames[d.getDay()] + " " + d.getDate();
-    if (iso === selDate) dayLbl = (iso === today) ? (dNames[d.getDay()] + " (Today)") : (dayLbl + " ★");
-
-    var sTot = 0, pTot = 0, eTot = 0;
-    (m.branchTxs || []).forEach(function(tx) {
-      if ((tx.dateStr || tx.date) === iso) {
-        if (tx.type !== "Paid") sTot += Number(tx.amount || 0);
-        pTot += Number(tx.profit || 0);
-      }
-    });
-    (m.expenses || []).forEach(function(e) {
-      if ((e.dateStr || today) === iso) eTot += Number(e.amount || 0);
-    });
-    bars.push({ key: dayLbl, sales: sTot, profit: pTot - eTot });
-  }
-
-  var maxV = 100;
-  bars.forEach(function(b) { maxV = Math.max(maxV, b.sales, Math.abs(b.profit)); });
-  var colW = 86, svgW = Math.max(420, bars.length * colW + 24);
-  var svg = '<svg viewBox="0 0 ' + svgW + ' 200" style="width:100%;max-height:215px;">';
-  bars.forEach(function(b, i) {
-    var x = 16 + i * colW;
-    var sH = b.sales > 0 ? Math.max(10, Math.round((b.sales / maxV) * 130)) : 4;
-    var pVal = b.profit;
-    var pH = Math.abs(pVal) > 0 ? Math.max(10, Math.round((Math.abs(pVal) / maxV) * 130)) : 4;
-    var pColor = pVal < 0 ? "#dc2626" : "#16a34a";
-    svg += '<g>' +
-      '<rect x="' + x + '" y="' + (155 - sH) + '" width="22" height="' + sH + '" rx="4" fill="#0d9488"></rect>' +
-      '<text x="' + (x + 11) + '" y="' + (149 - sH) + '" text-anchor="middle" font-size="9" font-weight="700" fill="#0f172a">₹' + b.sales + '</text>' +
-      '<rect x="' + (x + 25) + '" y="' + (155 - pH) + '" width="22" height="' + pH + '" rx="4" fill="' + pColor + '"></rect>' +
-      '<text x="' + (x + 36) + '" y="' + (149 - pH) + '" text-anchor="middle" font-size="9" font-weight="700" fill="' + pColor + '">' + (pVal < 0 ? "-₹" : "₹") + Math.abs(pVal) + '</text>' +
-      '<text x="' + (x + 23) + '" y="176" text-anchor="middle" font-size="10.5" font-weight="700" fill="#334155">' + esc(b.key) + '</text>' +
-    '</g>';
-  });
-  svg += '<line x1="10" y1="155" x2="' + (svgW - 10) + '" y2="155" stroke="#cbd5e1" stroke-width="2"/></svg>';
-  var chartEl = document.getElementById("barChartContainer");
-  if (chartEl) chartEl.innerHTML = svg;
-};
-
-renderReportsTab();
-
-// === IST LOCAL DATE FIX (ZERO 1-DAY SHIFT IN DAILY BAR CHART & DATE PICKER) ===
-function toLocalISO(d) {
-  var yr = d.getFullYear();
-  var mo = String(d.getMonth() + 1).padStart(2, "0");
-  var dy = String(d.getDate()).padStart(2, "0");
-  return yr + "-" + mo + "-" + dy;
-}
-todayISO = function() { return toLocalISO(new Date()); };
-addDaysISO = function(days) { var d = new Date(); d.setDate(d.getDate() + days); return toLocalISO(d); };
-
-var _origRenderReportsISTFix = renderReportsTab;
-renderReportsTab = function() {
-  _origRenderReportsISTFix();
-
-  var tf = accountState.currentTimeFrame || "daily";
-  if (tf !== "daily") return;
-
-  var m = computeMetrics();
-  var today = todayISO();
-  var selDate = accountState.selectedReportDate || today;
-  var pts = selDate.split("-");
-  var anchorDt = (pts.length === 3) ? new Date(Number(pts[0]), Number(pts[1]) - 1, Number(pts[2])) : new Date();
-
-  var dNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-  var bars = [];
-
-  for (var offset = -6; offset <= 0; offset++) {
-    var d = new Date(anchorDt.getFullYear(), anchorDt.getMonth(), anchorDt.getDate() + offset);
-    var iso = toLocalISO(d);
-    var dayLbl = dNames[d.getDay()] + " " + d.getDate();
-    if (iso === selDate) dayLbl = (iso === today) ? (dNames[d.getDay()] + " (Today)") : (dayLbl + " ★");
-
-    var sTot = 0, pTot = 0, eTot = 0;
-    (m.branchTxs || []).forEach(function(tx) {
-      if ((tx.dateStr || tx.date) === iso) {
-        if (tx.type !== "Paid") sTot += Number(tx.amount || 0);
-        pTot += Number(tx.profit || 0);
-      }
-    });
-    (m.expenses || []).forEach(function(e) {
-      if ((e.dateStr || today) === iso) eTot += Number(e.amount || 0);
-    });
-    bars.push({ key: dayLbl, sales: sTot, profit: pTot - eTot });
-  }
-
-  var maxV = 100;
-  bars.forEach(function(b) { maxV = Math.max(maxV, b.sales, Math.abs(b.profit)); });
-  var colW = 86, svgW = Math.max(420, bars.length * colW + 24);
-  var svg = '<svg viewBox="0 0 ' + svgW + ' 200" style="width:100%;max-height:215px;">';
-  bars.forEach(function(b, i) {
-    var x = 16 + i * colW;
-    var sH = b.sales > 0 ? Math.max(10, Math.round((b.sales / maxV) * 130)) : 4;
-    var pVal = b.profit;
-    var pH = Math.abs(pVal) > 0 ? Math.max(10, Math.round((Math.abs(pVal) / maxV) * 130)) : 4;
-    var pColor = pVal < 0 ? "#dc2626" : "#16a34a";
-    svg += '<g>' +
-      '<rect x="' + x + '" y="' + (155 - sH) + '" width="22" height="' + sH + '" rx="4" fill="#0d9488"></rect>' +
-      '<text x="' + (x + 11) + '" y="' + (149 - sH) + '" text-anchor="middle" font-size="9" font-weight="700" fill="#0f172a">₹' + b.sales + '</text>' +
-      '<rect x="' + (x + 25) + '" y="' + (155 - pH) + '" width="22" height="' + pH + '" rx="4" fill="' + pColor + '"></rect>' +
-      '<text x="' + (x + 36) + '" y="' + (149 - pH) + '" text-anchor="middle" font-size="9" font-weight="700" fill="' + pColor + '">' + (pVal < 0 ? "-₹" : "₹") + Math.abs(pVal) + '</text>' +
-      '<text x="' + (x + 23) + '" y="176" text-anchor="middle" font-size="10.5" font-weight="700" fill="#334155">' + esc(b.key) + '</text>' +
-    '</g>';
-  });
-  svg += '<line x1="10" y1="155" x2="' + (svgW - 10) + '" y2="155" stroke="#cbd5e1" stroke-width="2"/></svg>';
-  var chartEl = document.getElementById("barChartContainer");
-  if (chartEl) chartEl.innerHTML = svg;
-};
-
-renderReportsTab();
-
-  // === VOICE PARSER FIX: HINDI "की" AS KG + GHEE/ATTA SPLIT + "5 TARIKH DECEMBER" DUE DATE ===
-(function patchVoiceCommandForIndicSpeech() {
+// 13. Indic Voice Parser Fix ("की" as kg + Ghee/Atta Split + "5 tarikh December") + Always-On Auto Review Queue
+(function patchIndicVoiceAndAlwaysOn() {
   var _origParseDue = typeof parseDueDateFromText === "function" ? parseDueDateFromText : null;
   parseDueDateFromText = function(text) {
     var s = String(text || "").toLowerCase();
-    var months = {
-      jan: 0, january: 0, feb: 1, february: 1, mar: 2, march: 2, apr: 3, april: 3,
-      may: 4, jun: 5, june: 5, jul: 6, july: 6, aug: 7, august: 7,
-      sep: 8, sept: 8, september: 8, oct: 9, october: 9, nov: 10, november: 10, dec: 11, december: 11,
-      january_hi: 0, december_hi: 11
-    };
-    var hiMonths = {
-      "जनवरी": 0, "फरवरी": 1, "फ़रवरी": 1, "मार्च": 2, "अप्रैल": 3, "मई": 4, "जून": 5,
-      "जुलाई": 6, "अगस्त": 7, "सितंबर": 8, "सितम्बर": 8, "अक्टूबर": 9, "नवंबर": 10, "नवम्बर": 10, "दिसंबर": 11, "दिसम्बर": 11
-    };
-
-    var mDateMonth = s.match(/(\d{1,2})\s*(?:tarikh|tariq|tareekh|date|\s)?\s*(?:ko|ke|ka|ki|of)?\s*(january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec)\b/i);
-    var mMonthDate = !mDateMonth ? s.match(/\b(january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec)\s*(?:ki|ke|ka|of)?\s*(\d{1,2})\s*(?:tarikh|tariq|tareekh|date)?/i) : null;
-
+    var months = { jan:0, january:0, feb:1, february:1, mar:2, march:2, apr:3, april:3, may:4, jun:5, june:5, jul:6, july:6, aug:7, august:7, sep:8, sept:8, september:8, oct:9, october:9, nov:10, november:10, dec:11, december:11 };
+    var hiMonths = { "जनवरी":0, "फरवरी":1, "फ़रवरी":1, "मार्च":2, "अप्रैल":3, "मई":4, "जून":5, "जुलाई":6, "अगस्त":7, "सितंबर":8, "सितम्बर":8, "अक्टूबर":9, "नवंबर":10, "नवम्बर":10, "दिसंबर":11, "दिसम्बर":11 };
+    var m1 = s.match(/(\d{1,2})\s*(?:tarikh|tariq|tareekh|date|\s)?\s*(?:ko|ke|ka|ki|of)?\s*(january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec)\b/i);
+    var m2 = !m1 ? s.match(/\b(january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec)\s*(?:ki|ke|ka|of)?\s*(\d{1,2})\s*(?:tarikh|tariq|tareekh|date)?/i) : null;
     var dayNum = 0, mIdx = -1;
-    if (mDateMonth) {
-      dayNum = parseInt(mDateMonth[1], 10);
-      mIdx = months[mDateMonth[2].toLowerCase()];
-    } else if (mMonthDate) {
-      mIdx = months[mMonthDate[1].toLowerCase()];
-      dayNum = parseInt(mMonthDate[2], 10);
-    } else {
+    if (m1) { dayNum = parseInt(m1[1], 10); mIdx = months[m1[2].toLowerCase()]; }
+    else if (m2) { mIdx = months[m2[1].toLowerCase()]; dayNum = parseInt(m2[2], 10); }
+    else {
       Object.keys(hiMonths).forEach(function(hk) {
         if (mIdx !== -1) return;
-        var rx1 = new RegExp("(\\d{1,2})\\s*(?:तारीख|तारिख|को|के|का|\\s)*" + hk);
-        var rx2 = new RegExp(hk + "\\s*(?:की|के|का|\\s)*(\\d{1,2})");
-        var r1 = s.match(rx1), r2 = s.match(rx2);
+        var r1 = s.match(new RegExp("(\\d{1,2})\\s*(?:तारीख|तारिख|को|के|का|\\s)*" + hk));
+        var r2 = s.match(new RegExp(hk + "\\s*(?:की|के|का|\\s)*(\\d{1,2})"));
         if (r1) { dayNum = parseInt(r1[1], 10); mIdx = hiMonths[hk]; }
         else if (r2) { dayNum = parseInt(r2[1], 10); mIdx = hiMonths[hk]; }
       });
     }
-
     if (dayNum >= 1 && dayNum <= 31 && mIdx >= 0) {
-      var now = new Date();
-      var yr = now.getFullYear();
-      var target = new Date(yr, mIdx, dayNum);
-      var todayMid = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-      if (target < todayMid) target.setFullYear(yr + 1);
-      var iso = target.getFullYear() + "-" + String(target.getMonth() + 1).padStart(2, "0") + "-" + String(target.getDate()).padStart(2, "0");
-      return iso;
+      var now = new Date(), yr = now.getFullYear(), target = new Date(yr, mIdx, dayNum);
+      if (target < new Date(yr, now.getMonth(), now.getDate())) target.setFullYear(yr + 1);
+      return toLocalISO(target);
     }
-
     return _origParseDue ? _origParseDue(text) : "";
   };
 
-  function normalizeIndicSpokenUnits(raw) {
-    var out = String(raw || "");
-    // Hindi "घी आटा" or "की घी आटा" -> "kg ghee aur atta"
-    out = out.replace(/(\d+(?:\.\d+)?)\s*(?:की|कि)\s*घी\s*आटा/gi, "$1 kg ghee and atta");
-    out = out.replace(/(\d+(?:\.\d+)?)\s*(?:की|कि)\s*(?=(?:atta|aata|sugar|chini|rice|chawal|dal|daal|salt|namak|ghee|oil|tel|potato|aloo|onion|pyaz|tomato|tamatar|surf)\b)/gi, "$1 kg ");
-    out = out.replace(/(\d+(?:\.\d+)?)\s*(?:तारीख|तारिख)/gi, "$1 tarikh");
-    return out;
+  function normalizeIndicUnits(raw) {
+    return String(raw || "")
+      .replace(/(\d+(?:\.\d+)?)\s*(?:की|कि)\s*घी\s*आटा/gi, "$1 kg ghee and atta")
+      .replace(/(\d+(?:\.\d+)?)\s*(?:की|कि)\s*(?=(?:atta|aata|sugar|chini|rice|chawal|dal|daal|salt|namak|ghee|oil|tel|potato|aloo|onion|pyaz|tomato|tamatar|surf)\b)/gi, "$1 kg ")
+      .replace(/(\d+(?:\.\d+)?)\s*(?:तारीख|तारिख)/gi, "$1 tarikh");
   }
 
-  var _origProcess = processCommand;
+  var _origProc = processCommand;
   processCommand = function(rawText) {
-    var patched = normalizeIndicSpokenUnits(rawText);
+    var patched = normalizeIndicUnits(rawText);
     var parsedDue = parseDueDateFromText(rawText) || parseDueDateFromText(patched);
-    _origProcess(patched);
+    _origProc(patched);
     if (pendingEntry && parsedDue) {
       pendingEntry.dueDate = parsedDue;
-      var dueInp = document.getElementById("cfDueDate");
-      var dueWrap = document.getElementById("cfDueDateWrap");
+      var dueInp = document.getElementById("cfDueDate"), dueWrap = document.getElementById("cfDueDateWrap");
       if (dueInp) dueInp.value = parsedDue;
       if (dueWrap) dueWrap.style.display = "block";
     }
@@ -7645,10 +7239,405 @@ renderReportsTab();
   if (typeof runUnifiedVoiceBrain === "function") {
     var _origUnified = runUnifiedVoiceBrain;
     runUnifiedVoiceBrain = function(rawTranscript, sourceMode) {
-      return _origUnified(normalizeIndicSpokenUnits(rawTranscript), sourceMode);
+      return _origUnified(normalizeIndicUnits(rawTranscript), sourceMode);
     };
   }
+
+  // Always-On Counter Stop -> Automatically Open Review Queue
+  var _origToggleAlwaysOn = toggleAlwaysOnMode;
+  toggleAlwaysOnMode = function() {
+    var wasOn = !!(accountState && accountState.alwaysOnConsent);
+    _origToggleAlwaysOn();
+    var isNowOn = !!(accountState && accountState.alwaysOnConsent);
+    if (typeof updateMobileSpeakButtonUI === "function") updateMobileSpeakButtonUI();
+    if (wasOn && !isNowOn) {
+      setMode("review");
+      var cnt = (getActiveBranchData().reviewQueue || []).length;
+      setAIResponse("📋 <strong>Always-On Counter Stopped!</strong> Review Queue open ho gaya hai (" + cnt + " captured entries).", []);
+    }
+  };
 })();
+
+// 14. DESKTOP-SAFE SCROLL BOXES + MOBILE-ONLY OPTIMIZATION (<= 768px) + MOBILE HOLD & DRAG SPEAK BUTTON
+(function injectFinalResponsiveCSSAndMobileShell() {
+  if (!document.getElementById("bkMasterResponsiveCSS")) {
+    var st = document.createElement("style");
+    st.id = "bkMasterResponsiveCSS";
+    st.innerHTML =
+      /* Shared Clean Scroll Boxes & Layout */
+      "#tab-suggestions { max-width: 1240px; margin: 18px auto; padding: 0 14px; }" +
+      ".bk-scroll-box { max-height: 360px; overflow-y: auto; overflow-x: auto; border: 1px solid #e2e8f0; border-radius: 10px; padding-right: 2px; }" +
+      ".bk-scroll-box-sm { max-height: 260px; overflow-y: auto; overflow-x: auto; border: 1px solid #e2e8f0; border-radius: 10px; padding-right: 2px; }" +
+      ".bk-scroll-list { max-height: 360px; overflow-y: auto; padding-right: 6px; }" +
+      ".bk-scroll-box table thead th, .bk-scroll-box-sm table thead th { position: sticky; top: 0; background: #f8fafc; z-index: 5; box-shadow: 0 1px 0 #e2e8f0; }" +
+      ".wa-reg-header, .wa-reg-row { display: grid; grid-template-columns: 1.1fr 1.1fr 1.8fr 0.95fr; gap: 10px; align-items: center; }" +
+      ".bk-rep-time-strip { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; background: #fff; border: 1px solid var(--border); border-radius: 13px; padding: 10px 14px; margin: -6px 0 16px 0; box-shadow: var(--shadow); }" +
+      /* Desktop defaults: Hide Mobile-Only UI completely */
+      ".bk-mobile-only, .bk-mob-txt { display: none !important; }" +
+      ".bk-desk-txt { display: inline; }" +
+      /* ===== MOBILE-ONLY OPTIMIZATION (<= 768px) ===== */
+      "@media (max-width: 768px) {" +
+        "body { padding-bottom: 36px; }" +
+        ".bk-desk-txt { display: none !important; }" +
+        ".bk-mob-txt { display: inline !important; }" +
+        ".bk-mobile-only { display: flex !important; }" +
+        /* WhatsApp-Style Top Header + Single-Line Tabs */
+        "header { display: none !important; }" +
+        "#bkMobileHeader { position: sticky; top: 0; z-index: 95; background: linear-gradient(135deg, #0f766e, #0d9488); color: #fff; padding: 8px 10px; align-items: center; justify-content: space-between; gap: 6px; box-shadow: 0 2px 10px rgba(15,118,110,0.22); }" +
+        ".bk-mob-brand { font-size: 0.98rem; font-weight: 800; display: flex; align-items: center; gap: 5px; white-space: nowrap; }" +
+        ".bk-mob-right { display: flex; align-items: center; gap: 5px; position: relative; }" +
+        "#bkMobBranchSelect { background: rgba(255,255,255,0.18); color: #fff; border: 1px solid rgba(255,255,255,0.38); padding: 5px 7px; font-size: 0.74rem; font-weight: 700; border-radius: 8px; max-width: 122px; }" +
+        "#bkMobBranchSelect option { color: #0f172a; background: #fff; }" +
+        "#bkMobMenuBtn { background: rgba(255,255,255,0.2); color: #fff; border: 1px solid rgba(255,255,255,0.35); width: 32px; height: 32px; padding: 0; border-radius: 8px; font-size: 1.15rem; font-weight: 900; display: inline-flex; align-items: center; justify-content: center; }" +
+        "#bkMobMenuPop { display: none; position: absolute; right: 0; top: 38px; width: 225px; background: #fff; color: #0f172a; border: 1px solid #cbd5e1; border-radius: 12px; box-shadow: 0 14px 32px rgba(15,23,42,0.22); padding: 10px; z-index: 140; flex-direction: column; gap: 7px; }" +
+        "#bkMobMenuPop.open { display: flex !important; }" +
+        ".tab-nav { top: 48px !important; padding: 6px 8px !important; }" +
+        ".tab-nav-inner { gap: 0; }" +
+        ".branch-bar { display: none !important; }" +
+        ".main-tabs { display: grid !important; grid-template-columns: repeat(4, 1fr); gap: 5px; width: 100%; }" +
+        ".tab-btn { padding: 7px 3px !important; font-size: 0.72rem !important; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-radius: 10px; }" +
+        ".container, #tab-suggestions { padding: 0 9px; margin: 10px auto; }" +
+        ".card { padding: 12px; border-radius: 13px; margin-bottom: 12px; }" +
+        /* Mobile Home: Compact Morning Brief (Only Title + Suno) */
+        ".brief-inbox { padding: 9px 12px; margin-bottom: 10px; }" +
+        ".brief-inbox #briefDayBadge, .brief-inbox .brief-greeting, .brief-inbox .brief-sub, .brief-inbox .brief-grid, .brief-inbox .btn-primary { display: none !important; }" +
+        /* Mobile Home: Compact KPI Box so Speak Button stays Handy */
+        ".kpi-grid { grid-template-columns: repeat(2, 1fr); gap: 7px; margin-bottom: 10px; }" +
+        ".kpi-card { padding: 8px 10px; border-radius: 11px; }" +
+        ".kpi-card span { font-size: 0.64rem; }" +
+        ".kpi-card h2 { font-size: 1.12rem; margin-top: 2px; }" +
+        ".kpi-card small { font-size: 0.67rem; }" +
+        "#kpiProfitCard { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; padding: 9px 12px; }" +
+        "#kpiProfitCard h2 { margin-top: 0; font-size: 1.25rem; }" +
+        /* Mobile-Only Hold & Drag Speak Button (Hides Desktop Mode Tabs & Mic) */
+        ".mode-tabs { padding-bottom: 8px; margin-bottom: 8px; }" +
+        ".mode-tabs .mode-group, #micBtn { display: none !important; }" +
+        ".bk-mob-speak-hub { width: 100%; flex-wrap: wrap; align-items: center; gap: 7px; position: relative; }" +
+        ".bk-hold-btn { flex: 1; background: linear-gradient(135deg, #0f766e, #0d9488); color: #fff; border: none; padding: 12px 14px; border-radius: 12px; font-size: 0.9rem; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; gap: 7px; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; box-shadow: 0 4px 14px rgba(13,148,136,0.28); }" +
+        ".bk-hold-btn.mode-wispr { background: linear-gradient(135deg, #4338ca, #4f46e5); }" +
+        ".bk-hold-btn.mode-offline { background: linear-gradient(135deg, #b45309, #d97706); }" +
+        ".bk-hold-btn.mode-counter { background: linear-gradient(135deg, #0369a1, #0284c7); }" +
+        ".bk-hold-btn.counter-on { background: linear-gradient(135deg, #b91c1c, #dc2626) !important; animation: pulseMic 1.1s infinite; }" +
+        ".bk-hold-pop { display: none; position: absolute; bottom: calc(100% + 10px); left: 0; right: 0; z-index: 160; background: #fff; border: 2px solid #cbd5e1; border-radius: 15px; padding: 8px; box-shadow: 0 16px 36px rgba(15,23,42,0.24); grid-template-columns: 1fr 1fr; gap: 7px; }" +
+        ".bk-hold-pop.open { display: grid !important; }" +
+        ".bk-pop-opt { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 10px 6px; border-radius: 11px; border: 1.5px solid #e2e8f0; background: #f8fafc; color: #0f172a; font-size: 0.74rem; font-weight: 700; text-align: center; user-select: none; transition: transform 0.1s ease, background 0.1s ease; }" +
+        ".bk-pop-opt .ico { font-size: 1.2rem; }" +
+        ".bk-pop-opt.selected { border-color: #0d9488; background: #f0fdfa; color: #0f766e; }" +
+        ".bk-pop-opt.drag-hover { transform: scale(1.06); background: #0d9488 !important; color: #fff !important; border-color: #0f766e !important; }" +
+        ".voice-layout { flex-direction: column; }" +
+        ".voice-main { min-width: 0; width: 100%; }" +
+        ".command-input { min-width: 0; width: 100%; }" +
+        ".upload-separate-wrap { padding-left: 0; border-left: none; border-top: 1px dashed var(--border); padding-top: 8px; width: 100%; }" +
+        ".upload-popover { left: 0; right: auto; }" +
+        /* Mobile Products Tab */
+        "#tab-products .card-header p { display: none !important; }" +
+        "#tab-products .card-header { flex-direction: row; align-items: center; justify-content: space-between; }" +
+        "#tab-products .card-header h3 { font-size: 0.92rem; }" +
+        ".bk-prod-header-btns { flex-wrap: nowrap !important; gap: 6px !important; }" +
+        ".bk-prod-header-btns button { padding: 6px 9px !important; font-size: 0.75rem !important; white-space: nowrap; }" +
+        "#tab-products .filter-row { gap: 5px; }" +
+        "#tab-products .search-input { min-width: 100%; padding: 7px 10px; font-size: 0.8rem; }" +
+        /* Mobile Reports Tab: PDF P&L on Left, Update Switch on Right Corner */
+        "#tab-reports > .card:first-child { padding: 10px 12px !important; }" +
+        "#tab-reports > .card:first-child small { display: none !important; }" +
+        "#tab-reports > .card:first-child h3 { font-size: 0.9rem !important; }" +
+        ".bk-rep-top-actions { display: flex !important; flex-wrap: nowrap !important; gap: 6px !important; }" +
+        ".bk-rep-pdf-btn { order: 1; padding: 6px 9px !important; font-size: 0.74rem !important; white-space: nowrap; }" +
+        ".bk-rep-update-pill { order: 2; padding: 5px 8px !important; font-size: 0.73rem !important; white-space: nowrap; }" +
+        ".profit-hero { padding: 12px; margin-bottom: 10px; }" +
+        ".profit-hero > div { flex-wrap: nowrap !important; align-items: center !important; gap: 8px !important; }" +
+        ".profit-hero h2 { font-size: 1.45rem !important; }" +
+        ".bk-rep-time-strip { flex-direction: column; align-items: stretch; padding: 9px 10px; margin-top: 0; }" +
+        ".bk-rep-time-strip .mode-group { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; width: 100%; }" +
+        ".bk-rep-time-strip .mode-btn { text-align: center; padding: 6px 4px; font-size: 0.74rem; }" +
+        "#reportPeriodPickerWrap, #reportPeriodPickerWrap input, #reportPeriodPickerWrap select { width: 100%; }" +
+        /* Mobile WhatsApp Sync & Tables */
+        ".wa-reg-header { display: none !important; }" +
+        ".wa-reg-row { grid-template-columns: 1fr auto; gap: 5px; padding: 9px !important; }" +
+        ".wa-reg-row .wa-col-items { grid-column: 1 / -1; }" +
+        "table { font-size: 0.76rem; }" +
+        "th, td { padding: 6px 5px; }" +
+        /* Mobile Suggestion Tab */
+        "#tab-suggestions > div:first-child { grid-template-columns: 1fr !important; gap: 10px !important; }" +
+        "#tab-suggestions > div:nth-child(2) { padding: 12px !important; }" +
+        ".modal { padding: 14px; max-height: 92vh; }" +
+      "}";
+    document.head.appendChild(st);
+  }
+
+  // Apply compact scroll boxes
+  ["inventoryTableBody", "ledgerBody"].forEach(function(id) {
+    var el = document.getElementById(id);
+    if (el && el.closest("div")) el.closest("div").classList.add("bk-scroll-box");
+  });
+  ["prodBuyerHistoryBody", "soldItemsTableBody", "discountTableBody", "reportCustShoppingBody"].forEach(function(id) {
+    var el = document.getElementById(id);
+    if (el && el.closest("div")) el.closest("div").classList.add("bk-scroll-box-sm");
+  });
+  var udhList = document.getElementById("udhariList");
+  if (udhList) udhList.classList.add("bk-scroll-list");
+
+  // Inject Mobile WhatsApp-Style Top Bar + ⋮ Menu (Hidden on Desktop)
+  if (!document.getElementById("bkMobileHeader")) {
+    var mobHdr = document.createElement("div");
+    mobHdr.id = "bkMobileHeader";
+    mobHdr.className = "bk-mobile-only";
+    mobHdr.innerHTML =
+      '<div class="bk-mob-brand">🎙️ BolKhata AI</div>' +
+      '<div class="bk-mob-right">' +
+        '<select id="bkMobBranchSelect" onchange="requestSwitchBranch(this.value)"></select>' +
+        '<button type="button" id="bkMobMenuBtn" onclick="toggleMobileTopMenu(event)">⋮</button>' +
+        '<div id="bkMobMenuPop">' +
+          '<div id="bkMobShopLabel" style="font-size:0.78rem;font-weight:800;color:#4f46e5;background:#eef2ff;padding:6px 8px;border-radius:8px;text-align:center;">🏪 Shop</div>' +
+          '<label style="font-size:0.72rem;font-weight:700;color:#64748b;">🗣️ Language</label>' +
+          '<select id="bkMobLangSelect" style="width:100%;padding:6px 8px;font-size:0.8rem;" onchange="onMobileLangChange(this.value)"></select>' +
+          '<button type="button" class="btn-soft" style="width:100%;text-align:left;" onclick="closeMobileTopMenu();openBranchModal();">🔐 Manage Branches</button>' +
+          '<button type="button" class="btn-soft" style="width:100%;text-align:left;" onclick="closeMobileTopMenu();openFeedbackModal();">💬 Feedback</button>' +
+          '<button type="button" class="hdr-btn-logout" style="width:100%;padding:7px 10px;border-radius:8px;" onclick="closeMobileTopMenu();handleLogout();">🚪 Logout</button>' +
+        '</div>' +
+      '</div>';
+    document.body.insertBefore(mobHdr, document.querySelector("header"));
+
+    // Copy language options once from #langSelect
+    var mainLang = document.getElementById("langSelect");
+    var mobLang = document.getElementById("bkMobLangSelect");
+    if (mainLang && mobLang) mobLang.innerHTML = mainLang.innerHTML;
+  }
+
+  // Inject Mobile-Only Hold & Drag Speak Hub (Hidden on Desktop)
+  var modeTabs = document.querySelector(".mode-tabs");
+  if (modeTabs && !document.getElementById("bkMobileSpeakHub")) {
+    var hub = document.createElement("div");
+    hub.id = "bkMobileSpeakHub";
+    hub.className = "bk-mobile-only bk-mob-speak-hub";
+    hub.innerHTML =
+      '<div id="bkHoldPopMenu" class="bk-hold-pop">' +
+        '<div class="bk-pop-opt" data-mode="live"><span class="ico">🎙️</span><span>Live Talk</span></div>' +
+        '<div class="bk-pop-opt" data-mode="wispr"><span class="ico">✨</span><span>Wispr Flow</span></div>' +
+        '<div class="bk-pop-opt" data-mode="offline"><span class="ico">📴</span><span>Offline Audio</span></div>' +
+        '<div class="bk-pop-opt" data-mode="counter"><span class="ico">📡</span><span>Always-On</span></div>' +
+      '</div>' +
+      '<button type="button" id="bkMobileHoldSpeakBtn" class="bk-hold-btn">🎙️ Live Push-to-Talk</button>' +
+      '<button type="button" id="bkMobileReviewBtn" class="btn-soft" style="padding:10px 10px;font-size:0.78rem;" onclick="setMode(\'review\')">✓/✕ (0)</button>' +
+      '<div style="width:100%;font-size:0.7rem;color:#64748b;text-align:center;font-weight:600;">Tap: Start • Hold & Drag: Switch Mode</div>';
+    modeTabs.insertBefore(hub, modeTabs.firstChild);
+    initMobileHoldDragLogic();
+  }
+})();
+
+function toggleMobileTopMenu(e) {
+  if (e) e.stopPropagation();
+  var pop = document.getElementById("bkMobMenuPop");
+  if (pop) pop.classList.toggle("open");
+}
+function closeMobileTopMenu() {
+  var pop = document.getElementById("bkMobMenuPop");
+  if (pop) pop.classList.remove("open");
+}
+function onMobileLangChange(val) {
+  var mainLang = document.getElementById("langSelect");
+  if (mainLang) mainLang.value = val;
+  onLanguageChange();
+  closeMobileTopMenu();
+}
+document.addEventListener("click", function(e) {
+  var hdr = document.getElementById("bkMobileHeader");
+  if (hdr && !hdr.contains(e.target)) closeMobileTopMenu();
+});
+
+var SPEAK_MODES_META = {
+  live:    { icon: "🎙️", label: "Live Push-to-Talk" },
+  wispr:   { icon: "✨", label: "Wispr Flow Direct" },
+  offline: { icon: "📴", label: "Offline Audio" },
+  counter: { icon: "📡", label: "Always-On Counter" }
+};
+var _mobSpeakMode = "live", _mobHoldTimer = null, _mobHoldOpened = false, _mobDragged = null;
+
+function updateMobileSpeakButtonUI() {
+  var btn = document.getElementById("bkMobileHoldSpeakBtn");
+  var rev = document.getElementById("bkMobileReviewBtn");
+  var qCount = (getActiveBranchData().reviewQueue || []).length;
+  if (rev) {
+    rev.innerHTML = "✓/✕ (" + qCount + ")";
+    rev.className = qCount > 0 ? "btn-indigo" : "btn-soft";
+  }
+  if (!btn) return;
+  if (accountState && accountState.selectedSpeakMode && SPEAK_MODES_META[accountState.selectedSpeakMode]) {
+    _mobSpeakMode = accountState.selectedSpeakMode;
+  }
+  var meta = SPEAK_MODES_META[_mobSpeakMode] || SPEAK_MODES_META.live;
+  var counterLive = (_mobSpeakMode === "counter" && accountState && accountState.alwaysOnConsent);
+  btn.className = "bk-hold-btn mode-" + _mobSpeakMode + (counterLive ? " counter-on" : "");
+  btn.innerHTML = counterLive ? '<span>🛑</span><span>Stop Counter (Review)</span>' : ('<span>' + meta.icon + '</span><span>' + meta.label + '</span>');
+  document.querySelectorAll("#bkHoldPopMenu .bk-pop-opt").forEach(function(el) {
+    el.classList.toggle("selected", el.getAttribute("data-mode") === _mobSpeakMode);
+  });
+}
+
+function selectMobileSpeakMode(mode) {
+  if (!SPEAK_MODES_META[mode]) mode = "live";
+  _mobSpeakMode = mode;
+  if (accountState) accountState.selectedSpeakMode = mode;
+  setMode(mode);
+  updateMobileSpeakButtonUI();
+}
+
+function initMobileHoldDragLogic() {
+  var btn = document.getElementById("bkMobileHoldSpeakBtn");
+  var pop = document.getElementById("bkHoldPopMenu");
+  var hub = document.getElementById("bkMobileSpeakHub");
+  if (!btn || !pop) return;
+
+  function clearHover() { pop.querySelectorAll(".bk-pop-opt").forEach(function(o) { o.classList.remove("drag-hover"); }); }
+  function closePop() { pop.classList.remove("open"); clearHover(); }
+
+  function onMove(e) {
+    if (!_mobHoldOpened) return;
+    var cx = e.clientX !== undefined ? e.clientX : (e.touches && e.touches[0] ? e.touches[0].clientX : -1);
+    var cy = e.clientY !== undefined ? e.clientY : (e.touches && e.touches[0] ? e.touches[0].clientY : -1);
+    if (cx < 0 || cy < 0) return;
+    var el = document.elementFromPoint(cx, cy);
+    var opt = el ? el.closest(".bk-pop-opt") : null;
+    clearHover();
+    if (opt) { opt.classList.add("drag-hover"); _mobDragged = opt.getAttribute("data-mode"); }
+    else _mobDragged = null;
+  }
+
+  function onRelease() {
+    clearTimeout(_mobHoldTimer);
+    window.removeEventListener("pointermove", onMove);
+    window.removeEventListener("pointerup", onRelease);
+    window.removeEventListener("pointercancel", onRelease);
+
+    if (_mobHoldOpened) {
+      if (_mobDragged) { selectMobileSpeakMode(_mobDragged); closePop(); }
+      _mobHoldOpened = false; _mobDragged = null;
+    } else {
+      closePop();
+      if (_mobSpeakMode === "live") { setMode("live"); startListening("commandInput", false); }
+      else if (_mobSpeakMode === "wispr") { setMode("wispr"); var wi = document.getElementById("wisprInput"); if (wi) wi.focus(); }
+      else if (_mobSpeakMode === "offline") { setMode("offline"); }
+      else if (_mobSpeakMode === "counter") {
+        setMode("counter");
+        var cb = document.getElementById("alwaysOnConsent");
+        if (cb) cb.checked = !(accountState && accountState.alwaysOnConsent);
+        toggleAlwaysOnMode();
+      }
+    }
+  }
+
+  btn.addEventListener("pointerdown", function(e) {
+    if (e.button && e.button !== 0) return;
+    e.preventDefault();
+    _mobHoldOpened = false; _mobDragged = null;
+    _mobHoldTimer = setTimeout(function() {
+      _mobHoldOpened = true;
+      pop.classList.add("open");
+      if (navigator.vibrate) { try { navigator.vibrate(25); } catch (err) {} }
+    }, 300);
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onRelease);
+    window.addEventListener("pointercancel", onRelease);
+  });
+  btn.addEventListener("contextmenu", function(e) { e.preventDefault(); });
+
+  pop.querySelectorAll(".bk-pop-opt").forEach(function(opt) {
+    opt.addEventListener("click", function(e) {
+      e.stopPropagation();
+      selectMobileSpeakMode(opt.getAttribute("data-mode"));
+      closePop();
+    });
+  });
+  document.addEventListener("click", function(e) { if (hub && !hub.contains(e.target)) closePop(); });
+}
+
+// 15. Morning Brief Sync (4:00 AM Daily Cycle + Weekday Badge)
+var WEEKDAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+window._lastBusinessDayISO = getBusinessDayWindow().businessDateISO;
+
+var _origBriefClean = renderMorningBrief;
+renderMorningBrief = function() {
+  _origBriefClean();
+  var now = new Date();
+  var badge = document.getElementById("briefDayBadge");
+  if (badge) badge.textContent = WEEKDAY_NAMES[(now.getDay() + briefDayOffset) % 7] + " • " + now.toLocaleDateString("en-IN", { day: "2-digit", month: "short" });
+  var m = computeMetrics();
+  var grid = document.getElementById("morningBriefGrid");
+  if (grid && grid.firstElementChild) {
+    grid.firstElementChild.innerHTML = '<strong>💰 Today Sales & Net</strong><br>Sales: <strong>₹' + m.daySales.toLocaleString("en-IN") + '</strong> | Net: <strong style="color:' + (m.dayNetProfit >= 0 ? "var(--success)" : "var(--danger)") + ';">₹' + m.dayNetProfit.toLocaleString("en-IN") + '</strong>';
+  }
+};
+
+// Auto-reset Home KPIs silently every day at 4:00 AM
+if (!window._bkFourAmTimer) {
+  window._bkFourAmTimer = setInterval(function() {
+    var curBizDay = getBusinessDayWindow().businessDateISO;
+    if (curBizDay !== window._lastBusinessDayISO) {
+      window._lastBusinessDayISO = curBizDay;
+      briefDayOffset = 0;
+      renderAll();
+    }
+  }, 60000);
+}
+
+// 16. MASTER RENDER HOOK (Home 4AM-4AM KPIs, Clean Sub-Labels, Newest-First Khata, Mobile Sync)
+var _preFinalRenderAll = renderAll;
+renderAll = function() {
+  _preFinalRenderAll();
+  var m = computeMetrics();
+
+  // Home KPI Cards -> Strictly 4:00 AM to 4:00 AM Business Day + Clean Labels
+  document.getElementById("kpiSales").textContent = "₹" + m.daySales.toLocaleString("en-IN");
+  document.getElementById("kpiBillCount").textContent = m.dayProductsSold + (m.dayProductsSold === 1 ? " product sold" : " products sold");
+  document.getElementById("kpiCash").textContent = "₹" + m.dayCash.toLocaleString("en-IN");
+  var cashSmall = document.getElementById("kpiCash") && document.getElementById("kpiCash").nextElementSibling;
+  if (cashSmall) cashSmall.textContent = "Received today";
+
+  document.getElementById("kpiUdhari").textContent = "₹" + m.dayPendingUdhari.toLocaleString("en-IN");
+  var udhSmall = document.getElementById("kpiUdhari") && document.getElementById("kpiUdhari").nextElementSibling;
+  if (udhSmall) udhSmall.textContent = "";
+
+  document.getElementById("kpiExpenses").textContent = "₹" + m.dayExpenses.toLocaleString("en-IN");
+
+  var pCard = document.getElementById("kpiProfitCard");
+  if (pCard) {
+    pCard.classList.toggle("loss", m.dayNetProfit < 0);
+    pCard.classList.toggle("profit", m.dayNetProfit >= 0);
+  }
+  document.getElementById("kpiProfit").textContent = (m.dayNetProfit < 0 ? "−₹" : "₹") + Math.abs(m.dayNetProfit).toLocaleString("en-IN");
+  var netSub = document.getElementById("kpiNetAfterExp");
+  if (netSub) netSub.textContent = "";
+
+  // Live Digital Khata & Bills -> Newest-First with Date + Time
+  var led = document.getElementById("ledgerBody");
+  if (led && m.branchTxs && m.branchTxs.length) {
+    led.innerHTML = m.branchTxs.map(function(t) {
+      var isUdhari = t.type === "Udhari";
+      var cls = isUdhari ? "b-red" : "b-green";
+      var label = isUdhari ? "Udhari" : "Paid";
+      var dtLabel = formatDateShort(t.dateStr || t.date) + "<br><small style='color:var(--muted);'>" + esc(t.time || "") + "</small>";
+      return '<tr><td>' + dtLabel + '</td><td><strong>' + esc(t.customer) + '</strong></td><td>' + esc(t.items) + (t.discount > 0 ? ' <span class="badge b-green">−₹' + t.discount + '</span>' : '') + '</td><td><span class="badge ' + cls + '">' + label + '</span></td><td><strong>₹' + t.amount + '</strong></td><td><button class="btn-soft" onclick="openBillModal(' + t.id + ')">🧾 Bill</button></td></tr>';
+    }).join("");
+    if (led.closest("div")) led.closest("div").scrollTop = 0;
+  }
+
+  // Sync Mobile Header Dropdowns & Speak Button
+  var mainBr = document.getElementById("branchSelect"), mobBr = document.getElementById("bkMobBranchSelect");
+  if (mainBr && mobBr) { mobBr.innerHTML = mainBr.innerHTML; mobBr.value = mainBr.value; }
+  var mainLn = document.getElementById("langSelect"), mobLn = document.getElementById("bkMobLangSelect");
+  if (mainLn && mobLn) mobLn.value = mainLn.value;
+  var pill = document.getElementById("activeUserPill"), mobShop = document.getElementById("bkMobShopLabel");
+  if (pill && mobShop) mobShop.textContent = pill.textContent;
+
+  updateMobileSpeakButtonUI();
+};
+
+var _preFinalRenderQueues = renderQueues;
+renderQueues = function() { _preFinalRenderQueues(); updateMobileSpeakButtonUI(); };
+
+// Final Clean Sync
+ensureBranchSchemaIntegrity(getActiveBranchData());
+renderAll();
   
 </script>
 </body>
