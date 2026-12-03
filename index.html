@@ -9919,6 +9919,129 @@ renderAll();
     if (document.visibilityState === "visible") window.pullStateFromCloud(false);
   });
 })();
+
+  (function fixConfirmVanishAndSyncRace() {
+  var DB_URL = "https://nebulabyte-default-rtdb.asia-southeast1.firebasedatabase.app";
+  var SYNC_KEY = "test1";
+  var _isPulling = false;
+  var _dirtyPushPending = false;
+  var _pushTimer = null;
+
+  function getEndpoint() {
+    return DB_URL.replace(/\/+$/, "") + "/bolkhata_sync/" + SYNC_KEY + ".json";
+  }
+
+  async function pushNowToFirebase() {
+    if (_skipCloudPush || !accountState) return;
+    _dirtyPushPending = false;
+    try {
+      var ts = Math.max(Date.now(), Number(accountState._lastModified || 0));
+      accountState._lastModified = ts;
+      await fetch(getEndpoint(), {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          updatedAt: ts,
+          shopName: (typeof currentUser !== "undefined" && currentUser) ? currentUser.shopName : "Shop",
+          accountState: accountState
+        })
+      });
+    } catch (err) {
+      _dirtyPushPending = true;
+      console.error("Cloud push failed, will retry:", err);
+    }
+  }
+
+  window.pushStateToCloud = function(forceNow) {
+    if (_skipCloudPush || !accountState) return;
+    _dirtyPushPending = true;
+    clearTimeout(_pushTimer);
+    if (forceNow) pushNowToFirebase();
+    else _pushTimer = setTimeout(pushNowToFirebase, 350);
+  };
+
+  window.triggerSilentSync = function() {
+    window.pushStateToCloud(false);
+  };
+
+  // ALWAYS update _lastModified & mark dirty — never drop local saves during a pull!
+  window.saveState = function() {
+    if (!currentUser || !accountState) return;
+    if (!_skipCloudPush) {
+      accountState._lastModified = Date.now();
+      _dirtyPushPending = true;
+    }
+    safeStore.set("bolkhata_acct_v9_" + currentUser.id, JSON.stringify(accountState));
+    if (!_skipCloudPush) {
+      window.pushStateToCloud(false);
+    }
+  };
+
+  // Never overwrite local unsynced changes during auto-pull
+  window.pullStateFromCloud = async function(forceApply) {
+    if (_isPulling) return;
+    if (_dirtyPushPending && !forceApply) {
+      await pushNowToFirebase();
+      return;
+    }
+    _isPulling = true;
+    var pullStartTs = Number((accountState && accountState._lastModified) || 0);
+    try {
+      var res = await fetch(getEndpoint() + "?t=" + Date.now());
+      var data = await res.json();
+      var remote = data && data.accountState;
+
+      // Agar pull ke dauran user ne kuch confirm/save kar diya, toh pull ko discard karo aur push karo
+      if (_dirtyPushPending || Number((accountState && accountState._lastModified) || 0) > pullStartTs) {
+        _isPulling = false;
+        await pushNowToFirebase();
+        return;
+      }
+
+      if (remote && remote.branchData) {
+        var remoteTs = Number((data && data.updatedAt) || remote._lastModified || 0);
+        var localTs = Number((accountState && accountState._lastModified) || 0);
+
+        if (forceApply || remoteTs > localTs) {
+          _skipCloudPush = true;
+          accountState = remote;
+          accountState._lastModified = remoteTs || Date.now();
+          Object.keys(accountState.branchData).forEach(function(bn) {
+            if (typeof ensureBranchSchemaIntegrity === "function") {
+              ensureBranchSchemaIntegrity(accountState.branchData[bn]);
+            }
+          });
+          safeStore.set("bolkhata_acct_v9_" + currentUser.id, JSON.stringify(accountState));
+          if (typeof renderBranchDropdown === "function") renderBranchDropdown();
+          if (typeof renderAll === "function") renderAll();
+          _skipCloudPush = false;
+        }
+      }
+    } catch (err) {
+      console.error("Cloud pull failed:", err);
+    } finally {
+      _isPulling = false;
+    }
+  };
+
+  // Confirm button par instant push force karo taaki Khata + WhatsApp + Firebase turant lock ho jaye
+  if (typeof window.confirmSinglePendingBill === "function") {
+    var _origConfirmBill = window.confirmSinglePendingBill;
+    window.confirmSinglePendingBill = function(bIdx) {
+      _origConfirmBill(bIdx);
+      window.pushStateToCloud(true);
+      if (typeof syncKhataToWhatsAppBox === "function") syncKhataToWhatsAppBox();
+    };
+  }
+
+  // Single clean 8-second poll timer
+  if (window._bkCloudPollTimer) clearInterval(window._bkCloudPollTimer);
+  window._bkCloudPollTimer = setInterval(function() {
+    if (document.visibilityState === "visible" && !_dirtyPushPending) {
+      window.pullStateFromCloud(false);
+    }
+  }, 8000);
+})();
   
 </script>
 </body>
